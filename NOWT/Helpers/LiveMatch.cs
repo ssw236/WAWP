@@ -461,12 +461,12 @@ public class LiveMatch
         return sameLocation.Count > 0 ? sameLocation.Min() : null;
     }
 
-    // Neither teal nor red: those mark your team and the enemy.
+    // Each tints its players' rows. Neither green nor red: those mean wins and losses.
     private static readonly string[] PartyColours =
     {
-        "#4CB3FF",
-        "#F5A623",
         "#A78BFA",
+        "#F5A623",
+        "#4CB3FF",
         "#F472B6",
         "#E8EBF4",
         "#A3E635",
@@ -567,10 +567,11 @@ public class LiveMatch
         player.RankData = playerTask.Result;
         player.PlayerUiData = new PlayerUIData
         {
-            BackgroundColour = "#1D2132",
+            BackgroundColour = "#171920",
             PartyUuid = Partyid,
             PartyColour = "Transparent",
-            Puuid = riotPlayer.PlayerIdentity.Subject
+            Puuid = riotPlayer.PlayerIdentity.Subject,
+            IsYou = riotPlayer.PlayerIdentity.Subject == Constants.Ppuuid
         };
         player.IgnData = await GetIgcUsernameAsync(riotPlayer.Subject, false, true)
             .ConfigureAwait(false);
@@ -980,8 +981,8 @@ public class LiveMatch
                 history.PreviousGames[i] = Math.Abs(match);
                 history.PreviousGameColours[i] = match switch
                 {
-                    > 0 => "#32e2b2",
-                    < 0 => "#ff4654",
+                    > 0 => "#2FD0A0",
+                    < 0 => "#F2545B",
                     _ => "#7f7f7f"
                 };
             }
@@ -1376,7 +1377,7 @@ public class LiveMatch
 
     private async Task<PlayerUIData> GetPresenceInfoAsync(Guid puuid, PresencesResponse presences)
     {
-        PlayerUIData playerUiData = new() { BackgroundColour = "#1D2132", Puuid = puuid };
+        PlayerUIData playerUiData = new() { BackgroundColour = "#171920", Puuid = puuid };
 
         try
         {
@@ -1418,7 +1419,8 @@ public class LiveMatch
                 Constants.Log.Warning("GetPresenceInfoAsync: unknown map {Map}", matchMap);
             }
 
-            playerUiData.BackgroundColour = "#28314F";
+            playerUiData.BackgroundColour = "#232631";
+            playerUiData.IsYou = true;
             Constants.PPartyId = content.EffectivePartyId;
 
             if (content.EffectiveProvisioningFlow == "CustomGame")

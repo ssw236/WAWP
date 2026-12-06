@@ -39,13 +39,13 @@ public partial class MatchViewModel : ObservableObject
     [ObservableProperty]
     private List<Player> _rightPlayerList;
 
-    // What each table of players is called: "YOUR TEAM" and "ENEMY TEAM", or "PLAYERS" in modes
+    // What each table of players is called: "Your team" and "Enemy team", or "Players" in modes
     // without teams. Left is the table shown first.
     [ObservableProperty]
-    private string _leftTitle = "YOUR TEAM";
+    private string _leftTitle = "Your team";
 
     [ObservableProperty]
-    private string _rightTitle = "ENEMY TEAM";
+    private string _rightTitle = "Enemy team";
 
     // Each team's average current rank, shown beside its name; null when not known.
     [ObservableProperty]
@@ -282,17 +282,17 @@ public partial class MatchViewModel : ObservableObject
     )
     {
         if (queueId == "deathmatch" || players.Count > 10)
-            return (players.ToList(), new List<Player>(), "PLAYERS", "");
+            return (players.ToList(), new List<Player>(), "Players", "");
 
         var blue = players.Where(p => p.TeamId == "Blue").ToList();
         var red = players.Where(p => p.TeamId == "Red").ToList();
         bool Yours(List<Player> team) => you != Guid.Empty && team.Any(p => p.PlayerUiData?.Puuid == you);
         if (Yours(red) || (blue.Count == 0 && red.Count > 0))
-            return (red, blue, "YOUR TEAM", "ENEMY TEAM");
+            return (red, blue, "Your team", "Enemy team");
         // Watching a match you're not playing in: neither team is yours.
         return Yours(blue) || red.Count == 0
-            ? (blue, red, "YOUR TEAM", "ENEMY TEAM")
-            : (blue, red, "BLUE TEAM", "RED TEAM");
+            ? (blue, red, "Your team", "Enemy team")
+            : (blue, red, "Blue team", "Red team");
     }
 
     // What the stats cover: matches in the mode being played; custom games use any mode.

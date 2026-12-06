@@ -8,7 +8,7 @@
 	x:Name="Self" HorizontalAlignment="Stretch"
 	mc:Ignorable="d" Background="Transparent"
 	d:DesignHeight="450" d:DesignWidth="800" d:DataContext="{d:DesignData SkinData}">
-	<Border Background="#151823" BorderBrush="{StaticResource Line}" BorderThickness="1" CornerRadius="14" Margin="10" Padding="10">
+	<Border Background="#0B0C10" BorderBrush="{StaticResource Line}" BorderThickness="1" CornerRadius="14" Margin="10" Padding="10">
 		<!--
 			Card and sprays on the left, then one column per weapon group:
 			sidearms | SMGs, shotguns and melee | rifles | snipers and heavies.
@@ -34,7 +34,7 @@
 
 			<TextBlock Grid.Column="3" Grid.ColumnSpan="2" Grid.Row="0"
 				Text="{Binding Username, ElementName=Self}" TextTrimming="CharacterEllipsis"
-				FontFamily="{StaticResource Nunito}" FontSize="24" FontWeight="SemiBold" Foreground="{StaticResource Text}" HorizontalAlignment="Center"
+				FontFamily="{StaticResource Ui}" FontSize="24" FontWeight="SemiBold" Foreground="{StaticResource Text}" HorizontalAlignment="Center"
 				VerticalAlignment="Center" Margin="10" />
 
 			<Button Grid.Row="0" Grid.Column="5" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="6"

@@ -56,6 +56,10 @@ public partial class PlayerUIData
     [ObservableProperty]
     private string _partyColour;
 
+    // This row is you: marked "You" after the name.
+    [ObservableProperty]
+    private bool _isYou;
+
     [ObservableProperty]
     private Guid _partyUuid;
 
@@ -279,6 +283,9 @@ public partial class RankData
 
     public string WinRate => WinRatePercent is { } percent ? $"{percent}%" : null;
 
+    // Wins and losses, e.g. "38-35".
+    public string ActRecord => ActGames > 0 ? $"{ActWins}-{ActGames - ActWins}" : null;
+
     public string PeakTooltip => PeakName is null ? null : $"Peak rank: {PeakName}";
 
     public string WinRateTooltip =>
@@ -417,9 +424,9 @@ public sealed record PlayedBeforeInfo(string Text, PlayedBeforeSide Side)
     public string Colour =>
         Side switch
         {
-            PlayedBeforeSide.WithYou => "#32e2b2",
-            PlayedBeforeSide.AgainstYou => "#ff4654",
-            _ => "#007EF9"
+            PlayedBeforeSide.WithYou => "#2FD0A0",
+            PlayedBeforeSide.AgainstYou => "#F2545B",
+            _ => "#6E8BFF"
         };
 }
 

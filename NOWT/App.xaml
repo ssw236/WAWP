@@ -4,66 +4,77 @@
 	xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
 	Exit="Application_Exit">
 	<Application.Resources>
-		<FontFamily x:Key="Nunito">/Assets/#Nunito</FontFamily>
+		<FontFamily x:Key="Ui">Segoe UI</FontFamily>
 
-		<!-- Colours. One dark background, one surface for rows and cards, and three greys for text.
-		     Colour is kept for meaning: teal for your side, wins and what's on; red for the other
-		     side and losses; amber for warnings. -->
-		<SolidColorBrush x:Key="Bg" Color="#151823" />
-		<SolidColorBrush x:Key="Surface" Color="#1D2132" />
-		<SolidColorBrush x:Key="Raised" Color="#2A2F47" />
-		<SolidColorBrush x:Key="Line" Color="#2A2F45" />
-		<SolidColorBrush x:Key="Text" Color="#E8EBF4" />
-		<SolidColorBrush x:Key="Text2" Color="#9199B5" />
-		<SolidColorBrush x:Key="Text3" Color="#636B88" />
-		<SolidColorBrush x:Key="Accent" Color="#32E2B2" />
-		<SolidColorBrush x:Key="AccentSoft" Color="#2632E2B2" />
-		<SolidColorBrush x:Key="Danger" Color="#FF4654" />
+		<!-- Colours. A near-black background, one surface for cards, one for the rows on them, and
+		     three greys for text. Colour is kept for meaning: blue for your side and what's on,
+		     red for the other side and losses, green for wins, amber for warnings. -->
+		<SolidColorBrush x:Key="Bg" Color="#0B0C10" />
+		<SolidColorBrush x:Key="Surface" Color="#111318" />
+		<SolidColorBrush x:Key="RowBack" Color="#171920" />
+		<SolidColorBrush x:Key="Raised" Color="#22252E" />
+		<SolidColorBrush x:Key="Line" Color="#1F222A" />
+		<SolidColorBrush x:Key="Text" Color="#F1F2F5" />
+		<SolidColorBrush x:Key="Text2" Color="#9A9DA8" />
+		<SolidColorBrush x:Key="Text3" Color="#666A75" />
+		<SolidColorBrush x:Key="Accent" Color="#6E8BFF" />
+		<SolidColorBrush x:Key="AccentSoft" Color="#266E8BFF" />
+		<SolidColorBrush x:Key="Win" Color="#2FD0A0" />
+		<SolidColorBrush x:Key="Danger" Color="#F2545B" />
 		<SolidColorBrush x:Key="Warn" Color="#F5A623" />
-		<SolidColorBrush x:Key="Link" Color="#6CB6FF" />
-		<SolidColorBrush x:Key="OnColour" Color="#10131C" />
+		<SolidColorBrush x:Key="Link" Color="#9DB2FF" />
+		<SolidColorBrush x:Key="OnColour" Color="#0B0C10" />
 
 		<!-- The player table's columns, shared by its header and its rows so they line up. The name
 		     takes what's left of the table's 1500 units. -->
-		<GridLength x:Key="Col.Agent">72</GridLength>
-		<GridLength x:Key="Col.Rank">196</GridLength>
-		<GridLength x:Key="Col.Peak">64</GridLength>
-		<GridLength x:Key="Col.Past">100</GridLength>
-		<GridLength x:Key="Col.Stat">72</GridLength>
-		<GridLength x:Key="Col.Last5">292</GridLength>
-		<GridLength x:Key="Col.Skins">124</GridLength>
+		<GridLength x:Key="Col.Agent">62</GridLength>
+		<GridLength x:Key="Col.Rank">178</GridLength>
+		<GridLength x:Key="Col.Peak">168</GridLength>
+		<GridLength x:Key="Col.Past">98</GridLength>
+		<GridLength x:Key="Col.Act">92</GridLength>
+		<GridLength x:Key="Col.Stat">66</GridLength>
+		<GridLength x:Key="Col.Last5">262</GridLength>
+		<GridLength x:Key="Col.Skins">118</GridLength>
 
 		<!-- Text -->
 		<Style x:Key="Title" TargetType="TextBlock">
-			<Setter Property="FontFamily" Value="{StaticResource Nunito}" />
+			<Setter Property="FontFamily" Value="{StaticResource Ui}" />
 			<Setter Property="FontSize" Value="17" />
 			<Setter Property="FontWeight" Value="SemiBold" />
 			<Setter Property="Foreground" Value="{StaticResource Text}" />
 			<Setter Property="VerticalAlignment" Value="Center" />
 		</Style>
 		<Style x:Key="Body" TargetType="TextBlock">
-			<Setter Property="FontFamily" Value="{StaticResource Nunito}" />
+			<Setter Property="FontFamily" Value="{StaticResource Ui}" />
 			<Setter Property="FontSize" Value="14" />
 			<Setter Property="Foreground" Value="{StaticResource Text}" />
 			<Setter Property="VerticalAlignment" Value="Center" />
 		</Style>
 		<Style x:Key="Quiet" TargetType="TextBlock">
-			<Setter Property="FontFamily" Value="{StaticResource Nunito}" />
+			<Setter Property="FontFamily" Value="{StaticResource Ui}" />
 			<Setter Property="FontSize" Value="13" />
 			<Setter Property="Foreground" Value="{StaticResource Text2}" />
 			<Setter Property="VerticalAlignment" Value="Center" />
 		</Style>
-		<!-- Small capitals above a group or a table column. -->
-		<Style x:Key="Label" TargetType="TextBlock">
-			<Setter Property="FontFamily" Value="{StaticResource Nunito}" />
-			<Setter Property="FontSize" Value="11" />
+		<!-- The big name on a page's banner: the map, or "Lobby". -->
+		<Style x:Key="Hero" TargetType="TextBlock">
+			<Setter Property="FontFamily" Value="{StaticResource Ui}" />
+			<Setter Property="FontSize" Value="40" />
 			<Setter Property="FontWeight" Value="Bold" />
+			<Setter Property="Foreground" Value="{StaticResource Text}" />
+			<Setter Property="VerticalAlignment" Value="Center" />
+		</Style>
+		<!-- A small quiet name above a table column. -->
+		<Style x:Key="Label" TargetType="TextBlock">
+			<Setter Property="FontFamily" Value="{StaticResource Ui}" />
+			<Setter Property="FontSize" Value="11.5" />
+			<Setter Property="FontWeight" Value="Normal" />
 			<Setter Property="Foreground" Value="{StaticResource Text3}" />
 			<Setter Property="VerticalAlignment" Value="Center" />
 		</Style>
 
 		<Style TargetType="ToolTip">
-			<Setter Property="FontFamily" Value="{StaticResource Nunito}" />
+			<Setter Property="FontFamily" Value="{StaticResource Ui}" />
 			<Setter Property="FontSize" Value="13" />
 			<Setter Property="Foreground" Value="{StaticResource Text}" />
 			<Setter Property="ToolTipService.InitialShowDelay" Value="150" />
@@ -72,7 +83,7 @@
 			<Setter Property="Template">
 				<Setter.Value>
 					<ControlTemplate TargetType="ToolTip">
-						<Border Background="#0C0E16" BorderBrush="{StaticResource Line}" BorderThickness="1"
+						<Border Background="#07080B" BorderBrush="{StaticResource Line}" BorderThickness="1"
 						        CornerRadius="6" Padding="9,6">
 							<ContentPresenter>
 								<ContentPresenter.Resources>
@@ -100,7 +111,7 @@
 			<Setter Property="Template">
 				<Setter.Value>
 					<ControlTemplate TargetType="ButtonBase">
-						<Border Background="{TemplateBinding Background}" CornerRadius="8">
+						<Border Background="{TemplateBinding Background}" CornerRadius="6">
 							<ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"
 							                  TextElement.Foreground="{TemplateBinding Foreground}" />
 						</Border>
@@ -130,7 +141,7 @@
 		<!-- A button with words on it. -->
 		<Style x:Key="TextButton" TargetType="Button">
 			<Setter Property="Cursor" Value="Hand" />
-			<Setter Property="FontFamily" Value="{StaticResource Nunito}" />
+			<Setter Property="FontFamily" Value="{StaticResource Ui}" />
 			<Setter Property="FontSize" Value="13.5" />
 			<Setter Property="FontWeight" Value="SemiBold" />
 			<Setter Property="Foreground" Value="{StaticResource Text}" />
@@ -140,7 +151,7 @@
 			<Setter Property="Template">
 				<Setter.Value>
 					<ControlTemplate TargetType="Button">
-						<Border x:Name="Back" Background="{TemplateBinding Background}" CornerRadius="8"
+						<Border x:Name="Back" Background="{TemplateBinding Background}" CornerRadius="6"
 						        Padding="{TemplateBinding Padding}">
 							<ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"
 							                  TextElement.Foreground="{TemplateBinding Foreground}" />
@@ -208,7 +219,7 @@
 
 		<!-- A small rounded label in the top bar. -->
 		<Style x:Key="Chip" TargetType="Border">
-			<Setter Property="CornerRadius" Value="8" />
+			<Setter Property="CornerRadius" Value="6" />
 			<Setter Property="Padding" Value="10,5" />
 			<Setter Property="Margin" Value="4,0" />
 			<Setter Property="VerticalAlignment" Value="Center" />

@@ -209,7 +209,7 @@ public static class Program
         var red = MatchViewModel.Arrange(new[] { On("Blue"), On("Blue"), On("Red", you), On("Red") }, "competitive", you);
         Check(
             "your team is listed first when Riot calls it Red",
-            red.First.Count == 2 && red.First.All(p => p.TeamId == "Red") && red.FirstTitle == "YOUR TEAM" && red.SecondTitle == "ENEMY TEAM"
+            red.First.Count == 2 && red.First.All(p => p.TeamId == "Red") && red.FirstTitle == "Your team" && red.SecondTitle == "Enemy team"
         );
         var blue = MatchViewModel.Arrange(new[] { On("Blue", you), On("Red"), On("Red") }, "competitive", you);
         Check("and when Riot calls it Blue", blue.First.Count == 1 && blue.First[0].TeamId == "Blue" && blue.Second.Count == 2);
@@ -218,10 +218,10 @@ public static class Program
         var deathmatch = MatchViewModel.Arrange(Enumerable.Range(0, 14).Select(_ => On("Blue")).ToList(), "deathmatch", you);
         Check(
             "deathmatch is one table of everyone",
-            deathmatch.First.Count == 14 && deathmatch.Second.Count == 0 && deathmatch.FirstTitle == "PLAYERS"
+            deathmatch.First.Count == 14 && deathmatch.Second.Count == 0 && deathmatch.FirstTitle == "Players"
         );
         var watching = MatchViewModel.Arrange(new[] { On("Blue"), On("Red") }, "custom", you);
-        Check("a match you're only watching names neither team yours", watching.FirstTitle == "BLUE TEAM" && watching.SecondTitle == "RED TEAM");
+        Check("a match you're only watching names neither team yours", watching.FirstTitle == "Blue team" && watching.SecondTitle == "Red team");
 
         var name = new IgnData { Username = "Player One#NA1 🔗" };
         Check("a name shows apart from its tag", name.NamePart == "Player One" && name.TagPart == "#NA1" && !name.Hidden);

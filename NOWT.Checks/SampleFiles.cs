@@ -9,7 +9,7 @@ using System.Windows.Media.Imaging;
 namespace NOWT.Checks;
 
 // Stand-ins for the files NOWT downloads from valorant-api.com (rank names, rank and agent
-// pictures), so the checks run anywhere: plain shapes in the right sizes and colours.
+// pictures, a map picture), so the checks run anywhere: plain shapes in the right sizes and colours.
 public static class SampleFiles
 {
     public const int Agents = 10;
@@ -41,6 +41,7 @@ public static class SampleFiles
             Save(Portrait(i), AgentImagePath(root, i));
 
         Save(RoundedBar(), Path.Combine(root, "gun.png"));
+        Save(MapStrip(), Path.Combine(root, "map.png"));
         return root;
     }
 
@@ -72,6 +73,24 @@ public static class SampleFiles
         dc.DrawRoundedRectangle(new SolidColorBrush(Color.FromRgb(hue, 90, (byte)(200 - i * 10))), null, new Rect(0, 0, 128, 128), 14, 14);
         dc.DrawEllipse(new SolidColorBrush(Color.FromArgb(160, 255, 255, 255)), null, new Point(64, 52), 26, 30);
         dc.DrawRoundedRectangle(new SolidColorBrush(Color.FromArgb(160, 255, 255, 255)), null, new Rect(24, 88, 80, 40), 20, 20);
+        return visual;
+    }
+
+    // A map's picture, in the size NOWT downloads them: a dusk sky over a skyline.
+    private static DrawingVisual MapStrip()
+    {
+        var visual = new DrawingVisual();
+        using var dc = visual.RenderOpen();
+        var sky = new LinearGradientBrush(Color.FromRgb(0x8C, 0x3A, 0x45), Color.FromRgb(0x2B, 0x1E, 0x3A), 90);
+        dc.DrawRectangle(sky, null, new Rect(0, 0, 456, 100));
+        var far = new SolidColorBrush(Color.FromArgb(120, 20, 14, 30));
+        var near = new SolidColorBrush(Color.FromArgb(200, 14, 10, 22));
+        int[] heights = { 34, 52, 40, 66, 30, 58, 44, 72, 36, 50, 62, 38 };
+        for (var i = 0; i < heights.Length; i++)
+        {
+            dc.DrawRectangle(far, null, new Rect(i * 40 - 6, 100 - heights[i] - 12, 34, heights[i] + 12));
+            dc.DrawRectangle(near, null, new Rect(i * 40 + 12, 100 - heights[(i + 5) % heights.Length] * 0.7, 30, 100));
+        }
         return visual;
     }
 

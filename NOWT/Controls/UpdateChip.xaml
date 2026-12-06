@@ -22,7 +22,7 @@
 								<StackPanel Orientation="Horizontal">
 									<fa:FontAwesome x:Name="Icon" Margin="0,0,7,0" VerticalAlignment="Center" FontSize="12"
 									                Foreground="{TemplateBinding Foreground}" Icon="Solid_CircleArrowUp" />
-									<TextBlock VerticalAlignment="Center" FontFamily="{StaticResource Nunito}" FontSize="13"
+									<TextBlock VerticalAlignment="Center" FontFamily="{StaticResource Ui}" FontSize="13"
 									           FontWeight="SemiBold" Foreground="{TemplateBinding Foreground}"
 									           Text="{Binding Chip}" />
 								</StackPanel>

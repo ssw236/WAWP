@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Collections.Generic;
 using System.Windows;
 using System.Windows.Controls;
@@ -15,8 +14,7 @@ public partial class TeamBoard : UserControl
         nameof(Title),
         typeof(string),
         typeof(TeamBoard),
-        // Shown in capitals, like the column names beside it.
-        new PropertyMetadata("", null, (_, title) => (title as string)?.ToUpper(CultureInfo.CurrentUICulture))
+        new PropertyMetadata("")
     );
 
     public static readonly DependencyProperty AccentProperty = DependencyProperty.Register(
@@ -45,7 +43,7 @@ public partial class TeamBoard : UserControl
         InitializeComponent();
     }
 
-    // e.g. "YOUR TEAM".
+    // e.g. "Your team".
     public string Title
     {
         get => (string)GetValue(TitleProperty);
