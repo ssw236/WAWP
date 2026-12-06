@@ -19,10 +19,22 @@ public partial class IgnData
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(PlainName))]
+    [NotifyPropertyChangedFor(nameof(NamePart))]
+    [NotifyPropertyChangedFor(nameof(TagPart))]
+    [NotifyPropertyChangedFor(nameof(Hidden))]
     private string _username;
 
     // The name without the tracker.gg link marker, for places that can't be clicked.
     public string PlainName => Username?.Replace(" 🔗", "");
+
+    // "Name" and "#TAG", shown apart so the tag can be quieter than the name.
+    public string NamePart => TagAt > 0 ? PlainName[..TagAt] : PlainName;
+    public string TagPart => TagAt > 0 ? PlainName[TagAt..] : "";
+
+    // They hide their name, and Riot doesn't allow showing it.
+    public bool Hidden => PlainName is null or "" or "----";
+
+    private int TagAt => PlainName?.LastIndexOf('#') ?? -1;
 }
 
 [INotifyPropertyChanged]
@@ -428,11 +440,16 @@ public partial class RecentMatch
     // RR gained or lost, e.g. "+21" or "-14", for ranked matches; null otherwise. It can come
     // after the match is shown, when Riot made NOWT wait for RR history.
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Label))]
     private string _rr;
 
     public string Kda { get; init; } // "13/5/3"
     public string ResultColour { get; init; } // green for a win, red for a loss, grey otherwise
+    public string ResultLetter { get; init; } // "W", "L" or "D"
     public string Tooltip { get; init; }
+
+    // What the match's tile says under the agent: the RR it gave, or else how it went.
+    public string Label => Rr ?? ResultLetter;
 }
 
 // A player's last few matches and their totals. Replaced as a whole when it changes.

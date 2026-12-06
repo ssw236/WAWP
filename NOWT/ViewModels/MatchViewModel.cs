@@ -39,7 +39,15 @@ public partial class MatchViewModel : ObservableObject
     [ObservableProperty]
     private List<Player> _rightPlayerList;
 
-    // Each team's average current rank, shown above its cards; null when not known.
+    // What each table of players is called: "YOUR TEAM" and "ENEMY TEAM", or "PLAYERS" in modes
+    // without teams. Left is the table shown first.
+    [ObservableProperty]
+    private string _leftTitle = "YOUR TEAM";
+
+    [ObservableProperty]
+    private string _rightTitle = "ENEMY TEAM";
+
+    // Each team's average current rank, shown beside its name; null when not known.
     [ObservableProperty]
     private TeamAverage _leftAverage;
 
@@ -223,39 +231,15 @@ public partial class MatchViewModel : ObservableObject
                     CountdownTime = 120;
                 }
 
-                var sideBySide = newLiveMatch.QueueId == "deathmatch" || AllPlayers.Count > 10;
-                if (sideBySide)
-                {
-                    var mid = AllPlayers.Count / 2;
-                    LeftPlayerList = AllPlayers.Take(mid).ToList();
-                    RightPlayerList = AllPlayers.Skip(mid).ToList();
-                }
-                else
-                {
-                    LeftPlayerList.Clear();
-                    RightPlayerList.Clear();
-                    foreach (var player in AllPlayers)
-                        switch (player.TeamId)
-                        {
-                            case "Blue":
-                                LeftPlayerList.Add(player);
-                                break;
-                            case "Red":
-                                RightPlayerList.Add(player);
-                                break;
-                        }
-
-                    LeftPlayerList = LeftPlayerList.ToList();
-                    RightPlayerList = RightPlayerList.ToList();
-                }
-
+                var tables = Arrange(AllPlayers, newLiveMatch.QueueId, Constants.Ppuuid);
+                LeftPlayerList = tables.First;
+                RightPlayerList = tables.Second;
+                LeftTitle = tables.FirstTitle;
+                RightTitle = tables.SecondTitle;
                 AllPlayers.Clear();
 
-                // Modes without teams show the whole lobby's average.
-                LeftAverage = PlayerHints.AverageRank(
-                    (sideBySide ? LeftPlayerList.Concat(RightPlayerList) : LeftPlayerList).Select(CurrentTier)
-                );
-                RightAverage = sideBySide ? null : PlayerHints.AverageRank(RightPlayerList.Select(CurrentTier));
+                LeftAverage = PlayerHints.AverageRank(LeftPlayerList.Select(CurrentTier));
+                RightAverage = PlayerHints.AverageRank(RightPlayerList.Select(CurrentTier));
 
                 if (newLiveMatch.MatchInfo != null)
                     Match = newLiveMatch.MatchInfo;
@@ -287,6 +271,28 @@ public partial class MatchViewModel : ObservableObject
         }
 
         GC.Collect();
+    }
+
+    // How the players are listed: your team first, then the other. Modes without teams
+    // (deathmatch) and lobbies of more than 10 are one table.
+    public static (List<Player> First, List<Player> Second, string FirstTitle, string SecondTitle) Arrange(
+        IReadOnlyList<Player> players,
+        string queueId,
+        Guid you
+    )
+    {
+        if (queueId == "deathmatch" || players.Count > 10)
+            return (players.ToList(), new List<Player>(), "PLAYERS", "");
+
+        var blue = players.Where(p => p.TeamId == "Blue").ToList();
+        var red = players.Where(p => p.TeamId == "Red").ToList();
+        bool Yours(List<Player> team) => you != Guid.Empty && team.Any(p => p.PlayerUiData?.Puuid == you);
+        if (Yours(red) || (blue.Count == 0 && red.Count > 0))
+            return (red, blue, "YOUR TEAM", "ENEMY TEAM");
+        // Watching a match you're not playing in: neither team is yours.
+        return Yours(blue) || red.Count == 0
+            ? (blue, red, "YOUR TEAM", "ENEMY TEAM")
+            : (blue, red, "BLUE TEAM", "RED TEAM");
     }
 
     // What the stats cover: matches in the mode being played; custom games use any mode.

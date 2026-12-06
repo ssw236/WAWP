@@ -479,7 +479,8 @@ public static class RecentMatches
                     MatchId = game.MatchId,
                     AgentImage = AgentIcon(me.Agent),
                     Kda = $"{me.Kills}/{me.Deaths}/{me.Assists}",
-                    ResultColour = won ? "#32e2b2" : lost ? "#ff4654" : "#7f7f7f",
+                    ResultColour = won ? "#32e2b2" : lost ? "#ff4654" : "#7c849f",
+                    ResultLetter = won ? "W" : lost ? "L" : "D",
                     Tooltip = string.Join(" · ", parts)
                 }
             );

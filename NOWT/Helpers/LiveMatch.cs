@@ -461,15 +461,16 @@ public class LiveMatch
         return sameLocation.Count > 0 ? sameLocation.Min() : null;
     }
 
+    // Neither teal nor red: those mark your team and the enemy.
     private static readonly string[] PartyColours =
     {
-        "Red",
-        "#32e2b2",
-        "DarkOrange",
-        "White",
-        "DeepSkyBlue",
-        "MediumPurple",
-        "SaddleBrown"
+        "#4CB3FF",
+        "#F5A623",
+        "#A78BFA",
+        "#F472B6",
+        "#E8EBF4",
+        "#A3E635",
+        "#C08457"
     };
 
     // Gives each party of two or more players its own colour. Players whose details failed to
@@ -566,7 +567,7 @@ public class LiveMatch
         player.RankData = playerTask.Result;
         player.PlayerUiData = new PlayerUIData
         {
-            BackgroundColour = "#252A40",
+            BackgroundColour = "#1D2132",
             PartyUuid = Partyid,
             PartyColour = "Transparent",
             Puuid = riotPlayer.PlayerIdentity.Subject
@@ -1375,7 +1376,7 @@ public class LiveMatch
 
     private async Task<PlayerUIData> GetPresenceInfoAsync(Guid puuid, PresencesResponse presences)
     {
-        PlayerUIData playerUiData = new() { BackgroundColour = "#252A40", Puuid = puuid };
+        PlayerUIData playerUiData = new() { BackgroundColour = "#1D2132", Puuid = puuid };
 
         try
         {
@@ -1417,7 +1418,7 @@ public class LiveMatch
                 Constants.Log.Warning("GetPresenceInfoAsync: unknown map {Map}", matchMap);
             }
 
-            playerUiData.BackgroundColour = "#181E34";
+            playerUiData.BackgroundColour = "#28314F";
             Constants.PPartyId = content.EffectivePartyId;
 
             if (content.EffectiveProvisioningFlow == "CustomGame")

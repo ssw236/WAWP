@@ -59,6 +59,9 @@ public static class Tray
         var window = Application.Current?.MainWindow;
         if (window is null)
             return;
+        // Opening NOWT from the tray is when an update that's ready takes effect.
+        if (!window.IsVisible && Updater.RestartIfReady())
+            return;
         window.Show();
         if (window.WindowState == WindowState.Minimized)
             window.WindowState = WindowState.Normal;

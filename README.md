@@ -80,6 +80,8 @@ To get the app up and running follow these simple steps.
 2. Run the .exe (If a blue box saying "Windows protected your PC" shows up, click `More Info` and then `Run Anyway`)
 3. Follow the steps to install NOWT
 
+You only do this once. NOWT then keeps itself up to date: a new version downloads in the background and starts the next time you open NOWT. You can turn that off in Settings.
+
 ## Usage
 
 1. Open the app
@@ -103,7 +105,6 @@ I knew none of these things before making this lol
 * [RestSharp](https://restsharp.dev/) for API requests
 * [System.Text.Json](https://docs.microsoft.com/en-us/dotnet/api/system.text.json) to deserialise JSON. Source generators are a Godsend
 * [Windows Community Toolkit MVVM](https://docs.microsoft.com/en-us/windows/communitytoolkit/mvvm/introduction) for MVVM. Ty for Source Generators too
-* [AutoUpdater.NET](https://github.com/ravibpatel/AutoUpdater.NET) for auto updates
 * [Inno Setup](https://jrsoftware.org/isinfo.php) to install NOWT
 * [FontAwesome](https://fontawesome.com/license) for icons. I'm also supposed say that I changed the colours so here it is
 

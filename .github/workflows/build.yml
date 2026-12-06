@@ -67,6 +67,24 @@ jobs:
         shell: pwsh
         run: |
           Rename-Item ./inno/out/NOWT.exe NOWT-Installer.exe
+      # What NOWT reads to update itself (NOWT/Helpers/Updater.cs): this version, the .NET it
+      # runs on, and the size and SHA-256 of each file, which NOWT checks its download against.
+      - name: Write update manifest
+        shell: pwsh
+        run: |
+          function Get-Entry($path) {
+            [ordered]@{ size = (Get-Item $path).Length; sha256 = (Get-FileHash $path -Algorithm SHA256).Hash.ToLower() }
+          }
+          $framework = (Select-Xml -Path ./NOWT/NOWT.csproj -XPath '//TargetFramework').Node.InnerText
+          if ($framework -notmatch '^net(\d+)\.') { throw "Unexpected TargetFramework '$framework'" }
+          $manifest = [ordered]@{
+            version   = "$env:TAG".TrimStart('v')
+            runtime   = [int]$Matches[1]
+            exe       = Get-Entry ./inno/NOWT.exe
+            installer = Get-Entry ./inno/out/NOWT-Installer.exe
+          }
+          $manifest | ConvertTo-Json | Set-Content ./inno/update.json -Encoding utf8NoBOM
+          Get-Content ./inno/update.json
       - name: Get CHANGELOG
         id: changelog
         uses: requarks/changelog-action@v1.11.0
@@ -81,6 +99,7 @@ jobs:
           files: |
             ./inno/out/NOWT-Installer.exe
             ./inno/NOWT.exe
+            ./inno/update.json
           tag_name: ${{ env.TAG }}
           body: |
             ![Release downloads](https://img.shields.io/github/downloads/${{ github.repository }}/${{ env.TAG }}/total)
