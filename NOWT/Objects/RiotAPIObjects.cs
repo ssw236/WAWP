@@ -1069,8 +1069,11 @@ public class PartyResponse
     [JsonPropertyName("CustomGameData")]
     public CustomGameData CustomGameData { get; set; }
 
+    // Not used, and Riot changes what's in it (SkillDisparityRRPenalty stopped being a whole
+    // number), which stopped the party loading at all: so it isn't read.
     [JsonPropertyName("MatchmakingData")]
-    public MatchmakingData MatchmakingData { get; set; }
+    [JsonIgnore]
+    public object MatchmakingData { get; set; }
 
     [JsonPropertyName("Invites")]
     public object Invites { get; set; }
@@ -1182,18 +1185,6 @@ public class ErrorNotification
 
     [JsonPropertyName("ErroredPlayers")]
     public object ErroredPlayers { get; set; }
-}
-
-public class MatchmakingData
-{
-    [JsonPropertyName("QueueID")]
-    public string QueueId { get; set; }
-
-    [JsonPropertyName("PreferredGamePods")]
-    public string[] PreferredGamePods { get; set; }
-
-    [JsonPropertyName("SkillDisparityRRPenalty")]
-    public long SkillDisparityRrPenalty { get; set; }
 }
 
 public class Member

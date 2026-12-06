@@ -32,6 +32,7 @@ public static class Program
         RanksAndHints();
         Section("Names and trackers");
         NamesAndTrackers();
+        PartyLoads();
         Section("Match view layout");
         try
         {
@@ -193,6 +194,27 @@ public static class Program
         );
     }
 
+    // Riot's party answer, as RestSharp reads it, with matchmaking details Riot has changed.
+    private static void PartyLoads()
+    {
+        const string json =
+            "{\"ID\":\"6a1e8e0c-3a35-4f5c-9a45-2f0d1d9c3b11\",\"Members\":[],"
+            + "\"MatchmakingData\":{\"QueueID\":\"competitive\",\"PreferredGamePods\":[],\"SkillDisparityRRPenalty\":0.75},"
+            + "\"Invites\":null}";
+        try
+        {
+            var party = System.Text.Json.JsonSerializer.Deserialize<PartyResponse>(
+                json,
+                new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web)
+            );
+            Check("a party loads whatever Riot puts in its matchmaking details", party is not null);
+        }
+        catch (Exception e)
+        {
+            Check("a party loads whatever Riot puts in its matchmaking details", false, e.Message);
+        }
+    }
+
     // Ranks and RR can't change during a match, so they're asked for once a match.
     private static void OncePerMatch()
     {
@@ -216,23 +238,39 @@ public static class Program
 
     private static void RateLimitPause()
     {
-        var mmr = "https://pd.na.a.pvp.net/mmr/v1/players/00000000-0000-0000-0000-000000000000";
-        Check("nothing is held before Riot limits requests", !RateLimit.Holds(mmr));
-        var limited = new RestSharp.RestResponse(new RestSharp.RestRequest())
-        {
-            StatusCode = System.Net.HttpStatusCode.TooManyRequests
-        };
-        Check("Riot's refusal is noted", RateLimit.Note(limited));
-        Check("rank and RR requests wait out the pause", RateLimit.Holds(mmr));
+        string Pd(string path) => "https://pd.na.a.pvp.net/" + path.Replace("{id}", Guid.NewGuid().ToString());
+        var rrHistory = Pd("mmr/v1/players/{id}/competitiveupdates?startIndex=0&endIndex=10&queue=competitive");
+        var rank = Pd("mmr/v1/players/{id}");
+        var matchHistory = Pd("match-history/v1/history/{id}?startIndex=0&endIndex=20");
+        Check("nothing is held before Riot limits requests", !RateLimit.Holds(rrHistory) && !RateLimit.Active);
+        RestSharp.RestResponse Refusal(int? retryAfter = null) =>
+            new(new RestSharp.RestRequest())
+            {
+                StatusCode = System.Net.HttpStatusCode.TooManyRequests,
+                Headers = retryAfter is { } seconds
+                    ? new[]
+                    {
+                        new RestSharp.HeaderParameter(
+                            "Retry-After",
+                            seconds.ToString(System.Globalization.CultureInfo.InvariantCulture)
+                        )
+                    }
+                    : null
+            };
+        Check("Riot's refusal is noted", RateLimit.Note(Refusal(), rrHistory));
+        Check("every player's RR history waits out the pause", RateLimit.Holds(Pd("mmr/v1/players/{id}/competitiveupdates")));
         Check(
-            "match history requests wait out the pause",
-            RateLimit.Holds("https://pd.na.a.pvp.net/match-history/v1/history/x")
+            "ranks and match history keep loading while RR history waits",
+            !RateLimit.Holds(rank) && !RateLimit.Holds(matchHistory) && !RateLimit.Holds(Pd("match-details/v1/matches/{id}"))
         );
         Check(
             "match and agent select lookups keep going",
             !RateLimit.Holds("https://glz-na-1.na.a.pvp.net/core-game/v1/players/x")
                 && !RateLimit.Holds("https://127.0.0.1:1234/chat/v4/presences")
         );
+        Check("the match view says RR history waits", RateLimit.Waiting == "RR history", RateLimit.Waiting ?? "nothing named");
+        Check("the pause lasts a minute when Riot doesn't say", RateLimit.SecondsLeft is > 55 and <= 60, $"{RateLimit.SecondsLeft}s");
+
         Constants.Region = "na";
         Constants.AccessToken = Constants.EntitlementToken = Constants.Version = "sample";
         var history = LiveMatch.GetMatchHistoryAsync(Guid.NewGuid()).GetAwaiter().GetResult();
@@ -242,6 +280,9 @@ public static class Program
             "a held request reads as Riot's refusal",
             !held.IsSuccessful && held.StatusCode == System.Net.HttpStatusCode.TooManyRequests
         );
-        Check("the pause lasts a minute when Riot doesn't say", RateLimit.SecondsLeft is > 55 and <= 60, $"{RateLimit.SecondsLeft}s");
+
+        RateLimit.Note(Refusal(retryAfter: 30), rank);
+        Check("ranks wait as long as Riot asks", RateLimit.Holds(rank) && !RateLimit.Holds(matchHistory));
+        Check("with two kinds waiting, the match view names neither", RateLimit.Waiting is null, RateLimit.Waiting);
     }
 }

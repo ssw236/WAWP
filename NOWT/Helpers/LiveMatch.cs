@@ -237,7 +237,7 @@ public class LiveMatch
         if (response.IsSuccessful)
             return response.Data;
         Constants.Log.Error(
-            "GetPreMatchDetailsAsync() failed. Response: {Response}",
+            "GetPartyDetailsAsync() failed. Response: {Response}",
             response.ErrorException
         );
         return null;
@@ -967,7 +967,6 @@ public class LiveMatch
                 return history;
             }
 
-            history.RankProgress = content.Matches[0].RankedRatingAfterUpdate;
             // Each ranked match's RR change, shown on that match in the player's last 5.
             foreach (var update in content.Matches)
                 history.RrByMatch[update.MatchId.ToString()] = update.RankedRatingEarned;
@@ -1070,11 +1069,12 @@ public class LiveMatch
                 var act = actJsonElement.Deserialize<ActInfo>();
                 ranks[i] = ActTier(act?.CompetitiveTier ?? 0, seasonData[i]);
 
-                // The current act's ranked record, for the win rate.
+                // The current act's ranked record, for the win rate, and RR, for the rank bar.
                 if (i == 0 && act is not null)
                 {
                     rankData.ActWins = act.NumberOfWinsWithPlacements;
                     rankData.ActGames = act.NumberOfGames;
+                    rankData.Rr = act.RankedRating;
                 }
             }
 

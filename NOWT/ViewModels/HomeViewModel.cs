@@ -272,6 +272,8 @@ public partial class HomeViewModel : ObservableObject
     {
         if (_rankedStats.TryGetValue(Puuid(player), out var shown))
         {
+            // RR history that Riot made NOWT wait for shows once it's loaded.
+            RecentMatches.AddRr(shown.Stats, player.MatchHistoryData?.RrByMatch);
             player.RecentStats = shown.Stats;
             return DateTime.UtcNow - shown.At > RankedStatsAge;
         }

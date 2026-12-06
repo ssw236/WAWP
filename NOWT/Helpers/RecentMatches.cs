@@ -132,20 +132,21 @@ public static class RecentMatches
     }
 
     // Riot limits how often match history can be read. When it says to slow down, no more
-    // requests are made for a while (see RateLimit); whatever is missing is loaded after.
+    // of that kind of request are made for a while (see RateLimit); whatever is missing is
+    // loaded after.
     // One client for all of these requests, so they reuse its connections to Riot instead of
     // opening a new one each.
     private static readonly RestClient Client = new();
 
     private static async Task<RestResponse> RequestAsync(string url)
     {
-        if (RateLimit.Active)
+        if (RateLimit.Holds(url))
             return null;
         RestResponse response;
         await Requests.WaitAsync().ConfigureAwait(false);
         try
         {
-            if (RateLimit.Active)
+            if (RateLimit.Holds(url))
                 return null;
             var request = new RestRequest(url);
             AddAuthToRequest(request);
@@ -155,7 +156,7 @@ public static class RecentMatches
         {
             Requests.Release();
         }
-        if (!RateLimit.Note(response) && !response.IsSuccessful)
+        if (!RateLimit.Note(response, url) && !response.IsSuccessful)
             Constants.Log.Warning(
                 "RecentMatches: request failed ({Status}): {Error}",
                 (int)response.StatusCode,

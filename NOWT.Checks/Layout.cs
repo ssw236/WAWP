@@ -310,7 +310,7 @@ public static class Layout
         }
         if (variant == Variant.InMatch)
         {
-            var notice = texts.FirstOrDefault(t => t.Text?.StartsWith("Riot rate limit", StringComparison.Ordinal) == true);
+            var notice = texts.FirstOrDefault(t => t.Text?.StartsWith("Riot ", StringComparison.Ordinal) == true && t.Text.Contains("limit"));
             var modeText = texts.FirstOrDefault(t => t.Text == "Competitive");
             var mode = modeText is null ? null : Ancestors(modeText).OfType<Border>().FirstOrDefault();
             Program.Check(
@@ -364,7 +364,8 @@ public static class Layout
                 Side = variant == Variant.AgentSelect ? "Defending" : ""
             },
             RefreshTime = "90s",
-            RateLimitNotice = variant == Variant.InMatch ? "Riot rate limit: retrying in 42s" : null
+            // The longest notice: one kind of request waits.
+            RateLimitNotice = variant == Variant.InMatch ? "Riot limit on match history: 42s" : null
         };
     }
 
@@ -398,7 +399,8 @@ public static class Layout
                 PeakImage = peak > 0 ? LiveMatch.RankImage(peak) : null,
                 PeakName = peak > 0 ? LiveMatch.RankName(peak) : null,
                 ActWins = tier == 0 ? 0 : 10 + i,
-                ActGames = tier == 0 ? 0 : 22 + i
+                ActGames = tier == 0 ? 0 : 22 + i,
+                Rr = 20 + 7 * i
             };
 
             var matches = Enumerable
@@ -456,7 +458,7 @@ public static class Layout
                         Puuid = Guid.NewGuid()
                     },
                     RankData = rank,
-                    MatchHistoryData = new MatchHistoryData { RankProgress = 20 + 7 * i },
+                    MatchHistoryData = new MatchHistoryData(),
                     SkinData = new SkinData { VandalImage = gun, PhantomImage = gun },
                     TeamId = i < 5 ? "Blue" : "Red",
                     RecentStats = stats,

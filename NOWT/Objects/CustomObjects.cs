@@ -233,6 +233,9 @@ public partial class SkinData
 [INotifyPropertyChanged]
 public partial class RankData
 {
+    // RR in the current act, for the bar under the rank.
+    public int Rr { get; set; }
+
     // Riot refused to send it while limiting requests: it is asked for again after.
     public bool Refused { get; set; }
 
@@ -280,9 +283,6 @@ public partial class MatchHistoryData
 
     [ObservableProperty]
     private string[] _previousGameColours;
-
-    [ObservableProperty]
-    private int _rankProgress;
 
     // RR gained or lost in each recent ranked match, by match ID.
     public Dictionary<string, int> RrByMatch { get; } = new();
@@ -419,13 +419,16 @@ public enum PlayedBeforeSide
 }
 
 // One of a player's recent matches, as their card shows it.
-public class RecentMatch
+[INotifyPropertyChanged]
+public partial class RecentMatch
 {
     public string MatchId { get; init; }
     public System.Windows.Media.ImageSource AgentImage { get; init; } // shared and already decoded
 
-    // RR gained or lost, e.g. "+21" or "-14", for ranked matches; null otherwise. Set before shown.
-    public string Rr { get; set; }
+    // RR gained or lost, e.g. "+21" or "-14", for ranked matches; null otherwise. It can come
+    // after the match is shown, when Riot made NOWT wait for RR history.
+    [ObservableProperty]
+    private string _rr;
 
     public string Kda { get; init; } // "13/5/3"
     public string ResultColour { get; init; } // green for a win, red for a loss, grey otherwise

@@ -104,9 +104,11 @@ public partial class MatchViewModel : ObservableObject
     private async void UpdateTimersAsync(object sender, EventArgs e)
     {
         RefreshTime = CountdownTime + "s";
-        var notice = RateLimit.Active
-            ? $"Riot rate limit: retrying in {RateLimit.SecondsLeft}s"
-            : null;
+        var notice = !RateLimit.Active
+            ? null
+            : RateLimit.Waiting is { } what
+                ? $"Riot limit on {what}: {RateLimit.SecondsLeft}s"
+                : $"Riot rate limit: retrying in {RateLimit.SecondsLeft}s";
         if (notice != RateLimitNotice)
             RateLimitNotice = notice;
         if (CountdownTime <= 0)
@@ -432,10 +434,13 @@ public partial class MatchViewModel : ObservableObject
 
         try
         {
-            foreach (var player in players)
-                player.MatchHistoryData = await LiveMatch
-                    .GetMatchHistoryAsync(player.PlayerUiData.Puuid)
-                    .ConfigureAwait(false);
+            // RR changes only show on ranked matches, so other modes don't ask for them: Riot
+            // allows few RR history requests.
+            if (_queueId == "competitive")
+                foreach (var player in players)
+                    player.MatchHistoryData = await LiveMatch
+                        .GetMatchHistoryAsync(player.PlayerUiData.Puuid)
+                        .ConfigureAwait(false);
 
             var matchId = _statsMatchId;
             await Task.WhenAll(
@@ -509,6 +514,8 @@ public partial class MatchViewModel : ObservableObject
             {
                 if (_shownStats.TryGetValue(player.PlayerUiData.Puuid, out var shown))
                 {
+                    // RR history Riot made NOWT wait for shows once it's loaded.
+                    RecentMatches.AddRr(shown, player.MatchHistoryData?.RrByMatch);
                     player.RecentStats = shown;
                     player.SmurfHint = SmurfHintFor(player, shown, yourParty);
                 }
