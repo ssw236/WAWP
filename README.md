@@ -1,143 +1,66 @@
 <p align="center">
-  <a href="https://github.com/ssw236/NOWT">
-    <img src="NOWT/Assets/logo.png" alt="Logo" width="80" height="80">
-  </a>
+  <img src="WAWP/Assets/logo.png" alt="WAWP logo" width="96" height="96">
 </p>
-<h3 align="center">NOWT</h3>
-<h4 align="center">New Opponent Who This?</h4>
-
+<h1 align="center">WAWP</h1>
+<p align="center"><b>Who Are We Playing?</b></p>
+<p align="center">See every player's rank, peak and recent form in your VALORANT match, while you're still in agent select.</p>
 <p align="center">
-  A Windows application to view player ranks and other info in a live Valorant Match</p>
-  <p align="center">
-    <img alt="GitHub" src="https://img.shields.io/github/license/ssw236/NOWT?color=blue">
-    <img alt="GitHub all releases" src="https://img.shields.io/github/downloads/ssw236/NOWT/total?color=blue">
-    <a href="https://github.com/ssw236/NOWT/releases/latest/download/NOWT-Installer.exe">
-      <img alt="GitHub release (latest by date)" src="https://img.shields.io/github/v/release/ssw236/NOWT">
-    </a>
-  </p>
+  <a href="https://github.com/ssw236/WAWP/releases/latest/download/WAWP-Installer.exe"><img alt="Latest release" src="https://img.shields.io/github/v/release/ssw236/WAWP?label=download&color=6E8BFF"></a>
+  <img alt="Downloads" src="https://img.shields.io/github/downloads/ssw236/WAWP/total?color=6E8BFF">
+  <img alt="License" src="https://img.shields.io/github/license/ssw236/WAWP?color=6E8BFF">
 </p>
 
-<br />
+![A match in WAWP: both teams with their ranks, peaks, act records, stats and last five games](Screenshots/match.png)
 
-<details open="open">
-  <summary>Table of Contents</summary>
-  <ol>
-    <li>
-      <a href="#about-the-project">About The Project</a>
-      <ul>
-      <li><a href="#current-features">Current Features</a></li>
-      </ul>
-    </li>
-    <li>
-      <a href="#getting-started">Getting Started</a>
-      <ul>
-        <li><a href="#prerequisites">Prerequisites</a></li>
-        <li><a href="#installation">Installation</a></li>
-      </ul>
-    </li>
-    <li><a href="#usage">Usage</a></li>
-    <li><a href="#roadmap-and-known-bugs">Roadmap And Known Bugs</a></li>
-    <li><a href="#built-with">Built With</a></li>
-    <li><a href="#contributing">Contributing</a></li>
-    <li><a href="#Sponsors">Sponsors</a></li>
-    <li><a href="#Translations">Translations</a></li>
-    <li><a href="#contact">Contact</a></li>
-    <li><a href="#acknowledgements">Acknowledgements</a></li>
-    <li><a href="#DISCLAIMER">Disclaimer</a></li>
-  </ol>
-</details>
+## What it shows
 
-## About The Project
+For everyone in your match, and for your party while you're in the lobby:
 
-"New Opponent Who This?" (NOWT) is simple Windows app that lets you see the ranks, recent game stats and other info of players in a live Valorant match while you're still playing it. Below are the current features that are in the app.
+- **Rank:** current rank and RR, peak rank, and the ranks from the last few acts
+- **This act:** wins and losses, and the win rate
+- **Form:** K/D, headshot % and ACS, plus the last five games as RR won or lost (hover one for the map, score, agent and K/D/A)
+- **Parties:** who queued together, shown as a coloured edge on their rows
+- **Badges:** players you've had on your team or against you before, and a guess at who might be smurfing
+- **Skins:** each player's Vandal and Phantom
+- **Names:** tracker.gg links for you, your party and anyone who shows their name. Players who hide their name stay hidden.
 
-### Current Features
+It works in every game mode, refreshes by itself, and is translated into 15+ languages.
 
-|Current Rank and Rank Progress|Past three ranks (from last 3 acts)|RR lost or gained in last three competitive games|Account Level and Agent Image|
-|:---:|:---:|:---:|:---:|
-|![rank](Screenshots/rank.png)|![rank](Screenshots/pranks.png)|![rank](Screenshots/history.png)|![card](Screenshots/card.png)|
+| Lobby | Agent select in a small window | Settings |
+|:---:|:---:|:---:|
+| ![Your party in the lobby](Screenshots/lobby.png) | ![Agent select in a small window](Screenshots/agent-select.png) | ![Settings](Screenshots/settings.png) |
 
-|In-game and Agent Name|Vandal And Phantom Skin|Party Indicators|Fully translated into 15+ languages|
-|:---:|:---:|:---:|:---:|
-|![name](Screenshots/name.png)|![skin](Screenshots/skin.png)|![party](Screenshots/party.png)|![translation](Screenshots/language.png)|
+## Install
 
-|Tracker.gg Intergration||Support For all Game Modes|Auto Refresh and Updates|
-|:---:|:---:|:---:|:---:|
-|![tracker](Screenshots/tracker.png)||![mode](Screenshots/mode.png)|![refresh](Screenshots/refresh.png)|
+1. Download [the installer](https://github.com/ssw236/WAWP/releases/latest/download/WAWP-Installer.exe).
+2. Run it. If Windows says "Windows protected your PC", click **More info**, then **Run anyway**.
+3. Open WAWP and start VALORANT. WAWP picks up the game, your party and your match by itself.
 
-## Getting Started
+You only install once. WAWP keeps itself up to date: a new version downloads in the background and starts the next time you open WAWP, never in the middle of a match. You can turn that off in Settings.
 
-To get the app up and running follow these simple steps.
+You need 64-bit Windows; the installer adds the .NET it needs.
 
-### Prerequisites
+### Coming from NOWT?
 
-* Windows 64-bit (If you're able to run Valorant on it you'll be fine)
-* .NET (will be automatically installed during installation)
+Install WAWP over it. It upgrades NOWT in place, swaps its shortcuts for WAWP's, and keeps your settings.
 
-### Installation
+## Where it came from
 
-1. Download [the latest installer](https://github.com/ssw236/NOWT/releases/latest/download/NOWT-Installer.exe)
-2. Run the .exe (If a blue box saying "Windows protected your PC" shows up, click `More Info` and then `Run Anyway`)
-3. Follow the steps to install NOWT
+WAWP started as a fork of [NOWT](https://github.com/pwall2222/NOWT) by PWall, which carried on [WAIUA](https://github.com/Soneliem/WAIUA) by Soneliem. It's now its own project and doesn't take pull requests.
 
-You only do this once. NOWT then keeps itself up to date: a new version downloads in the background and starts the next time you open NOWT. You can turn that off in Settings.
+## Built with
 
-## Usage
+- [WPF](https://learn.microsoft.com/dotnet/desktop/wpf/) on [.NET 10](https://dotnet.microsoft.com/)
+- [RestSharp](https://restsharp.dev/), [System.Text.Json](https://learn.microsoft.com/dotnet/api/system.text.json) and the [MVVM Toolkit](https://learn.microsoft.com/dotnet/communitytoolkit/mvvm/)
+- [Inno Setup](https://jrsoftware.org/isinfo.php) with [InnoDependencyInstaller](https://github.com/DomGries/InnoDependencyInstaller) for the installer
+- [Font Awesome](https://fontawesome.com/license) icons
 
-1. Open the app
-2. NOWT will automatically check for new matches or wait for a match like a good boi
-3. Win games (unless you find out you're playing against a smurf. In that case RIP your RR)
+## Thanks
 
-## Roadmap and Known Bugs
+- [techchrism](https://github.com/techchrism/valorant-api-docs) for documenting VALORANT's endpoints
+- [Valorant-API.com](https://valorant-api.com/) for agent, map, rank and skin images
+- The [VALORANT App Developers](https://discord.gg/a9yzrw3KAm) Discord
 
-Please check the [issues tab](https://github.com/ssw236/NOWT/issues) before making a new issue.
+## Disclaimer
 
-## Built With
-
-* [WPF](https://docs.microsoft.com/en-us/dotnet/desktop/wpf/?view=netdesktop-10.0)
-* [C#](https://docs.microsoft.com/en-us/dotnet/csharp/)
-* [.NET 10](https://dotnet.microsoft.com/)
-
-I knew none of these things before making this lol
-
-#### Packages that I used/ recommend
-
-* [RestSharp](https://restsharp.dev/) for API requests
-* [System.Text.Json](https://docs.microsoft.com/en-us/dotnet/api/system.text.json) to deserialise JSON. Source generators are a Godsend
-* [Windows Community Toolkit MVVM](https://docs.microsoft.com/en-us/windows/communitytoolkit/mvvm/introduction) for MVVM. Ty for Source Generators too
-* [Inno Setup](https://jrsoftware.org/isinfo.php) to install NOWT
-* [FontAwesome](https://fontawesome.com/license) for icons. I'm also supposed say that I changed the colours so here it is
-
-## Why I Made This
-
-The main reason I made this was to detect smurfs. This app basically settles the debates between team members or the enemy. The set of available features was chosen carefully to maintain the competitive integrity of the game. Many suggestions that I get are declined due to this (unless a certain "competing" verified app implements it).
-
-Another reason to making this was that I wanted some experience with .NET and GUI apps. This application uses C# as the backend, WPF as the frontend and .NET as the framework. I knew none of these when I began, so this was a fun journey. I've gained alot of experice of how to and how not to (mostly the latter) use WPF and C#.
-
-## Contributing
-
-I welcome any sort of contribution. Please remember that translations are managed externally as mentioned below.
-
-## Sponsors
-
-This project is sponsored by:
-
-<!-- sponsors --><!-- sponsors -->  
-
-Thank you for your support! Any donation of $5 and over will get you into the app's main page. Sponnsors of $10 or more are automatically added above.
-
-## Translations
-
-NOWT Supports full localization and instructions to help with translations can be found in [Localization](./Localization.md)
-
-## Acknowledgements
-
-* [techchrism for work on documenting Valorant endpoints](https://github.com/techchrism/valorant-api-docs)
-* [Valorant-API.com for all images, etc](https://valorant-api.com/)
-* [The guys on the Valorant App Developers Discord Server](https://discord.gg/a9yzrw3KAm)
-* This project uses Riot's in-game API for most of the information
-
-## DISCLAIMER
-
-THIS PROJECT IS NOT ASSOCIATED OR ENDORSED BY RIOT GAMES. Riot Games, and all associated properties are trademarks or registered trademarks of Riot Games, Inc.
-By using this application, you agree that you, the individual, are knowingly accessing all information required to be displayed.
+WAWP isn't associated with or endorsed by Riot Games. Riot Games and all associated properties are trademarks or registered trademarks of Riot Games, Inc. WAWP only shows what Riot's own game client makes available while you play.

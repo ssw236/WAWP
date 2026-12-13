@@ -1,0 +1,450 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using WAWP.Helpers;
+using WAWP.Objects;
+using WAWP.ViewModels;
+
+namespace WAWP.Checks;
+
+// Checks WAWP before each release, with no Riot connection: which side your team starts on,
+// the peak rank, win rate, smurf hint and team averages, whose names and tracker links show,
+// that your team is listed first, that WAWP updates itself only with the file a release lists,
+// the layout of the match view, lobby and settings at several window sizes, and that ranks
+// and RR are asked for once a match and wait out a Riot rate limit. Exits with 1 if any check
+// fails, which stops the release. The renders go to the folder given as the first argument
+// (checks-output if none), for a look by eye.
+public static class Program
+{
+    private static int _failures;
+
+    [STAThread]
+    public static int Main(string[] args)
+    {
+        var output = Path.GetFullPath(args.Length > 0 ? args[0] : "checks-output");
+        Directory.CreateDirectory(output);
+        Constants.Log = new Serilog.LoggerConfiguration().CreateLogger();
+        Constants.LocalAppDataPath = SampleFiles.Create();
+
+        Section("Starting side");
+        StartingSide();
+        Section("Ranks and hints");
+        RanksAndHints();
+        Section("Names and trackers");
+        NamesAndTrackers();
+        PartyLoads();
+        Section("Teams and tiles");
+        TeamOrder();
+        Section("Updating itself");
+        SelfUpdate();
+        Section("Coming from NOWT");
+        FromNowtSettings();
+        Section("Layout");
+        try
+        {
+            Layout.Run(output);
+        }
+        catch (Exception e)
+        {
+            Check("the views render", false, e.ToString());
+        }
+        Section("Riot rate limit");
+        OncePerMatch();
+        RateLimitPause();
+
+        Console.WriteLine();
+        Console.WriteLine(_failures == 0 ? "ALL PASSED" : $"{_failures} FAILED");
+        return _failures == 0 ? 0 : 1;
+    }
+
+    public static void Check(string name, bool ok, string detail = "")
+    {
+        Console.WriteLine($"{(ok ? "PASS" : "FAIL")}  {name}{(detail == "" ? "" : "  (" + detail + ")")}");
+        if (!ok)
+            _failures++;
+    }
+
+    private static void Section(string name)
+    {
+        Console.WriteLine();
+        Console.WriteLine($"== {name}");
+    }
+
+    // Game mode paths as Riot sends them (named as valorant-api.com lists them).
+    private static string ModePath(string folder, string name) => $"/Game/GameModes/{folder}/{name}.{name}_C";
+
+    private static void StartingSide()
+    {
+        var swiftplay = ModePath("_Development/Swiftplay_EndOfRoundCredits", "SwiftPlay_GameMode");
+        var standard = ModePath("Bomb", "BombGameMode");
+        var cases = new (string Team, string Mode, string Queue, string Expected)[]
+        {
+            ("Red", standard, "competitive", "Attacking"),
+            ("Blue", standard, "unrated", "Defending"),
+            ("Red", standard, "premier", "Attacking"),
+            ("Blue", swiftplay, "swiftplay", "Defending"),
+            ("Red", swiftplay, "swiftplay", "Attacking"),
+            ("Red", ModePath("SomeNewSwiftplayPath", "Mode"), "swiftplay", "Attacking"),
+            ("Red", ModePath("QuickBomb", "QuickBombGameMode"), "spikerush", "Attacking"),
+            ("Red", ModePath("OneForAll", "OneForAll_GameMode"), "onefa", "Attacking"),
+            ("Blue", ModePath("AROS", "AROS_GameMode"), "", "Defending"),
+            ("Red", "", "", "Attacking"),
+            ("Red", ModePath("Deathmatch", "DeathmatchGameMode"), "deathmatch", ""),
+            ("Blue", ModePath("HURM", "HURM"), "hurm", ""),
+            ("Red", ModePath("GunGame", "GunGameTeamsGameMode"), "ggteam", ""),
+            ("Red", ModePath("SnowballFight", "SnowballFightGameMode"), "snowball", ""),
+            ("Red", ModePath("Skirmish", "SkirmishGameMode"), "", ""),
+            ("Red", ModePath("Dodgeball", "Dodgeball_GameMode"), "", ""),
+            (null, swiftplay, "swiftplay", ""),
+        };
+        foreach (var (team, mode, queue, expected) in cases)
+        {
+            var side = LiveMatch.StartingSide(team, mode, queue);
+            var label = mode.Split('/').Last().Split('.')[0];
+            Check(
+                $"{team ?? "no team"} in {(queue == "" ? "a custom game" : queue)} ({(label == "" ? "no mode" : label)}) is {(expected == "" ? "no side" : expected)}",
+                side == expected,
+                side == expected ? "" : $"got \"{side}\""
+            );
+        }
+    }
+
+    private static void RanksAndHints()
+    {
+        var beforeAscendant = Constants.BeforeAscendantSeasons[0];
+        Check("unused tiers count as unranked", LiveMatch.ActTier(1, Guid.Empty) == 0);
+        Check("Immortal 1 before Ascendant is Immortal 1 today", LiveMatch.ActTier(21, beforeAscendant) == 24);
+        Check("Radiant before Ascendant is Radiant today", LiveMatch.ActTier(24, beforeAscendant) == 27);
+        Check("ranks since Ascendant stay as they are", LiveMatch.ActTier(21, Guid.NewGuid()) == 21);
+
+        var record = new RankData { ActWins = 33, ActGames = 61 };
+        Check("win rate is wins over games", record.WinRate == "54%", record.WinRate);
+        Check("win rate tooltip says the record", record.WinRateTooltip == "Ranked this act: 33 wins in 61 games", record.WinRateTooltip);
+        Check("no ranked games, no win rate", new RankData().WinRate is null);
+
+        var gold = PlayerHints.AverageRank(new[] { 12, 13, 14, 0 });
+        Check("team average leaves out the unranked", gold?.Tier == 13 && gold.Name == "Gold 2", $"{gold?.Tier} {gold?.Name}");
+        Check("team average says who was left out", gold?.Tooltip.Contains("1 unranked left out") == true, gold?.Tooltip);
+        Check("no ranked players, no average", PlayerHints.AverageRank(new[] { 0, 0 }) is null);
+        var high = PlayerHints.AverageRank(new[] { 24, 27 });
+        Check("team average rounds to the nearest rank", high?.Tier == 26 && high.Name == "Immortal 3", $"{high?.Tier} {high?.Name}");
+
+        string Hint(int level, int tier, int peak, double? kd, int? hs, int wins = 0, int games = 0) =>
+            PlayerHints.SmurfHint(level, tier, peak, kd, hs, wins, games);
+        var diamond = Hint(25, 19, 19, 1.8, 20);
+        Check(
+            "new account at Diamond with a high K/D is a possible smurf",
+            diamond is not null && diamond.Contains("level 25") && diamond.Contains("Diamond 2") && diamond.Contains("K/D 1.80"),
+            diamond ?? "no hint"
+        );
+        var peak = Hint(40, 14, 18, 1.2, 20, 14, 20);
+        Check(
+            "a high peak and most games won count",
+            peak is not null && peak.Contains("peak Diamond 1") && peak.Contains("70% of ranked games won"),
+            peak ?? "no hint"
+        );
+        Check("strong aim alone on a new account counts", Hint(40, 10, 10, 1.6, 32) is not null);
+        Check("one sign is not enough", Hint(40, 16, 16, 1.0, 20) is null);
+        Check("a new account with nothing unusual gets no hint", Hint(25, 12, 12, 1.0, 20) is null);
+        Check("an established account gets no hint", Hint(200, 19, 19, 1.8, 35) is null);
+        Check("a hidden level gets no hint", Hint(0, 19, 19, 1.8, 35) is null);
+
+        Check("no badges, no badge banner", PlayerHints.Legend(new[] { new Player(), new Player() }) is null);
+        var legend = PlayerHints.Legend(
+            new[]
+            {
+                new Player { PlayedBefore = new PlayedBeforeInfo("Played against you", PlayedBeforeSide.AgainstYou) },
+                new Player { SmurfHint = "Possible smurf (a guess)" },
+                new Player()
+            }
+        );
+        Check(
+            "the badge banner lists only the badges in the match",
+            legend == new BadgeLegend(WithYou: false, AgainstYou: true, SideUnknown: false, Smurf: true),
+            legend?.ToString() ?? "no banner"
+        );
+
+        Check("ranked matches are titled RANKED", MatchViewModel.ModeLabel("competitive", "Competitive") == "RANKED");
+        Check("other modes use their name", MatchViewModel.ModeLabel("swiftplay", "Swiftplay") == "SWIFTPLAY");
+    }
+
+    private static void NamesAndTrackers()
+    {
+        var link = LiveMatch.TrackerProfile("Player One#NA1")?.AbsoluteUri;
+        Check(
+            "every named player links to their tracker",
+            link == "https://tracker.gg/valorant/profile/riot/Player%20One%23NA1",
+            link ?? "no link"
+        );
+        Check(
+            "a name that didn't load gets no link",
+            LiveMatch.TrackerProfile(null) is null
+                && LiveMatch.TrackerProfile("") is null
+                && LiveMatch.TrackerProfile("#") is null
+        );
+
+        var you = Guid.NewGuid();
+        var yourParty = Guid.NewGuid();
+        Constants.Ppuuid = you;
+        Player Sample(Guid puuid, Guid party) =>
+            new() { PlayerUiData = new PlayerUIData { Puuid = puuid, PartyUuid = party } };
+        Check("your own name shows even if you hide it", LiveMatch.ShowsHiddenName(Sample(you, yourParty), yourParty));
+        Check(
+            "your party's names show even if they hide them",
+            LiveMatch.ShowsHiddenName(Sample(Guid.NewGuid(), yourParty), yourParty)
+        );
+        Check(
+            "anyone else who hides their name stays hidden",
+            !LiveMatch.ShowsHiddenName(Sample(Guid.NewGuid(), Guid.NewGuid()), yourParty)
+                && !LiveMatch.ShowsHiddenName(Sample(Guid.NewGuid(), Guid.Empty), Guid.Empty)
+        );
+    }
+
+    // Your team is listed first, whichever colour Riot gives it.
+    private static void TeamOrder()
+    {
+        var you = Guid.NewGuid();
+        Player On(string team, Guid? puuid = null) =>
+            new() { TeamId = team, PlayerUiData = new PlayerUIData { Puuid = puuid ?? Guid.NewGuid() } };
+
+        var red = MatchViewModel.Arrange(new[] { On("Blue"), On("Blue"), On("Red", you), On("Red") }, "competitive", you);
+        Check(
+            "your team is listed first when Riot calls it Red",
+            red.First.Count == 2 && red.First.All(p => p.TeamId == "Red") && red.FirstTitle == "Your team" && red.SecondTitle == "Enemy team"
+        );
+        var blue = MatchViewModel.Arrange(new[] { On("Blue", you), On("Red"), On("Red") }, "competitive", you);
+        Check("and when Riot calls it Blue", blue.First.Count == 1 && blue.First[0].TeamId == "Blue" && blue.Second.Count == 2);
+        var select = MatchViewModel.Arrange(new[] { On("Red", you), On("Red") }, "competitive", you);
+        Check("agent select shows your team alone", select.First.Count == 2 && select.Second.Count == 0);
+        var deathmatch = MatchViewModel.Arrange(Enumerable.Range(0, 14).Select(_ => On("Blue")).ToList(), "deathmatch", you);
+        Check(
+            "deathmatch is one table of everyone",
+            deathmatch.First.Count == 14 && deathmatch.Second.Count == 0 && deathmatch.FirstTitle == "Players"
+        );
+        var watching = MatchViewModel.Arrange(new[] { On("Blue"), On("Red") }, "custom", you);
+        Check("a match you're only watching names neither team yours", watching.FirstTitle == "Blue team" && watching.SecondTitle == "Red team");
+
+        var name = new IgnData { Username = "Player One#NA1 🔗" };
+        Check("a name shows apart from its tag", name.NamePart == "Player One" && name.TagPart == "#NA1" && !name.Hidden);
+        Check("a hidden name is marked as hidden", new IgnData { Username = "----" }.Hidden);
+        var tile = new RecentMatch { ResultLetter = "W" };
+        var before = tile.Label;
+        tile.Rr = "+21";
+        Check("a match tile says W or L until its RR is known", before == "W" && tile.Label == "+21");
+    }
+
+    // WAWP updates itself from the release's update.json: see WAWP/Helpers/Updater.cs.
+    private static void SelfUpdate()
+    {
+        static string Hash(byte[] bytes) => Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(bytes)).ToLowerInvariant();
+        var newer = new byte[] { 1, 2, 3, 4, 5 };
+        // As .github/workflows/build.yml writes it.
+        var json =
+            "{\r\n  \"version\": \"1.11.0\",\r\n  \"runtime\": 10,\r\n  \"exe\": { \"size\": 5, \"sha256\": \""
+            + Hash(newer)
+            + "\" },\r\n  \"installer\": { \"size\": 7, \"sha256\": \""
+            + new string('a', 64)
+            + "\" }\r\n}";
+        var manifest = Updater.ParseManifest(json);
+        Check(
+            "a release's update.json is read",
+            manifest is { Runtime: 10, InstallerOnly: false, Exe.Size: 5, Installer.Size: 7 } && manifest.Version == new Version(1, 11, 0)
+        );
+        Check(
+            "a damaged update.json is ignored",
+            Updater.ParseManifest("not json") is null
+                && Updater.ParseManifest("{}") is null
+                && Updater.ParseManifest(json.Replace("1.11.0", "latest")) is null
+                && Updater.ParseManifest(json.Replace(Hash(newer), "https://example.com/WAWP.exe")) is { Exe: null }
+        );
+
+        var current = new Version(1, 10, 1);
+        Check("a newer release replaces WAWP.exe in place", Updater.Decide(current, manifest, 10, true) == Updater.Plan.Replace);
+        Check("the same or an older release changes nothing",
+            Updater.Decide(new Version(1, 11, 0), manifest, 10, true) == Updater.Plan.None
+                && Updater.Decide(new Version(2, 0, 0), manifest, 10, true) == Updater.Plan.None
+                && Updater.Decide(current, null, 10, true) == Updater.Plan.None);
+        Check("a release on a newer .NET goes through the installer", Updater.Decide(current, manifest, 9, true) == Updater.Plan.Installer);
+        Check(
+            "a release that says so goes through the installer",
+            Updater.Decide(current, manifest with { InstallerOnly = true }, 10, true) == Updater.Plan.Installer
+        );
+        Check("a development build is never replaced", Updater.Decide(current, manifest, 10, false) == Updater.Plan.None);
+
+        var folder = Path.Combine(Path.GetTempPath(), "nowt-checks-update-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(folder);
+        try
+        {
+            var running = Path.Combine(folder, "WAWP.exe");
+            var download = Path.Combine(folder, "WAWP-1.11.0.exe");
+            File.WriteAllBytes(running, new byte[] { 9, 9, 9 });
+            File.WriteAllBytes(download, newer);
+            Check("a download that is the release's file is accepted", Updater.Matches(download, manifest.Exe));
+            File.WriteAllBytes(download, new byte[] { 1, 2, 3, 4, 6 });
+            Check("a download that differs by one byte is refused", !Updater.Matches(download, manifest.Exe));
+            File.WriteAllBytes(download, new byte[] { 1, 2, 3, 4 });
+            Check("a download that is cut short is refused", !Updater.Matches(download, manifest.Exe));
+
+            File.WriteAllBytes(download, newer);
+            // Held open the way Windows holds a running program: it can be renamed, not written to.
+            using (new FileStream(running, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete))
+                Updater.Swap(running, download);
+            Check(
+                "the new file takes the running one's place, which is kept until the next start",
+                File.ReadAllBytes(running).SequenceEqual(newer) && File.Exists(running + ".old") && !File.Exists(download)
+            );
+
+            // The new file can't be put in place: the old one goes back.
+            var missing = Path.Combine(folder, "missing.exe");
+            var threw = false;
+            try
+            {
+                Updater.Swap(running, missing);
+            }
+            catch (IOException)
+            {
+                threw = true;
+            }
+            Check("if the new file can't be put in place, the old one stays", threw && File.ReadAllBytes(running).SequenceEqual(newer));
+        }
+        finally
+        {
+            Directory.Delete(folder, true);
+        }
+
+        var state = new UpdateState();
+        Check("nothing shows in the top bar when WAWP is up to date", state.Chip is null && !state.CanAct);
+        state.Set(UpdateStep.Downloading, new Version(1, 11, 0));
+        Check("the top bar says when an update is downloading", state.Chip == "Updating to 1.11.0…" && !state.CanAct);
+        state.Set(UpdateStep.Ready, new Version(1, 11, 0));
+        Check("and offers a restart once it's in place", state.Chip == "Restart to update" && state.CanAct);
+    }
+
+    // WAWP used to be NOWT: its first start brings over NOWT's settings (WAWP/Helpers/FromNowt.cs).
+    private static void FromNowtSettings()
+    {
+        var company = Path.Combine(Path.GetTempPath(), "wawp-checks-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            Check("with no NOWT settings there's nothing to bring over", FromNowt.NewestOldSettings(company) is null);
+            var older = Path.Combine(company, "NOWT_Path_a", "1.0.0.0", "user.config");
+            var newer = Path.Combine(company, "NOWT_Url_b", "1.0.0.0", "user.config");
+            Directory.CreateDirectory(Path.GetDirectoryName(older)!);
+            Directory.CreateDirectory(Path.GetDirectoryName(newer)!);
+            const string config =
+                "<configuration><userSettings><NOWT.Properties.Settings><setting name=\"Language\"><value>fr</value></setting></NOWT.Properties.Settings></userSettings></configuration>";
+            File.WriteAllText(older, "old");
+            File.WriteAllText(newer, config);
+            File.SetLastWriteTimeUtc(older, DateTime.UtcNow.AddDays(-3));
+            Check("NOWT's most recently saved settings are the ones brought over", FromNowt.NewestOldSettings(company) == newer);
+
+            var target = Path.Combine(company, "WAWP_Path_c", "1.0.0.0", "user.config");
+            FromNowt.CopyIfMissing(newer, target, text => text.Replace("NOWT.Properties.Settings", "WAWP.Properties.Settings"));
+            var copied = File.ReadAllText(target);
+            Check(
+                "they're filed under WAWP's name, so WAWP reads them",
+                copied.Contains("<WAWP.Properties.Settings>") && copied.Contains("<value>fr</value>") && !copied.Contains("NOWT")
+            );
+            File.WriteAllText(target, "WAWP's own");
+            FromNowt.CopyIfMissing(newer, target, text => text);
+            Check("settings WAWP already has are never overwritten", File.ReadAllText(target) == "WAWP's own");
+        }
+        finally
+        {
+            Directory.Delete(company, true);
+        }
+    }
+
+    // Riot's party answer, as RestSharp reads it, with matchmaking details Riot has changed.
+    private static void PartyLoads()
+    {
+        const string json =
+            "{\"ID\":\"6a1e8e0c-3a35-4f5c-9a45-2f0d1d9c3b11\",\"Members\":[],"
+            + "\"MatchmakingData\":{\"QueueID\":\"competitive\",\"PreferredGamePods\":[],\"SkillDisparityRRPenalty\":0.75},"
+            + "\"Invites\":null}";
+        try
+        {
+            var party = System.Text.Json.JsonSerializer.Deserialize<PartyResponse>(
+                json,
+                new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web)
+            );
+            Check("a party loads whatever Riot puts in its matchmaking details", party is not null);
+        }
+        catch (Exception e)
+        {
+            Check("a party loads whatever Riot puts in its matchmaking details", false, e.Message);
+        }
+    }
+
+    // Ranks and RR can't change during a match, so they're asked for once a match.
+    private static void OncePerMatch()
+    {
+        var rank = "https://pd.na.a.pvp.net/mmr/v1/players/" + Guid.NewGuid();
+        var other = "https://shared.na.a.pvp.net/content-service/v3/content";
+        var earlier = new RestSharp.RestResponse(new RestSharp.RestRequest());
+        Constants.UrlToBody[rank] = (DateTime.UtcNow - TimeSpan.FromMinutes(5), earlier);
+        Constants.UrlToBody[other] = (DateTime.UtcNow, earlier);
+        var again = Login
+            .DoCachedRequestAsync(RestSharp.Method.Get, rank, false, maxAge: Login.PlayerDataAge)
+            .GetAwaiter()
+            .GetResult();
+        Check("a rank loaded 5 minutes ago isn't asked for again in the same match", ReferenceEquals(again, earlier));
+        Login.ForgetPlayerData();
+        Check(
+            "ranks and RR are asked for again once the match ends",
+            !Constants.UrlToBody.ContainsKey(rank) && Constants.UrlToBody.ContainsKey(other)
+        );
+        Constants.UrlToBody.TryRemove(other, out _);
+    }
+
+    private static void RateLimitPause()
+    {
+        string Pd(string path) => "https://pd.na.a.pvp.net/" + path.Replace("{id}", Guid.NewGuid().ToString());
+        var rrHistory = Pd("mmr/v1/players/{id}/competitiveupdates?startIndex=0&endIndex=10&queue=competitive");
+        var rank = Pd("mmr/v1/players/{id}");
+        var matchHistory = Pd("match-history/v1/history/{id}?startIndex=0&endIndex=20");
+        Check("nothing is held before Riot limits requests", !RateLimit.Holds(rrHistory) && !RateLimit.Active);
+        RestSharp.RestResponse Refusal(int? retryAfter = null) =>
+            new(new RestSharp.RestRequest())
+            {
+                StatusCode = System.Net.HttpStatusCode.TooManyRequests,
+                Headers = retryAfter is { } seconds
+                    ? new[]
+                    {
+                        new RestSharp.HeaderParameter(
+                            "Retry-After",
+                            seconds.ToString(System.Globalization.CultureInfo.InvariantCulture)
+                        )
+                    }
+                    : null
+            };
+        Check("Riot's refusal is noted", RateLimit.Note(Refusal(), rrHistory));
+        Check("every player's RR history waits out the pause", RateLimit.Holds(Pd("mmr/v1/players/{id}/competitiveupdates")));
+        Check(
+            "ranks and match history keep loading while RR history waits",
+            !RateLimit.Holds(rank) && !RateLimit.Holds(matchHistory) && !RateLimit.Holds(Pd("match-details/v1/matches/{id}"))
+        );
+        Check(
+            "match and agent select lookups keep going",
+            !RateLimit.Holds("https://glz-na-1.na.a.pvp.net/core-game/v1/players/x")
+                && !RateLimit.Holds("https://127.0.0.1:1234/chat/v4/presences")
+        );
+        Check("the match view says RR history waits", RateLimit.Waiting == "RR history", RateLimit.Waiting ?? "nothing named");
+        Check("the pause lasts a minute when Riot doesn't say", RateLimit.SecondsLeft is > 55 and <= 60, $"{RateLimit.SecondsLeft}s");
+
+        Constants.Region = "na";
+        Constants.AccessToken = Constants.EntitlementToken = Constants.Version = "sample";
+        var history = LiveMatch.GetMatchHistoryAsync(Guid.NewGuid()).GetAwaiter().GetResult();
+        Check("RR history Riot refuses loads again once the pause ends", history.Refused);
+        var held = RateLimit.Held(new RestSharp.RestRequest());
+        Check(
+            "a held request reads as Riot's refusal",
+            !held.IsSuccessful && held.StatusCode == System.Net.HttpStatusCode.TooManyRequests
+        );
+
+        RateLimit.Note(Refusal(retryAfter: 30), rank);
+        Check("ranks wait as long as Riot asks", RateLimit.Holds(rank) && !RateLimit.Holds(matchHistory));
+        Check("with two kinds waiting, the match view names neither", RateLimit.Waiting is null, RateLimit.Waiting);
+    }
+}

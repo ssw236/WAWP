@@ -33,7 +33,7 @@ jobs:
         run: dotnet restore
       - name: Build
         run: >
-          dotnet publish .\NOWT\NOWT.csproj
+          dotnet publish .\WAWP\WAWP.csproj
           --configuration Release
           -p:PublishSingleFile=true
           --self-contained false -r win-x64
@@ -62,26 +62,26 @@ jobs:
           Write-Host "Using $($iscc.FullName) ($($iscc.VersionInfo.FileVersion))"
           $iscc.DirectoryName | Out-File -FilePath $env:GITHUB_PATH -Append -Encoding utf8
       - name: Package application
-        run: ISCC.exe ./NOWT.iss
+        run: ISCC.exe ./WAWP.iss
       - name: Rename installer
         shell: pwsh
         run: |
-          Rename-Item ./inno/out/NOWT.exe NOWT-Installer.exe
-      # What NOWT reads to update itself (NOWT/Helpers/Updater.cs): this version, the .NET it
-      # runs on, and the size and SHA-256 of each file, which NOWT checks its download against.
+          Rename-Item ./inno/out/WAWP.exe WAWP-Installer.exe
+      # What WAWP reads to update itself (WAWP/Helpers/Updater.cs): this version, the .NET it
+      # runs on, and the size and SHA-256 of each file, which WAWP checks its download against.
       - name: Write update manifest
         shell: pwsh
         run: |
           function Get-Entry($path) {
             [ordered]@{ size = (Get-Item $path).Length; sha256 = (Get-FileHash $path -Algorithm SHA256).Hash.ToLower() }
           }
-          $framework = (Select-Xml -Path ./NOWT/NOWT.csproj -XPath '//TargetFramework').Node.InnerText
+          $framework = (Select-Xml -Path ./WAWP/WAWP.csproj -XPath '//TargetFramework').Node.InnerText
           if ($framework -notmatch '^net(\d+)\.') { throw "Unexpected TargetFramework '$framework'" }
           $manifest = [ordered]@{
             version   = "$env:TAG".TrimStart('v')
             runtime   = [int]$Matches[1]
-            exe       = Get-Entry ./inno/NOWT.exe
-            installer = Get-Entry ./inno/out/NOWT-Installer.exe
+            exe       = Get-Entry ./inno/WAWP.exe
+            installer = Get-Entry ./inno/out/WAWP-Installer.exe
           }
           $manifest | ConvertTo-Json | Set-Content ./inno/update.json -Encoding utf8NoBOM
           Get-Content ./inno/update.json
@@ -97,8 +97,8 @@ jobs:
         uses: softprops/action-gh-release@v3
         with:
           files: |
-            ./inno/out/NOWT-Installer.exe
-            ./inno/NOWT.exe
+            ./inno/out/WAWP-Installer.exe
+            ./inno/WAWP.exe
             ./inno/update.json
           tag_name: ${{ env.TAG }}
           body: |

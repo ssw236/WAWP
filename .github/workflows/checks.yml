@@ -1,6 +1,6 @@
 name: Checks
 
-# Runs NOWT.Checks: which side your team starts on, the rank and smurf hints, and the match
+# Runs WAWP.Checks: which side your team starts on, the rank and smurf hints, and the match
 # view's layout at three window sizes. The release workflow (semver.yml) runs this first, so a
 # failing check stops the release. The renders it checked are kept as an artifact to look at.
 on:
@@ -22,7 +22,7 @@ jobs:
         with:
           global-json-file: global.json
       - name: Run checks
-        run: dotnet run --project NOWT.Checks --configuration Release -- checks-output
+        run: dotnet run --project WAWP.Checks --configuration Release -- checks-output
       # Only for looking at; never stops a release.
       - name: Keep the renders
         if: always()
