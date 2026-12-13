@@ -47,13 +47,13 @@
 		<!-- The player table's columns, shared by its header and its rows so they line up. The name
 		     takes what's left of the page's width (1280 to 1500 units: see Helpers/BoardFit). -->
 		<GridLength x:Key="Col.Agent">56</GridLength>
-		<GridLength x:Key="Col.Rank">152</GridLength>
-		<GridLength x:Key="Col.Peak">140</GridLength>
-		<GridLength x:Key="Col.Past">90</GridLength>
-		<GridLength x:Key="Col.Act">84</GridLength>
-		<GridLength x:Key="Col.Stat">62</GridLength>
-		<GridLength x:Key="Col.Last5">238</GridLength>
-		<GridLength x:Key="Col.Skins">108</GridLength>
+		<GridLength x:Key="Col.Rank">146</GridLength>
+		<GridLength x:Key="Col.Peak">130</GridLength>
+		<GridLength x:Key="Col.Past">86</GridLength>
+		<GridLength x:Key="Col.Act">80</GridLength>
+		<GridLength x:Key="Col.Stat">58</GridLength>
+		<GridLength x:Key="Col.Last5">272</GridLength>
+		<GridLength x:Key="Col.Skins">104</GridLength>
 
 		<!-- Text -->
 		<Style x:Key="Title" TargetType="TextBlock">

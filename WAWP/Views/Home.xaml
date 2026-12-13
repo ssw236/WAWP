@@ -144,7 +144,7 @@
 						</DataTemplate>
 						<!-- A seat nobody is in yet. -->
 						<DataTemplate DataType="{x:Type o:OpenSeat}">
-							<Border Width="236" Margin="7,0" CornerRadius="12" Background="#08FFFFFF"
+							<Border Width="236" Margin="7,0" CornerRadius="14" Background="#08FFFFFF"
 							        BorderBrush="#1FFFFFFF" BorderThickness="1" ToolTip="An open seat in your party">
 								<TextBlock HorizontalAlignment="Center" VerticalAlignment="Center" FontSize="30"
 								           FontWeight="Light" Foreground="{StaticResource Text3}" Text="+" />

@@ -307,10 +307,17 @@
 						</ItemsControl.ItemsPanel>
 						<ItemsControl.ItemTemplate>
 							<DataTemplate>
-								<Border Width="42" Height="24" Margin="0,0,4,0" CornerRadius="5"
+								<!-- The agent they played, then the RR it gave, on the result's colour. -->
+								<Border Width="50" Height="26" Margin="0,0,4,0" Padding="2" CornerRadius="6"
 								        Background="{Binding ResultColour}" ToolTip="{Binding Tooltip}">
-									<TextBlock HorizontalAlignment="Center" VerticalAlignment="Center" FontSize="12"
-									           FontWeight="Bold" Foreground="{StaticResource OnColour}" Text="{Binding Label}" />
+									<Grid>
+										<Border Width="22" HorizontalAlignment="Left" CornerRadius="4" Background="#40000000">
+											<Image Source="{Binding AgentImage}" RenderOptions.BitmapScalingMode="HighQuality" />
+										</Border>
+										<TextBlock Margin="22,0,0,0" HorizontalAlignment="Center" VerticalAlignment="Center"
+										           FontSize="11.5" FontWeight="Bold" Foreground="{StaticResource OnColour}"
+										           Text="{Binding Label}" />
+									</Grid>
 								</Border>
 							</DataTemplate>
 						</ItemsControl.ItemTemplate>
@@ -319,8 +326,8 @@
 					<StackPanel x:Name="Last5Loading" Orientation="Horizontal" IsHitTestVisible="False">
 						<StackPanel.Resources>
 							<Style TargetType="Border">
-								<Setter Property="Width" Value="42" />
-								<Setter Property="Height" Value="24" />
+								<Setter Property="Width" Value="50" />
+								<Setter Property="Height" Value="26" />
 								<Setter Property="Margin" Value="0,0,4,0" />
 								<Setter Property="CornerRadius" Value="5" />
 								<Setter Property="Background" Value="{StaticResource Raised}" />
