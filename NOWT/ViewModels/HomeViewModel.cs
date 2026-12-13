@@ -1,18 +1,14 @@
-﻿using System;
+using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
-using System.Windows;
-using System.Windows.Media;
 using System.Windows.Threading;
-using FontAwesome6;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using NOWT.Helpers;
 using NOWT.Objects;
-using NOWT.Views;
 using static NOWT.Helpers.Login;
 
 namespace NOWT.ViewModels;
@@ -34,12 +30,58 @@ public partial class HomeViewModel : ObservableObject
     [ObservableProperty]
     private string _refreshTime = "-";
 
+    // What NOWT needs before it can show a match: the game running, being signed in through
+    // it, and a match to show. Null until first checked.
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(StatusTitle))]
+    [NotifyPropertyChangedFor(nameof(StatusDetail))]
+    [NotifyPropertyChangedFor(nameof(StatusLine))]
+    private bool? _valorantOk;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(StatusTitle))]
+    [NotifyPropertyChangedFor(nameof(StatusDetail))]
+    [NotifyPropertyChangedFor(nameof(StatusLine))]
+    private bool? _accountOk;
+
+    [ObservableProperty]
+    private bool? _matchOk;
+
     public HomeViewModel()
     {
         _countTimer = new DispatcherTimer();
         _countTimer.Tick += UpdateTimersAsync;
         _countTimer.Interval = new TimeSpan(0, 0, 1);
     }
+
+    // What the lobby says while there's no party to show.
+    public string StatusTitle =>
+        ValorantOk switch
+        {
+            null => "Looking for VALORANT",
+            false => "VALORANT isn't running",
+            true when AccountOk == false => "Couldn't sign in",
+            _ => "Waiting for a match"
+        };
+
+    public string StatusDetail =>
+        ValorantOk switch
+        {
+            null => "",
+            false => "Start the game and NOWT picks it up by itself.",
+            true when AccountOk == false => "NOWT signs in through the running game. Open Settings to try again.",
+            _ => "Players show here as soon as agent select starts."
+        };
+
+    // The same in a few words, for the status line under the party.
+    public string StatusLine =>
+        ValorantOk switch
+        {
+            null => "",
+            false => "Waiting for VALORANT",
+            true when AccountOk == false => "Not signed in",
+            _ => "Waiting for a match"
+        };
 
     public event EventAction GoMatchEvent;
 
@@ -86,151 +128,61 @@ public partial class HomeViewModel : ObservableObject
         CountdownTime--;
     }
 
+    // Checks, in order, that the game is running, that NOWT is signed in through it (signing in
+    // if it isn't), and whether there's a match: if so the match view opens, and otherwise the
+    // party is shown, looked up again every few checks.
     [RelayCommand]
     private async Task UpdateChecksAsync(bool forcePartyUpdate)
     {
-        Application.Current.Dispatcher.Invoke(() =>
+        if (!await Checks.CheckLocalAsync().ConfigureAwait(false))
         {
-            Home.ValorantStatus.Icon = EFontAwesomeIcon.Solid_Question;
-            Home.ValorantStatus.Foreground = new SolidColorBrush(Color.FromRgb(0, 126, 249));
-            Home.AccountStatus.Icon = EFontAwesomeIcon.Solid_Question;
-            Home.AccountStatus.Foreground = new SolidColorBrush(Color.FromRgb(0, 126, 249));
-            Home.MatchStatus.Icon = EFontAwesomeIcon.Solid_Question;
-            Home.MatchStatus.Foreground = new SolidColorBrush(Color.FromRgb(0, 126, 249));
-        });
+            ValorantOk = false;
+            AccountOk = false;
+            MatchOk = false;
+            // The party goes with the game: the lobby says what NOWT is waiting for instead.
+            PlayerList = null;
+            return;
+        }
+        ValorantOk = true;
 
-        if (await Checks.CheckLocalAsync().ConfigureAwait(false))
+        var signedIn = await Checks.CheckLoginAsync().ConfigureAwait(false);
+        if (!signedIn)
         {
-            Application.Current.Dispatcher.Invoke(() =>
-            {
-                Home.ValorantStatus.Icon = EFontAwesomeIcon.Solid_Check;
-                Home.ValorantStatus.Foreground = new SolidColorBrush(Color.FromRgb(50, 226, 178));
-            });
-            if (await Checks.CheckLoginAsync().ConfigureAwait(false))
-            {
-                Application.Current.Dispatcher.Invoke(() =>
-                {
-                    Home.AccountStatus.Icon = EFontAwesomeIcon.Solid_Check;
-                    Home.AccountStatus.Foreground = new SolidColorBrush(
-                        Color.FromRgb(50, 226, 178)
-                    );
-                });
-                if (await Checks.CheckMatchAsync().ConfigureAwait(false))
-                {
-                    Application.Current.Dispatcher.Invoke(() =>
-                    {
-                        Home.MatchStatus.Icon = EFontAwesomeIcon.Solid_Check;
-                        Home.MatchStatus.Foreground = new SolidColorBrush(
-                            Color.FromRgb(50, 226, 178)
-                        );
-                    });
-                    CountTimer?.Stop();
-                    GoMatchEvent?.Invoke();
-                }
-                else
-                {
-                    Application.Current.Dispatcher.Invoke(() =>
-                    {
-                        Home.MatchStatus.Icon = EFontAwesomeIcon.Solid_Xmark;
-                        Home.MatchStatus.Foreground = new SolidColorBrush(
-                            Color.FromRgb(255, 70, 84)
-                        );
-                    });
-                    if (forcePartyUpdate)
-                    {
-                        _cycle++;
-                        await GetPartyPlayerInfoAsync().ConfigureAwait(false);
-                    }
-                    else
-                    {
-                        if (_cycle == 0)
-                        {
-                            await GetPartyPlayerInfoAsync().ConfigureAwait(false);
-                            _cycle = 3;
-                        }
+            await LocalLoginAsync().ConfigureAwait(false);
+            await LocalRegionAsync().ConfigureAwait(false);
+            signedIn = await Checks.CheckLoginAsync().ConfigureAwait(false);
+        }
+        if (!signedIn)
+        {
+            AccountOk = false;
+            MatchOk = false;
+            return;
+        }
+        AccountOk = true;
 
-                        _cycle--;
-                    }
-                }
-            }
-            else
-            {
-                await LocalLoginAsync().ConfigureAwait(false);
-                await LocalRegionAsync().ConfigureAwait(false);
-                if (await Checks.CheckLoginAsync().ConfigureAwait(false))
-                {
-                    Application.Current.Dispatcher.Invoke(() =>
-                    {
-                        Home.AccountStatus.Icon = EFontAwesomeIcon.Solid_Check;
-                        Home.AccountStatus.Foreground = new SolidColorBrush(
-                            Color.FromRgb(50, 226, 178)
-                        );
-                    });
-                    if (await Checks.CheckMatchAsync().ConfigureAwait(false))
-                    {
-                        Application.Current.Dispatcher.Invoke(() =>
-                        {
-                            Home.MatchStatus.Icon = EFontAwesomeIcon.Solid_Check;
-                            Home.MatchStatus.Foreground = new SolidColorBrush(
-                                Color.FromRgb(50, 226, 178)
-                            );
-                        });
-                        CountTimer?.Stop();
-                        GoMatchEvent?.Invoke();
-                    }
-                    else
-                    {
-                        Application.Current.Dispatcher.Invoke(() =>
-                        {
-                            Home.MatchStatus.Icon = EFontAwesomeIcon.Solid_Xmark;
-                            Home.MatchStatus.Foreground = new SolidColorBrush(
-                                Color.FromRgb(255, 70, 84)
-                            );
-                        });
-                        if (forcePartyUpdate)
-                        {
-                            _cycle++;
-                            await GetPartyPlayerInfoAsync().ConfigureAwait(false);
-                        }
-                        else
-                        {
-                            if (_cycle == 0)
-                            {
-                                await GetPartyPlayerInfoAsync().ConfigureAwait(false);
-                                _cycle = 3;
-                            }
+        if (await Checks.CheckMatchAsync().ConfigureAwait(false))
+        {
+            MatchOk = true;
+            CountTimer?.Stop();
+            GoMatchEvent?.Invoke();
+            return;
+        }
+        MatchOk = false;
 
-                            _cycle--;
-                        }
-                    }
-                }
-                else
-                {
-                    Application.Current.Dispatcher.Invoke(() =>
-                    {
-                        Home.AccountStatus.Icon = EFontAwesomeIcon.Solid_Xmark;
-                        Home.AccountStatus.Foreground = new SolidColorBrush(
-                            Color.FromRgb(255, 70, 84)
-                        );
-                        Home.MatchStatus.Icon = EFontAwesomeIcon.Solid_Xmark;
-                        Home.MatchStatus.Foreground = new SolidColorBrush(
-                            Color.FromRgb(255, 70, 84)
-                        );
-                    });
-                }
-            }
+        if (forcePartyUpdate)
+        {
+            _cycle++;
+            await GetPartyPlayerInfoAsync().ConfigureAwait(false);
         }
         else
         {
-            Application.Current.Dispatcher.Invoke(() =>
+            if (_cycle == 0)
             {
-                Home.ValorantStatus.Icon = EFontAwesomeIcon.Solid_Xmark;
-                Home.ValorantStatus.Foreground = new SolidColorBrush(Color.FromRgb(255, 70, 84));
-                Home.AccountStatus.Icon = EFontAwesomeIcon.Solid_Xmark;
-                Home.AccountStatus.Foreground = new SolidColorBrush(Color.FromRgb(255, 70, 84));
-                Home.MatchStatus.Icon = EFontAwesomeIcon.Solid_Xmark;
-                Home.MatchStatus.Foreground = new SolidColorBrush(Color.FromRgb(255, 70, 84));
-            });
+                await GetPartyPlayerInfoAsync().ConfigureAwait(false);
+                _cycle = 3;
+            }
+
+            _cycle--;
         }
     }
 
@@ -272,6 +224,8 @@ public partial class HomeViewModel : ObservableObject
     {
         if (_rankedStats.TryGetValue(Puuid(player), out var shown))
         {
+            // RR history that Riot made NOWT wait for shows once it's loaded.
+            RecentMatches.AddRr(shown.Stats, player.MatchHistoryData?.RrByMatch);
             player.RecentStats = shown.Stats;
             return DateTime.UtcNow - shown.At > RankedStatsAge;
         }

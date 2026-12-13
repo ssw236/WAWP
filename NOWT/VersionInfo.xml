@@ -1,8 +1,12 @@
 <?xml version="1.0" encoding="UTF-8"?>
 
+<!-- Read by NOWT 1.10.0 and older, whose update prompt downloads and runs the installer. The
+     arguments make it run without pages to click through. Newer versions update themselves from
+     the release's update.json instead: see NOWT/Helpers/Updater.cs. -->
 <item>
 	<version>1.10.0</version>
 	<url>https://github.com/ssw236/NOWT/releases/latest/download/NOWT-Installer.exe</url>
 	<changelog>https://github.com/ssw236/NOWT/releases/latest</changelog>
 	<mandatory>false</mandatory>
+	<args>/SILENT /NORESTART</args>
 </item>

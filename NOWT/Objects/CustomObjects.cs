@@ -19,10 +19,22 @@ public partial class IgnData
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(PlainName))]
+    [NotifyPropertyChangedFor(nameof(NamePart))]
+    [NotifyPropertyChangedFor(nameof(TagPart))]
+    [NotifyPropertyChangedFor(nameof(Hidden))]
     private string _username;
 
     // The name without the tracker.gg link marker, for places that can't be clicked.
     public string PlainName => Username?.Replace(" 🔗", "");
+
+    // "Name" and "#TAG", shown apart so the tag can be quieter than the name.
+    public string NamePart => TagAt > 0 ? PlainName[..TagAt] : PlainName;
+    public string TagPart => TagAt > 0 ? PlainName[TagAt..] : "";
+
+    // They hide their name, and Riot doesn't allow showing it.
+    public bool Hidden => PlainName is null or "" or "----";
+
+    private int TagAt => PlainName?.LastIndexOf('#') ?? -1;
 }
 
 [INotifyPropertyChanged]
@@ -43,6 +55,10 @@ public partial class PlayerUIData
 
     [ObservableProperty]
     private string _partyColour;
+
+    // This row is you: marked "You" after the name.
+    [ObservableProperty]
+    private bool _isYou;
 
     [ObservableProperty]
     private Guid _partyUuid;
@@ -233,6 +249,9 @@ public partial class SkinData
 [INotifyPropertyChanged]
 public partial class RankData
 {
+    // RR in the current act, for the bar under the rank.
+    public int Rr { get; set; }
+
     // Riot refused to send it while limiting requests: it is asked for again after.
     public bool Refused { get; set; }
 
@@ -264,6 +283,9 @@ public partial class RankData
 
     public string WinRate => WinRatePercent is { } percent ? $"{percent}%" : null;
 
+    // Wins and losses, e.g. "38-35".
+    public string ActRecord => ActGames > 0 ? $"{ActWins}-{ActGames - ActWins}" : null;
+
     public string PeakTooltip => PeakName is null ? null : $"Peak rank: {PeakName}";
 
     public string WinRateTooltip =>
@@ -280,9 +302,6 @@ public partial class MatchHistoryData
 
     [ObservableProperty]
     private string[] _previousGameColours;
-
-    [ObservableProperty]
-    private int _rankProgress;
 
     // RR gained or lost in each recent ranked match, by match ID.
     public Dictionary<string, int> RrByMatch { get; } = new();
@@ -405,9 +424,9 @@ public sealed record PlayedBeforeInfo(string Text, PlayedBeforeSide Side)
     public string Colour =>
         Side switch
         {
-            PlayedBeforeSide.WithYou => "#32e2b2",
-            PlayedBeforeSide.AgainstYou => "#ff4654",
-            _ => "#007EF9"
+            PlayedBeforeSide.WithYou => "#2FD0A0",
+            PlayedBeforeSide.AgainstYou => "#F2545B",
+            _ => "#6E8BFF"
         };
 }
 
@@ -419,17 +438,25 @@ public enum PlayedBeforeSide
 }
 
 // One of a player's recent matches, as their card shows it.
-public class RecentMatch
+[INotifyPropertyChanged]
+public partial class RecentMatch
 {
     public string MatchId { get; init; }
     public System.Windows.Media.ImageSource AgentImage { get; init; } // shared and already decoded
 
-    // RR gained or lost, e.g. "+21" or "-14", for ranked matches; null otherwise. Set before shown.
-    public string Rr { get; set; }
+    // RR gained or lost, e.g. "+21" or "-14", for ranked matches; null otherwise. It can come
+    // after the match is shown, when Riot made NOWT wait for RR history.
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Label))]
+    private string _rr;
 
     public string Kda { get; init; } // "13/5/3"
     public string ResultColour { get; init; } // green for a win, red for a loss, grey otherwise
+    public string ResultLetter { get; init; } // "W", "L" or "D"
     public string Tooltip { get; init; }
+
+    // What the match's tile says under the agent: the RR it gave, or else how it went.
+    public string Label => Rr ?? ResultLetter;
 }
 
 // A player's last few matches and their totals. Replaced as a whole when it changes.

@@ -1,4 +1,3 @@
-﻿using System.Diagnostics;
 using System.Windows;
 using System.Windows.Controls;
 using NOWT.Objects;
@@ -26,12 +25,5 @@ public partial class OverlayControl : UserControl
     {
         get => (LoadingOverlay)GetValue(OverlayProperty);
         set => SetValue(OverlayProperty, value);
-    }
-
-    private void ImageClickAsync(object sender, RoutedEventArgs e)
-    {
-        var button = (Button)sender;
-        Process.Start(new ProcessStartInfo(button.Tag.ToString()) { UseShellExecute = true });
-        e.Handled = true;
     }
 }

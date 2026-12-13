@@ -109,9 +109,10 @@ public static class Login
     {
         if (puuids.Length == 0)
             return null;
-        var options = new RestClientOptions(
-            new Uri($"https://pd.{Constants.Region}.a.pvp.net/name-service/v2/players")
-        )
+        var url = $"https://pd.{Constants.Region}.a.pvp.net/name-service/v2/players";
+        if (RateLimit.Holds(url))
+            return new string[puuids.Length];
+        var options = new RestClientOptions(new Uri(url))
         {
             RemoteCertificateValidationCallback = (sender, certificate, chain, sslPolicyErrors) =>
                 true
@@ -129,6 +130,7 @@ public static class Login
 
         request.AddJsonBody(body);
         var response = await client.ExecutePutAsync(request).ConfigureAwait(false);
+        RateLimit.Note(response, url);
         string[] names = new string[puuids.Length];
         if (response.IsSuccessful)
             try
@@ -270,7 +272,7 @@ public static class Login
             return RateLimit.Held(request);
 
         var response = await client.ExecuteAsync(request, method).ConfigureAwait(false);
-        RateLimit.Note(response);
+        RateLimit.Note(response, url);
         if (!response.IsSuccessful && displayError)
         {
             Constants.Log.Error("Request to {url} Failed: {e}", url, response.ErrorException);

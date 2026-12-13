@@ -1,4 +1,4 @@
-﻿using System.Diagnostics;
+using System.Diagnostics;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Documents;
@@ -40,14 +40,14 @@ public partial class PlayerControl : UserControl
         e.Handled = true;
     }
 
+    // Opens the player's skins, titled with their name, or their agent if they hide it.
     private void ButtonUpHandler(object sender, MouseButtonEventArgs e)
     {
-        var s = sender as FrameworkElement;
-        var player = s.DataContext as Player;
-        if (player.IgnData.Username == "----")
-            popup.Child = new InventoryControl(player.SkinData, player.IdentityData.Name);
-        else
-            popup.Child = new InventoryControl(player.SkinData, player.IgnData.Username);
+        var player = PlayerCell;
+        if (player?.SkinData is null)
+            return;
+        var title = player.IgnData is { Hidden: false } name ? name.PlainName : player.IdentityData?.Name;
+        popup.Child = new InventoryControl(player.SkinData, title);
         popup.IsOpen = true;
         e.Handled = true;
     }

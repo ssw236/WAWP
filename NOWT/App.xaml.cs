@@ -1,10 +1,8 @@
 ﻿using System;
 using System.Globalization;
-using System.Reflection;
 using System.Threading;
 using System.Windows;
 using System.Windows.Threading;
-using AutoUpdaterDotNET;
 using Microsoft.Extensions.DependencyInjection;
 using CommunityToolkit.Mvvm.DependencyInjection;
 using RestoreWindowPlace;
@@ -61,7 +59,6 @@ public partial class App : Application
     {
         base.OnStartup(e);
 
-        var version = Assembly.GetExecutingAssembly().GetName().Version.ToString();
 
         Constants.LocalAppDataPath =
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData) + "\\NOWT";
@@ -76,7 +73,10 @@ public partial class App : Application
                     )
             )
             .CreateLogger();
-        Constants.Log.Information("Application Start. Version: {Version}", version);
+        Constants.Log.Information("Application Start. Version: {Version}", Updater.Current);
+
+        // Started by the copy it replaces after an update: that copy closes first.
+        Updater.WaitForPreviousCopy(e.Args);
 
         // Opening NOWT while it's already running (say, hidden in the tray) shows that copy.
         if (!SingleInstance.Claim())
@@ -95,7 +95,6 @@ public partial class App : Application
         Ioc.Default.ConfigureServices(
             new ServiceCollection()
                 .AddTransient<HomeViewModel>()
-                .AddTransient<InfoViewModel>()
                 .AddTransient<MatchViewModel>()
                 .AddTransient<SettingsViewModel>()
                 .AddSingleton<MainViewModel>()
@@ -103,28 +102,27 @@ public partial class App : Application
                 .BuildServiceProvider()
         );
 
-        AutoUpdater.ShowSkipButton = false;
-        // NOWT installs for your user only, so the installer needs no administrator rights. Run
-        // as administrator, it would also start the updated NOWT as administrator.
-        AutoUpdater.RunUpdateAsAdmin = false;
-        AutoUpdater.InstalledVersion = new Version(System.Windows.Forms.Application.ProductVersion);
-        AutoUpdater.Start(UpdateUrl);
-
         MainWindow = new MainWindow();
         MainWindow.Show();
         Tray.Start();
-        // Opening NOWT again brings this copy up, and checks for an update, since a copy kept
-        // in the tray may not be restarted for a long time.
+
+        // NOWT updates itself: see Updater. It only restarts itself from the lobby, never with
+        // a match on screen (that would ask Riot for every player again) or the settings open.
+        Updater.Automatic = () => Settings.Default.AutoUpdate;
+        Updater.MayRestart = () =>
+            Dispatcher.Invoke(() => Ioc.Default.GetRequiredService<MainViewModel>().SelectedViewModel is HomeViewModel);
+        Updater.Start();
+
+        // Opening NOWT again brings this copy up (or restarts into an update that's ready), and
+        // checks for an update, since a copy kept in the tray may not be restarted for a long time.
         SingleInstance.Listen(() =>
         {
             Tray.ShowWindow();
-            AutoUpdater.Start(UpdateUrl);
+            _ = Updater.CheckAsync(restartWhenDone: true);
         });
         // Signing out or shutting down Windows really closes NOWT instead of hiding it.
         SessionEnding += (_, _) => Tray.MarkExiting();
     }
-
-    private const string UpdateUrl = "https://raw.githubusercontent.com/ssw236/NOWT/main/NOWT/VersionInfo.xml";
 
     // A second copy only shows the running one and exits: it saves nothing, so it can't
     // overwrite the running copy's settings or window position.

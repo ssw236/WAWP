@@ -10,9 +10,10 @@ namespace NOWT.Checks;
 
 // Checks NOWT before each release, with no Riot connection: which side your team starts on,
 // the peak rank, win rate, smurf hint and team averages, whose names and tracker links show,
-// the match view's and lobby's layout at three window sizes, and that ranks and RR are asked
-// for once a match and wait out a Riot rate limit. Exits with 1 if any check fails,
-// which stops the release. The renders go to the folder given as the first argument
+// that your team is listed first, that NOWT updates itself only with the file a release lists,
+// the layout of the match view, lobby and settings at several window sizes, and that ranks
+// and RR are asked for once a match and wait out a Riot rate limit. Exits with 1 if any check
+// fails, which stops the release. The renders go to the folder given as the first argument
 // (checks-output if none), for a look by eye.
 public static class Program
 {
@@ -32,14 +33,19 @@ public static class Program
         RanksAndHints();
         Section("Names and trackers");
         NamesAndTrackers();
-        Section("Match view layout");
+        PartyLoads();
+        Section("Teams and tiles");
+        TeamOrder();
+        Section("Updating itself");
+        SelfUpdate();
+        Section("Layout");
         try
         {
             Layout.Run(output);
         }
         catch (Exception e)
         {
-            Check("the match view renders", false, e.ToString());
+            Check("the views render", false, e.ToString());
         }
         Section("Riot rate limit");
         OncePerMatch();
@@ -193,6 +199,147 @@ public static class Program
         );
     }
 
+    // Your team is listed first, whichever colour Riot gives it.
+    private static void TeamOrder()
+    {
+        var you = Guid.NewGuid();
+        Player On(string team, Guid? puuid = null) =>
+            new() { TeamId = team, PlayerUiData = new PlayerUIData { Puuid = puuid ?? Guid.NewGuid() } };
+
+        var red = MatchViewModel.Arrange(new[] { On("Blue"), On("Blue"), On("Red", you), On("Red") }, "competitive", you);
+        Check(
+            "your team is listed first when Riot calls it Red",
+            red.First.Count == 2 && red.First.All(p => p.TeamId == "Red") && red.FirstTitle == "Your team" && red.SecondTitle == "Enemy team"
+        );
+        var blue = MatchViewModel.Arrange(new[] { On("Blue", you), On("Red"), On("Red") }, "competitive", you);
+        Check("and when Riot calls it Blue", blue.First.Count == 1 && blue.First[0].TeamId == "Blue" && blue.Second.Count == 2);
+        var select = MatchViewModel.Arrange(new[] { On("Red", you), On("Red") }, "competitive", you);
+        Check("agent select shows your team alone", select.First.Count == 2 && select.Second.Count == 0);
+        var deathmatch = MatchViewModel.Arrange(Enumerable.Range(0, 14).Select(_ => On("Blue")).ToList(), "deathmatch", you);
+        Check(
+            "deathmatch is one table of everyone",
+            deathmatch.First.Count == 14 && deathmatch.Second.Count == 0 && deathmatch.FirstTitle == "Players"
+        );
+        var watching = MatchViewModel.Arrange(new[] { On("Blue"), On("Red") }, "custom", you);
+        Check("a match you're only watching names neither team yours", watching.FirstTitle == "Blue team" && watching.SecondTitle == "Red team");
+
+        var name = new IgnData { Username = "Player One#NA1 🔗" };
+        Check("a name shows apart from its tag", name.NamePart == "Player One" && name.TagPart == "#NA1" && !name.Hidden);
+        Check("a hidden name is marked as hidden", new IgnData { Username = "----" }.Hidden);
+        var tile = new RecentMatch { ResultLetter = "W" };
+        var before = tile.Label;
+        tile.Rr = "+21";
+        Check("a match tile says W or L until its RR is known", before == "W" && tile.Label == "+21");
+    }
+
+    // NOWT updates itself from the release's update.json: see NOWT/Helpers/Updater.cs.
+    private static void SelfUpdate()
+    {
+        static string Hash(byte[] bytes) => Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(bytes)).ToLowerInvariant();
+        var newer = new byte[] { 1, 2, 3, 4, 5 };
+        // As .github/workflows/build.yml writes it.
+        var json =
+            "{\r\n  \"version\": \"1.11.0\",\r\n  \"runtime\": 10,\r\n  \"exe\": { \"size\": 5, \"sha256\": \""
+            + Hash(newer)
+            + "\" },\r\n  \"installer\": { \"size\": 7, \"sha256\": \""
+            + new string('a', 64)
+            + "\" }\r\n}";
+        var manifest = Updater.ParseManifest(json);
+        Check(
+            "a release's update.json is read",
+            manifest is { Runtime: 10, InstallerOnly: false, Exe.Size: 5, Installer.Size: 7 } && manifest.Version == new Version(1, 11, 0)
+        );
+        Check(
+            "a damaged update.json is ignored",
+            Updater.ParseManifest("not json") is null
+                && Updater.ParseManifest("{}") is null
+                && Updater.ParseManifest(json.Replace("1.11.0", "latest")) is null
+                && Updater.ParseManifest(json.Replace(Hash(newer), "https://example.com/NOWT.exe")) is { Exe: null }
+        );
+
+        var current = new Version(1, 10, 1);
+        Check("a newer release replaces NOWT.exe in place", Updater.Decide(current, manifest, 10, true) == Updater.Plan.Replace);
+        Check("the same or an older release changes nothing",
+            Updater.Decide(new Version(1, 11, 0), manifest, 10, true) == Updater.Plan.None
+                && Updater.Decide(new Version(2, 0, 0), manifest, 10, true) == Updater.Plan.None
+                && Updater.Decide(current, null, 10, true) == Updater.Plan.None);
+        Check("a release on a newer .NET goes through the installer", Updater.Decide(current, manifest, 9, true) == Updater.Plan.Installer);
+        Check(
+            "a release that says so goes through the installer",
+            Updater.Decide(current, manifest with { InstallerOnly = true }, 10, true) == Updater.Plan.Installer
+        );
+        Check("a development build is never replaced", Updater.Decide(current, manifest, 10, false) == Updater.Plan.None);
+
+        var folder = Path.Combine(Path.GetTempPath(), "nowt-checks-update-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(folder);
+        try
+        {
+            var running = Path.Combine(folder, "NOWT.exe");
+            var download = Path.Combine(folder, "NOWT-1.11.0.exe");
+            File.WriteAllBytes(running, new byte[] { 9, 9, 9 });
+            File.WriteAllBytes(download, newer);
+            Check("a download that is the release's file is accepted", Updater.Matches(download, manifest.Exe));
+            File.WriteAllBytes(download, new byte[] { 1, 2, 3, 4, 6 });
+            Check("a download that differs by one byte is refused", !Updater.Matches(download, manifest.Exe));
+            File.WriteAllBytes(download, new byte[] { 1, 2, 3, 4 });
+            Check("a download that is cut short is refused", !Updater.Matches(download, manifest.Exe));
+
+            File.WriteAllBytes(download, newer);
+            // Held open the way Windows holds a running program: it can be renamed, not written to.
+            using (new FileStream(running, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete))
+                Updater.Swap(running, download);
+            Check(
+                "the new file takes the running one's place, which is kept until the next start",
+                File.ReadAllBytes(running).SequenceEqual(newer) && File.Exists(running + ".old") && !File.Exists(download)
+            );
+
+            // The new file can't be put in place: the old one goes back.
+            var missing = Path.Combine(folder, "missing.exe");
+            var threw = false;
+            try
+            {
+                Updater.Swap(running, missing);
+            }
+            catch (IOException)
+            {
+                threw = true;
+            }
+            Check("if the new file can't be put in place, the old one stays", threw && File.ReadAllBytes(running).SequenceEqual(newer));
+        }
+        finally
+        {
+            Directory.Delete(folder, true);
+        }
+
+        var state = new UpdateState();
+        Check("nothing shows in the top bar when NOWT is up to date", state.Chip is null && !state.CanAct);
+        state.Set(UpdateStep.Downloading, new Version(1, 11, 0));
+        Check("the top bar says when an update is downloading", state.Chip == "Updating to 1.11.0…" && !state.CanAct);
+        state.Set(UpdateStep.Ready, new Version(1, 11, 0));
+        Check("and offers a restart once it's in place", state.Chip == "Restart to update" && state.CanAct);
+    }
+
+    // Riot's party answer, as RestSharp reads it, with matchmaking details Riot has changed.
+    private static void PartyLoads()
+    {
+        const string json =
+            "{\"ID\":\"6a1e8e0c-3a35-4f5c-9a45-2f0d1d9c3b11\",\"Members\":[],"
+            + "\"MatchmakingData\":{\"QueueID\":\"competitive\",\"PreferredGamePods\":[],\"SkillDisparityRRPenalty\":0.75},"
+            + "\"Invites\":null}";
+        try
+        {
+            var party = System.Text.Json.JsonSerializer.Deserialize<PartyResponse>(
+                json,
+                new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web)
+            );
+            Check("a party loads whatever Riot puts in its matchmaking details", party is not null);
+        }
+        catch (Exception e)
+        {
+            Check("a party loads whatever Riot puts in its matchmaking details", false, e.Message);
+        }
+    }
+
     // Ranks and RR can't change during a match, so they're asked for once a match.
     private static void OncePerMatch()
     {
@@ -216,23 +363,39 @@ public static class Program
 
     private static void RateLimitPause()
     {
-        var mmr = "https://pd.na.a.pvp.net/mmr/v1/players/00000000-0000-0000-0000-000000000000";
-        Check("nothing is held before Riot limits requests", !RateLimit.Holds(mmr));
-        var limited = new RestSharp.RestResponse(new RestSharp.RestRequest())
-        {
-            StatusCode = System.Net.HttpStatusCode.TooManyRequests
-        };
-        Check("Riot's refusal is noted", RateLimit.Note(limited));
-        Check("rank and RR requests wait out the pause", RateLimit.Holds(mmr));
+        string Pd(string path) => "https://pd.na.a.pvp.net/" + path.Replace("{id}", Guid.NewGuid().ToString());
+        var rrHistory = Pd("mmr/v1/players/{id}/competitiveupdates?startIndex=0&endIndex=10&queue=competitive");
+        var rank = Pd("mmr/v1/players/{id}");
+        var matchHistory = Pd("match-history/v1/history/{id}?startIndex=0&endIndex=20");
+        Check("nothing is held before Riot limits requests", !RateLimit.Holds(rrHistory) && !RateLimit.Active);
+        RestSharp.RestResponse Refusal(int? retryAfter = null) =>
+            new(new RestSharp.RestRequest())
+            {
+                StatusCode = System.Net.HttpStatusCode.TooManyRequests,
+                Headers = retryAfter is { } seconds
+                    ? new[]
+                    {
+                        new RestSharp.HeaderParameter(
+                            "Retry-After",
+                            seconds.ToString(System.Globalization.CultureInfo.InvariantCulture)
+                        )
+                    }
+                    : null
+            };
+        Check("Riot's refusal is noted", RateLimit.Note(Refusal(), rrHistory));
+        Check("every player's RR history waits out the pause", RateLimit.Holds(Pd("mmr/v1/players/{id}/competitiveupdates")));
         Check(
-            "match history requests wait out the pause",
-            RateLimit.Holds("https://pd.na.a.pvp.net/match-history/v1/history/x")
+            "ranks and match history keep loading while RR history waits",
+            !RateLimit.Holds(rank) && !RateLimit.Holds(matchHistory) && !RateLimit.Holds(Pd("match-details/v1/matches/{id}"))
         );
         Check(
             "match and agent select lookups keep going",
             !RateLimit.Holds("https://glz-na-1.na.a.pvp.net/core-game/v1/players/x")
                 && !RateLimit.Holds("https://127.0.0.1:1234/chat/v4/presences")
         );
+        Check("the match view says RR history waits", RateLimit.Waiting == "RR history", RateLimit.Waiting ?? "nothing named");
+        Check("the pause lasts a minute when Riot doesn't say", RateLimit.SecondsLeft is > 55 and <= 60, $"{RateLimit.SecondsLeft}s");
+
         Constants.Region = "na";
         Constants.AccessToken = Constants.EntitlementToken = Constants.Version = "sample";
         var history = LiveMatch.GetMatchHistoryAsync(Guid.NewGuid()).GetAwaiter().GetResult();
@@ -242,6 +405,9 @@ public static class Program
             "a held request reads as Riot's refusal",
             !held.IsSuccessful && held.StatusCode == System.Net.HttpStatusCode.TooManyRequests
         );
-        Check("the pause lasts a minute when Riot doesn't say", RateLimit.SecondsLeft is > 55 and <= 60, $"{RateLimit.SecondsLeft}s");
+
+        RateLimit.Note(Refusal(retryAfter: 30), rank);
+        Check("ranks wait as long as Riot asks", RateLimit.Holds(rank) && !RateLimit.Holds(matchHistory));
+        Check("with two kinds waiting, the match view names neither", RateLimit.Waiting is null, RateLimit.Waiting);
     }
 }

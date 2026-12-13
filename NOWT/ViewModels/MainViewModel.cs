@@ -1,4 +1,4 @@
-﻿using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.DependencyInjection;
 using CommunityToolkit.Mvvm.Input;
 
@@ -18,12 +18,6 @@ public partial class MainViewModel : ObservableObject
     public void NavigateHome()
     {
         SelectedViewModel = Ioc.Default.GetRequiredService<HomeViewModel>();
-    }
-
-    [RelayCommand]
-    public void NavigateInfo()
-    {
-        SelectedViewModel = Ioc.Default.GetRequiredService<InfoViewModel>();
     }
 
     [RelayCommand]

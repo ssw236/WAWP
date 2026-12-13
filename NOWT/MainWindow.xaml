@@ -10,7 +10,9 @@
 	d:DesignHeight="{Binding Source={x:Static SystemParameters.WorkArea}, Path=Height}"
 	d:DesignWidth="{Binding Source={x:Static SystemParameters.WorkArea}, Path=Width}"
 	d:DataContext="{d:DesignInstance Type=viewModels:MainViewModel}"
-	Background="#2E3349"
+	Background="#0B0C10"
+	MinWidth="960"
+	MinHeight="540"
 	UseLayoutRounding="True"
 	mc:Ignorable="d">
 	<waiua:ViewModelPresenter ViewModel="{Binding SelectedViewModel}" />

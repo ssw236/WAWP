@@ -40,7 +40,6 @@ Name: en; MessagesFile: "compiler:Default.isl"
 ;#endif
 
 Source: "NOWT.exe"; DestDir: "{app}"; DestName: "NOWT.exe"; Check: Dependency_IsX64; Flags: ignoreversion
-Source: "WebView2Loader.dll"; DestDir: "{app}"; DestName: "WebView2Loader.dll"; Flags: ignoreversion
 [Icons]
 Name: "{group}\{#MyAppSetupName}"; Filename: "{app}\NOWT.exe"
 Name: "{group}\{cm:UninstallProgram,{#MyAppSetupName}}"; Filename: "{uninstallexe}"
@@ -51,6 +50,9 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; Flags: unchecked
 
 [Run]
 Filename: "{app}\NOWT.exe"; Description: "{cm:LaunchProgram,{#MyAppSetupName}}"; Flags: nowait postinstall skipifsilent
+; Run silently (as NOWT's own updater and older versions' update prompt do), there's no last page
+; to tick "Launch NOWT" on, so NOWT is simply reopened.
+Filename: "{app}\NOWT.exe"; Flags: nowait runasoriginaluser; Check: WizardSilent
 
 [Code]
 function InitializeSetup: Boolean;

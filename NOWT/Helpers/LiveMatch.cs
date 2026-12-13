@@ -237,7 +237,7 @@ public class LiveMatch
         if (response.IsSuccessful)
             return response.Data;
         Constants.Log.Error(
-            "GetPreMatchDetailsAsync() failed. Response: {Response}",
+            "GetPartyDetailsAsync() failed. Response: {Response}",
             response.ErrorException
         );
         return null;
@@ -461,15 +461,16 @@ public class LiveMatch
         return sameLocation.Count > 0 ? sameLocation.Min() : null;
     }
 
+    // Each tints its players' rows. Neither green nor red: those mean wins and losses.
     private static readonly string[] PartyColours =
     {
-        "Red",
-        "#32e2b2",
-        "DarkOrange",
-        "White",
-        "DeepSkyBlue",
-        "MediumPurple",
-        "SaddleBrown"
+        "#A78BFA",
+        "#F5A623",
+        "#4CB3FF",
+        "#F472B6",
+        "#E8EBF4",
+        "#A3E635",
+        "#C08457"
     };
 
     // Gives each party of two or more players its own colour. Players whose details failed to
@@ -566,10 +567,11 @@ public class LiveMatch
         player.RankData = playerTask.Result;
         player.PlayerUiData = new PlayerUIData
         {
-            BackgroundColour = "#252A40",
+            BackgroundColour = "#171920",
             PartyUuid = Partyid,
             PartyColour = "Transparent",
-            Puuid = riotPlayer.PlayerIdentity.Subject
+            Puuid = riotPlayer.PlayerIdentity.Subject,
+            IsYou = riotPlayer.PlayerIdentity.Subject == Constants.Ppuuid
         };
         player.IgnData = await GetIgcUsernameAsync(riotPlayer.Subject, false, true)
             .ConfigureAwait(false);
@@ -967,7 +969,6 @@ public class LiveMatch
                 return history;
             }
 
-            history.RankProgress = content.Matches[0].RankedRatingAfterUpdate;
             // Each ranked match's RR change, shown on that match in the player's last 5.
             foreach (var update in content.Matches)
                 history.RrByMatch[update.MatchId.ToString()] = update.RankedRatingEarned;
@@ -980,8 +981,8 @@ public class LiveMatch
                 history.PreviousGames[i] = Math.Abs(match);
                 history.PreviousGameColours[i] = match switch
                 {
-                    > 0 => "#32e2b2",
-                    < 0 => "#ff4654",
+                    > 0 => "#2FD0A0",
+                    < 0 => "#F2545B",
                     _ => "#7f7f7f"
                 };
             }
@@ -1070,11 +1071,12 @@ public class LiveMatch
                 var act = actJsonElement.Deserialize<ActInfo>();
                 ranks[i] = ActTier(act?.CompetitiveTier ?? 0, seasonData[i]);
 
-                // The current act's ranked record, for the win rate.
+                // The current act's ranked record, for the win rate, and RR, for the rank bar.
                 if (i == 0 && act is not null)
                 {
                     rankData.ActWins = act.NumberOfWinsWithPlacements;
                     rankData.ActGames = act.NumberOfGames;
+                    rankData.Rr = act.RankedRating;
                 }
             }
 
@@ -1375,7 +1377,7 @@ public class LiveMatch
 
     private async Task<PlayerUIData> GetPresenceInfoAsync(Guid puuid, PresencesResponse presences)
     {
-        PlayerUIData playerUiData = new() { BackgroundColour = "#252A40", Puuid = puuid };
+        PlayerUIData playerUiData = new() { BackgroundColour = "#171920", Puuid = puuid };
 
         try
         {
@@ -1417,7 +1419,8 @@ public class LiveMatch
                 Constants.Log.Warning("GetPresenceInfoAsync: unknown map {Map}", matchMap);
             }
 
-            playerUiData.BackgroundColour = "#181E34";
+            playerUiData.BackgroundColour = "#232631";
+            playerUiData.IsYou = true;
             Constants.PPartyId = content.EffectivePartyId;
 
             if (content.EffectiveProvisioningFlow == "CustomGame")
