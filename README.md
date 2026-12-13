@@ -18,7 +18,7 @@ For everyone in your match, and for your party while you're in the lobby:
 
 - **Rank:** current rank and RR, peak rank, and the ranks from the last few acts
 - **This act:** wins and losses, and the win rate
-- **Form:** K/D, headshot % and ACS, plus the last five games as RR won or lost (hover one for the map, score, agent and K/D/A)
+- **Form:** K/D, headshot % and ACS, plus the last five games as the agent played and the RR won or lost. Click a player for the map, score, K/D/A, ACS and headshots of each one
 - **Parties:** who queued together, shown as a coloured edge on their rows
 - **Badges:** players you've had on your team or against you before, and a guess at who might be smurfing
 - **Skins:** each player's Vandal and Phantom
@@ -28,7 +28,7 @@ It works in every game mode, refreshes by itself, and is translated into 15+ lan
 
 | Lobby | Agent select in a small window | Settings |
 |:---:|:---:|:---:|
-| ![Your party in the lobby](Screenshots/lobby.png) | ![Agent select in a small window](Screenshots/agent-select.png) | ![Settings](Screenshots/settings.png) |
+| ![Your party in the lobby, as cards like the game's lineup](Screenshots/lobby.png) | ![Agent select in a small window](Screenshots/agent-select.png) | ![Settings](Screenshots/settings.png) |
 
 ## Install
 
