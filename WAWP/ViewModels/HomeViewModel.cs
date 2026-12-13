@@ -1,0 +1,276 @@
+using System;
+using System.Collections.Concurrent;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+using System.Windows.Threading;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using WAWP.Helpers;
+using WAWP.Objects;
+using static WAWP.Helpers.Login;
+
+namespace WAWP.ViewModels;
+
+public partial class HomeViewModel : ObservableObject
+{
+    public delegate void EventAction();
+
+    [ObservableProperty]
+    private int _countdownTime = 20;
+
+    [ObservableProperty]
+    private DispatcherTimer _countTimer;
+    private int _cycle = 3;
+
+    [ObservableProperty]
+    private List<Player> _playerList;
+
+    [ObservableProperty]
+    private string _refreshTime = "-";
+
+    // What WAWP needs before it can show a match: the game running, being signed in through
+    // it, and a match to show. Null until first checked.
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(StatusTitle))]
+    [NotifyPropertyChangedFor(nameof(StatusDetail))]
+    [NotifyPropertyChangedFor(nameof(StatusLine))]
+    private bool? _valorantOk;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(StatusTitle))]
+    [NotifyPropertyChangedFor(nameof(StatusDetail))]
+    [NotifyPropertyChangedFor(nameof(StatusLine))]
+    private bool? _accountOk;
+
+    [ObservableProperty]
+    private bool? _matchOk;
+
+    public HomeViewModel()
+    {
+        _countTimer = new DispatcherTimer();
+        _countTimer.Tick += UpdateTimersAsync;
+        _countTimer.Interval = new TimeSpan(0, 0, 1);
+    }
+
+    // What the lobby says while there's no party to show.
+    public string StatusTitle =>
+        ValorantOk switch
+        {
+            null => "Looking for VALORANT",
+            false => "VALORANT isn't running",
+            true when AccountOk == false => "Couldn't sign in",
+            _ => "Waiting for a match"
+        };
+
+    public string StatusDetail =>
+        ValorantOk switch
+        {
+            null => "",
+            false => "Start the game and WAWP picks it up by itself.",
+            true when AccountOk == false => "WAWP signs in through the running game. Open Settings to try again.",
+            _ => "Players show here as soon as agent select starts."
+        };
+
+    // The same in a few words, for the status line under the party.
+    public string StatusLine =>
+        ValorantOk switch
+        {
+            null => "",
+            false => "Waiting for VALORANT",
+            true when AccountOk == false => "Not signed in",
+            _ => "Waiting for a match"
+        };
+
+    public event EventAction GoMatchEvent;
+
+    [RelayCommand]
+    private async Task LoadNowAsync()
+    {
+        CountdownTime = 20;
+        await UpdateChecksAsync(true).ConfigureAwait(false);
+    }
+
+    [RelayCommand]
+    private void PassiveLoadAsync()
+    {
+        if (!_countTimer.IsEnabled)
+            _countTimer.Start();
+    }
+
+    [RelayCommand]
+    private async Task PassiveLoadCheckAsync()
+    {
+        if (!_countTimer.IsEnabled)
+        {
+            _countTimer.Start();
+            await UpdateChecksAsync(true).ConfigureAwait(false);
+        }
+    }
+
+    [RelayCommand]
+    private void StopPassiveLoadAsync()
+    {
+        _countTimer.Stop();
+        RefreshTime = "-";
+    }
+
+    private async void UpdateTimersAsync(object sender, EventArgs e)
+    {
+        RefreshTime = CountdownTime + "s";
+        if (CountdownTime == 0)
+        {
+            CountdownTime = 15;
+            await UpdateChecksAsync(false).ConfigureAwait(false);
+        }
+
+        CountdownTime--;
+    }
+
+    // Checks, in order, that the game is running, that WAWP is signed in through it (signing in
+    // if it isn't), and whether there's a match: if so the match view opens, and otherwise the
+    // party is shown, looked up again every few checks.
+    [RelayCommand]
+    private async Task UpdateChecksAsync(bool forcePartyUpdate)
+    {
+        if (!await Checks.CheckLocalAsync().ConfigureAwait(false))
+        {
+            ValorantOk = false;
+            AccountOk = false;
+            MatchOk = false;
+            // The party goes with the game: the lobby says what WAWP is waiting for instead.
+            PlayerList = null;
+            return;
+        }
+        ValorantOk = true;
+
+        var signedIn = await Checks.CheckLoginAsync().ConfigureAwait(false);
+        if (!signedIn)
+        {
+            await LocalLoginAsync().ConfigureAwait(false);
+            await LocalRegionAsync().ConfigureAwait(false);
+            signedIn = await Checks.CheckLoginAsync().ConfigureAwait(false);
+        }
+        if (!signedIn)
+        {
+            AccountOk = false;
+            MatchOk = false;
+            return;
+        }
+        AccountOk = true;
+
+        if (await Checks.CheckMatchAsync().ConfigureAwait(false))
+        {
+            MatchOk = true;
+            CountTimer?.Stop();
+            GoMatchEvent?.Invoke();
+            return;
+        }
+        MatchOk = false;
+
+        if (forcePartyUpdate)
+        {
+            _cycle++;
+            await GetPartyPlayerInfoAsync().ConfigureAwait(false);
+        }
+        else
+        {
+            if (_cycle == 0)
+            {
+                await GetPartyPlayerInfoAsync().ConfigureAwait(false);
+                _cycle = 3;
+            }
+
+            _cycle--;
+        }
+    }
+
+    [RelayCommand]
+    private async Task GetPartyPlayerInfoAsync()
+    {
+        try
+        {
+            LiveMatch newLiveMatch = new();
+            if (await newLiveMatch.CheckAndSetPartyIdAsync().ConfigureAwait(false))
+            {
+                var players = await newLiveMatch.PartyOutputAsync().ConfigureAwait(false);
+                // Shown at once with what's loaded already, so the cards don't change size.
+                foreach (var player in players)
+                    ShowRankedStats(player);
+                PlayerList = players;
+                _ = LoadRankedStatsAsync(players);
+            }
+        }
+        catch (Exception e)
+        {
+            Constants.Log.Error("GetPartyPlayerInfoAsync failed: {e}", e);
+        }
+
+        GC.Collect();
+    }
+
+    // Each party member's last 5 ranked matches, shown on their card as in a match. Kept for a
+    // while, since the party is looked up again every 45 seconds (a new lobby after each match
+    // loads them again).
+    private const string RankedTitle = "LAST 5 RANKED";
+    private static readonly TimeSpan RankedStatsAge = TimeSpan.FromMinutes(10);
+    private readonly ConcurrentDictionary<Guid, (DateTime At, RecentStatsData Stats)> _rankedStats = new();
+    private readonly SemaphoreSlim _rankedStatsLock = new(1, 1);
+
+    // Shows the player's matches if they're loaded (even if due to load again), or that they're
+    // loading. Returns whether they're to be loaded.
+    private bool ShowRankedStats(Player player)
+    {
+        if (_rankedStats.TryGetValue(Puuid(player), out var shown))
+        {
+            // RR history that Riot made WAWP wait for shows once it's loaded.
+            RecentMatches.AddRr(shown.Stats, player.MatchHistoryData?.RrByMatch);
+            player.RecentStats = shown.Stats;
+            return DateTime.UtcNow - shown.At > RankedStatsAge;
+        }
+        var loading = RecentStatsData.Loading;
+        loading.Title = RankedTitle;
+        player.RecentStats = loading;
+        return true;
+    }
+
+    private async Task LoadRankedStatsAsync(List<Player> players)
+    {
+        // One load at a time: a refresh that comes in meanwhile waits, then shows what it loaded.
+        await _rankedStatsLock.WaitAsync().ConfigureAwait(false);
+        try
+        {
+            await Task.WhenAll(
+                    players
+                        .Where(ShowRankedStats)
+                        .Select(async player =>
+                        {
+                            var puuid = Puuid(player);
+                            var stats = await RecentMatches
+                                .GetAsync(puuid, "competitive")
+                                .ConfigureAwait(false);
+                            RecentMatches.AddRr(stats, player.MatchHistoryData?.RrByMatch);
+                            stats.Title = RankedTitle;
+                            if (stats.Complete)
+                                _rankedStats[puuid] = (DateTime.UtcNow, stats);
+                            // If they couldn't be loaded again, the ones loaded before stay.
+                            else if (_rankedStats.ContainsKey(puuid))
+                                return;
+                            player.RecentStats = stats;
+                        })
+                )
+                .ConfigureAwait(false);
+        }
+        catch (Exception e)
+        {
+            Constants.Log.Error("LoadRankedStatsAsync failed: {e}", e);
+        }
+        finally
+        {
+            _rankedStatsLock.Release();
+        }
+    }
+
+    private static Guid Puuid(Player player) => player.PlayerUiData?.Puuid ?? Guid.Empty;
+}

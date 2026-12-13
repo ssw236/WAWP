@@ -1,18 +1,18 @@
 <p align="center">
-  <a href="https://github.com/ssw236/NOWT">
-    <img src="NOWT/Assets/logo.png" alt="Logo" width="80" height="80">
+  <a href="https://github.com/ssw236/WAWP">
+    <img src="WAWP/Assets/logo.png" alt="Logo" width="80" height="80">
   </a>
 </p>
-<h3 align="center">NOWT</h3>
-<h4 align="center">New Opponent Who This?</h4>
+<h3 align="center">WAWP</h3>
+<h4 align="center">Who Are We Playing?</h4>
 
 <p align="center">
   A Windows application to view player ranks and other info in a live Valorant Match</p>
   <p align="center">
-    <img alt="GitHub" src="https://img.shields.io/github/license/ssw236/NOWT?color=blue">
-    <img alt="GitHub all releases" src="https://img.shields.io/github/downloads/ssw236/NOWT/total?color=blue">
-    <a href="https://github.com/ssw236/NOWT/releases/latest/download/NOWT-Installer.exe">
-      <img alt="GitHub release (latest by date)" src="https://img.shields.io/github/v/release/ssw236/NOWT">
+    <img alt="GitHub" src="https://img.shields.io/github/license/ssw236/WAWP?color=blue">
+    <img alt="GitHub all releases" src="https://img.shields.io/github/downloads/ssw236/WAWP/total?color=blue">
+    <a href="https://github.com/ssw236/WAWP/releases/latest/download/WAWP-Installer.exe">
+      <img alt="GitHub release (latest by date)" src="https://img.shields.io/github/v/release/ssw236/WAWP">
     </a>
   </p>
 </p>
@@ -39,7 +39,6 @@
     <li><a href="#roadmap-and-known-bugs">Roadmap And Known Bugs</a></li>
     <li><a href="#built-with">Built With</a></li>
     <li><a href="#contributing">Contributing</a></li>
-    <li><a href="#Sponsors">Sponsors</a></li>
     <li><a href="#Translations">Translations</a></li>
     <li><a href="#contact">Contact</a></li>
     <li><a href="#acknowledgements">Acknowledgements</a></li>
@@ -49,7 +48,9 @@
 
 ## About The Project
 
-"New Opponent Who This?" (NOWT) is simple Windows app that lets you see the ranks, recent game stats and other info of players in a live Valorant match while you're still playing it. Below are the current features that are in the app.
+"Who Are We Playing?" (WAWP) is simple Windows app that lets you see the ranks, recent game stats and other info of players in a live Valorant match while you're still playing it. Below are the current features that are in the app.
+
+WAWP started as a fork of [NOWT](https://github.com/pwall2222/NOWT) by PWall, which itself continued [WAIUA](https://github.com/Soneliem/WAIUA) by Soneliem. It's now developed on its own. If you used NOWT, installing WAWP upgrades it in place and keeps your settings.
 
 ### Current Features
 
@@ -76,21 +77,21 @@ To get the app up and running follow these simple steps.
 
 ### Installation
 
-1. Download [the latest installer](https://github.com/ssw236/NOWT/releases/latest/download/NOWT-Installer.exe)
+1. Download [the latest installer](https://github.com/ssw236/WAWP/releases/latest/download/WAWP-Installer.exe)
 2. Run the .exe (If a blue box saying "Windows protected your PC" shows up, click `More Info` and then `Run Anyway`)
-3. Follow the steps to install NOWT
+3. Follow the steps to install WAWP
 
-You only do this once. NOWT then keeps itself up to date: a new version downloads in the background and starts the next time you open NOWT. You can turn that off in Settings.
+You only do this once. WAWP then keeps itself up to date: a new version downloads in the background and starts the next time you open WAWP. You can turn that off in Settings.
 
 ## Usage
 
 1. Open the app
-2. NOWT will automatically check for new matches or wait for a match like a good boi
+2. WAWP will automatically check for new matches or wait for a match like a good boi
 3. Win games (unless you find out you're playing against a smurf. In that case RIP your RR)
 
 ## Roadmap and Known Bugs
 
-Please check the [issues tab](https://github.com/ssw236/NOWT/issues) before making a new issue.
+Please check the [issues tab](https://github.com/ssw236/WAWP/issues) before making a new issue.
 
 ## Built With
 
@@ -105,7 +106,7 @@ I knew none of these things before making this lol
 * [RestSharp](https://restsharp.dev/) for API requests
 * [System.Text.Json](https://docs.microsoft.com/en-us/dotnet/api/system.text.json) to deserialise JSON. Source generators are a Godsend
 * [Windows Community Toolkit MVVM](https://docs.microsoft.com/en-us/windows/communitytoolkit/mvvm/introduction) for MVVM. Ty for Source Generators too
-* [Inno Setup](https://jrsoftware.org/isinfo.php) to install NOWT
+* [Inno Setup](https://jrsoftware.org/isinfo.php) to install WAWP
 * [FontAwesome](https://fontawesome.com/license) for icons. I'm also supposed say that I changed the colours so here it is
 
 ## Why I Made This
@@ -116,19 +117,11 @@ Another reason to making this was that I wanted some experience with .NET and GU
 
 ## Contributing
 
-I welcome any sort of contribution. Please remember that translations are managed externally as mentioned below.
-
-## Sponsors
-
-This project is sponsored by:
-
-<!-- sponsors --><!-- sponsors -->  
-
-Thank you for your support! Any donation of $5 and over will get you into the app's main page. Sponnsors of $10 or more are automatically added above.
+WAWP doesn't take pull requests. Bugs and ideas are welcome in the [issues tab](https://github.com/ssw236/WAWP/issues).
 
 ## Translations
 
-NOWT Supports full localization and instructions to help with translations can be found in [Localization](./Localization.md)
+WAWP Supports full localization and instructions to help with translations can be found in [Localization](./Localization.md)
 
 ## Acknowledgements
 

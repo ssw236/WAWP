@@ -1,0 +1,19 @@
+﻿<Window
+	x:Class="WAWP.MainWindow"
+	xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+	xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+	xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+	xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+	xmlns:waiua="clr-namespace:WAWP"
+	xmlns:viewModels="clr-namespace:WAWP.ViewModels"
+	Title="Who Are We Playing? (WAWP)"
+	d:DesignHeight="{Binding Source={x:Static SystemParameters.WorkArea}, Path=Height}"
+	d:DesignWidth="{Binding Source={x:Static SystemParameters.WorkArea}, Path=Width}"
+	d:DataContext="{d:DesignInstance Type=viewModels:MainViewModel}"
+	Background="#0B0C10"
+	MinWidth="960"
+	MinHeight="540"
+	UseLayoutRounding="True"
+	mc:Ignorable="d">
+	<waiua:ViewModelPresenter ViewModel="{Binding SelectedViewModel}" />
+</Window>

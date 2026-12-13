@@ -1,0 +1,607 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.Linq;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Markup;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+using System.Windows.Threading;
+using WAWP.Controls;
+using WAWP.Helpers;
+using WAWP.Objects;
+using WAWP.ViewModels;
+
+namespace WAWP.Checks;
+
+// Renders the match view, the lobby and the settings with sample players and checks their
+// layout. The players are a table: in each row the name, rank, figures, last 5 matches and
+// skins sit side by side without running into each other, and line up with the column names
+// above them; the whole table fits the window and stays readable. Your team is listed first,
+// each team's average rank shows beside its name, and the line explaining the badges lists
+// only the badges in the match. In the banner the match's description and the buttons stay
+// clear of each other, the side shows during agent select, and the rate limit notice shows.
+public static class Layout
+{
+    private enum Variant
+    {
+        InMatch,
+        AgentSelect,
+        LongModeName
+    }
+
+    private const double Slack = 0.5;
+    private const string Background = "#0B0C10";
+
+    public static void Run(string output)
+    {
+        var app = Application.Current ?? new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
+        LoadAppResources(app);
+        foreach (var (width, height) in new[] { (1200, 650), (1536, 754), (1920, 1030) })
+            Render(output, $"match-{width}x{height}", width, height, Variant.InMatch);
+        Render(output, "agent-select-1200x650", 1200, 650, Variant.AgentSelect);
+        Render(output, "long-mode-name-1200x650", 1200, 650, Variant.LongModeName);
+        foreach (var (width, height) in new[] { (1200, 650), (1536, 754), (1920, 1030) })
+            RenderLobby(output, $"lobby-{width}x{height}", width, height, 5);
+        RenderLobby(output, "lobby-two-1536x754", 1536, 754, 2);
+        RenderLobby(output, "lobby-waiting-1536x754", 1536, 754, 0);
+        RenderSettings(output, "settings-1536x754", 1536, 754);
+        RenderSettings(output, "settings-1200x650", 1200, 650);
+    }
+
+    // The lobby: your party as a table, each with their last 5 ranked matches as in a match, or
+    // what WAWP is waiting for when there's no party to show.
+    private static void RenderLobby(string output, string name, int width, int height, int partySize)
+    {
+        var players = SamplePlayers("LAST 5 RANKED", showRr: true).Take(partySize).ToList();
+        foreach (var player in players)
+        {
+            player.PlayedBefore = null;
+            player.SmurfHint = null;
+            player.PlayerUiData.PartyColour = "Transparent";
+            player.PlayerUiData.BackgroundColour = "#171920";
+        }
+        var model = new HomeViewModel
+        {
+            PlayerList = partySize > 0 ? players : null,
+            ValorantOk = partySize > 0,
+            AccountOk = partySize > 0,
+            MatchOk = false,
+            RefreshTime = "12s"
+        };
+        var view = new Views.Home { DataContext = model };
+        var host = LaidOut(view, width, height);
+        var waiting = (FrameworkElement)view.FindName("Waiting");
+        if (partySize > 0)
+        {
+            CheckRows(name, view, partySize);
+            Program.Check($"{name}: nothing says WAWP is waiting for the game", waiting is { ActualHeight: < 1 });
+        }
+        else
+        {
+            var title = Descendants(view).OfType<TextBlock>().FirstOrDefault(t => t.Text == "VALORANT isn't running");
+            Program.Check(
+                $"{name}: with no game running, the lobby says what WAWP is waiting for",
+                waiting is { ActualHeight: > 0 } && title is { ActualWidth: > 0 }
+                    && !Descendants(view).OfType<PlayerControl>().Any()
+            );
+        }
+        var status = (FrameworkElement)view.FindName("Status");
+        Program.Check(
+            $"{name}: the status line shows the game, account and match",
+            status is { ActualWidth: > 0 } && Descendants(status).OfType<System.Windows.Shapes.Ellipse>().Count(e => e.ActualWidth > 0) == 3
+        );
+        Save(output, name, host, width, height);
+    }
+
+    // The settings: one column of groups that fits the window's width.
+    private static void RenderSettings(string output, string name, int width, int height)
+    {
+        var view = new Views.Settings();
+        var host = LaidOut(view, width, height);
+        var page = (FrameworkElement)view.FindName("Page");
+        var bounds = page is null
+            ? Rect.Empty
+            : page.TransformToAncestor(view).TransformBounds(new Rect(0, 0, page.ActualWidth, page.ActualHeight));
+        Program.Check(
+            $"{name}: the settings fit the window's width",
+            page is { ActualWidth: > 0 } && bounds.Left >= 0 && bounds.Right <= width + Slack,
+            page is null ? "not found" : $"{bounds.Left:0} to {bounds.Right:0}"
+        );
+        var cut = Descendants(view)
+            .OfType<TextBlock>()
+            .Where(t => t.ActualWidth > 0 && t.TextWrapping == TextWrapping.NoWrap && NaturalWidth(t) > t.ActualWidth + 1)
+            .Select(t => t.Text)
+            .ToList();
+        Program.Check($"{name}: no setting's name is cut off", cut.Count == 0, string.Join("; ", cut.Take(3)));
+        Save(output, name, host, width, height);
+    }
+
+    // The styles and fonts the views use, from WAWP's App.xaml in the repository.
+    private static void LoadAppResources(Application app)
+    {
+        var path =
+            FindAppXaml()
+            ?? throw new FileNotFoundException("WAWP/App.xaml not found above " + AppContext.BaseDirectory);
+        var xaml = File.ReadAllText(path);
+        const string open = "<Application.Resources>";
+        var start = xaml.IndexOf(open, StringComparison.Ordinal) + open.Length;
+        var end = xaml.IndexOf("</Application.Resources>", StringComparison.Ordinal);
+        var context = new ParserContext { BaseUri = new Uri("pack://application:,,,/WAWP;component/") };
+        app.Resources = (ResourceDictionary)XamlReader.Parse(
+            "<ResourceDictionary xmlns=\"http://schemas.microsoft.com/winfx/2006/xaml/presentation\" "
+                + "xmlns:x=\"http://schemas.microsoft.com/winfx/2006/xaml\">"
+                + xaml[start..end]
+                + "</ResourceDictionary>",
+            context
+        );
+    }
+
+    private static string FindAppXaml()
+    {
+        foreach (var from in new[] { AppContext.BaseDirectory, Environment.CurrentDirectory })
+            for (var dir = new DirectoryInfo(from); dir is not null; dir = dir.Parent)
+            {
+                var candidate = Path.Combine(dir.FullName, "WAWP", "App.xaml");
+                if (File.Exists(candidate))
+                    return candidate;
+            }
+        return null;
+    }
+
+    private static void Render(string output, string name, int width, int height, Variant variant)
+    {
+        var view = new Views.Match { DataContext = SampleMatch(variant) };
+        var host = LaidOut(view, width, height);
+        CheckRows(name, view, variant == Variant.AgentSelect ? 5 : 10);
+        CheckMatch(name, view, variant);
+        Save(output, name, host, width, height);
+    }
+
+    private static Grid LaidOut(FrameworkElement view, int width, int height)
+    {
+        var host = new Grid { Background = Brush(Background), Width = width, Height = height };
+        host.Children.Add(view);
+        host.Measure(new Size(width, height));
+        host.Arrange(new Rect(0, 0, width, height));
+        host.UpdateLayout();
+        Dispatcher.CurrentDispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
+        view.Opacity = 1; // the view fades in when shown, which doesn't happen off screen
+        host.UpdateLayout();
+        return host;
+    }
+
+    private static void Save(string output, string name, Grid host, int width, int height)
+    {
+        var bitmap = new RenderTargetBitmap(width, height, 96, 96, PixelFormats.Pbgra32);
+        bitmap.Render(host);
+        var encoder = new PngBitmapEncoder();
+        encoder.Frames.Add(BitmapFrame.Create(bitmap));
+        using var file = File.Create(Path.Combine(output, name + ".png"));
+        encoder.Save(file);
+    }
+
+    // Where an element is on screen, in the view's pixels.
+    private static Rect On(FrameworkElement view, FrameworkElement e) =>
+        e.TransformToAncestor(view).TransformBounds(new Rect(0, 0, e.ActualWidth, e.ActualHeight));
+
+    // The table's rows: every player shows, each row's parts sit side by side inside it in
+    // order, nothing in it is cut off, rows are tall enough to read and line up with the
+    // column names, and the table fits the window.
+    private static void CheckRows(string name, FrameworkElement view, int expected)
+    {
+        var rows = Descendants(view).OfType<PlayerControl>().ToList();
+        Program.Check(
+            $"{name}: all {expected} players show",
+            rows.Count == expected && rows.All(c => c.ActualHeight > 0),
+            $"{rows.Count} found"
+        );
+
+        string[] order = { "Portrait", "NameBlock", "Rank", "Peak", "Past", "Act", "Kd", "Last5", "Skins" };
+        var problems = new List<string>();
+        foreach (var row in rows)
+        {
+            var who = row.PlayerCell?.IgnData?.PlainName ?? "?";
+            var parts = order.Select(part => row.FindName(part) as FrameworkElement).ToList();
+            if (parts.Any(p => p is null))
+            {
+                problems.Add($"{who}: a part of the row is missing");
+                continue;
+            }
+            Rect In(FrameworkElement e) =>
+                e.TransformToAncestor(row).TransformBounds(new Rect(0, 0, e.ActualWidth, e.ActualHeight));
+
+            for (var i = 0; i < parts.Count; i++)
+            {
+                // A player with no peak rank has nothing in that column.
+                if (order[i] == "Peak" && row.PlayerCell.RankData?.PeakImage is null)
+                    continue;
+                var b = In(parts[i]);
+                if (b.Width < 1 || b.Height < 1)
+                    problems.Add($"{who}: {order[i]} doesn't show");
+                if (b.Left < -Slack || b.Right > row.ActualWidth + Slack || b.Top < -Slack || b.Bottom > row.ActualHeight + Slack)
+                    problems.Add($"{who}: {order[i]} runs off the row");
+                if (i + 1 < parts.Count && b.Right > In(parts[i + 1]).Left + Slack && In(parts[i + 1]).Width > 0)
+                    problems.Add($"{who}: {order[i]} runs into {order[i + 1]}");
+            }
+
+            // The name with its badges, and the last 5 matches, fit their columns.
+            var nameBlock = (Panel)parts[1];
+            var nameLine = (FrameworkElement)nameBlock.Children[0];
+            if (nameLine.ActualWidth > nameBlock.ActualWidth + Slack)
+                problems.Add($"{who}: name and badges are cut off");
+            var matches = Descendants(parts[7]).OfType<ItemsControl>().First();
+            if (matches.ActualWidth > parts[7].ActualWidth + Slack)
+                problems.Add($"{who}: last 5 matches are cut off");
+            var shown = row.PlayerCell.RecentStats?.Matches.Count ?? 0;
+            var tiles = Descendants(matches).OfType<TextBlock>().Count(t => t.ActualWidth > 0);
+            if (tiles != shown)
+                problems.Add($"{who}: {tiles} of {shown} matches show");
+
+            // Tall enough on screen to read: the name is drawn at 14.5 units of a 50-unit row.
+            var onScreen = On(view, row);
+            if (onScreen.Height < 38)
+                problems.Add($"{who}: row only {onScreen.Height:0}px tall");
+        }
+        Program.Check(
+            $"{name}: every row's parts fit side by side and stay readable",
+            problems.Count == 0,
+            string.Join("; ", problems.Take(4)) + (problems.Count > 4 ? $"; and {problems.Count - 4} more" : "")
+        );
+
+        // Each table's column names sit over their columns, and each team's title shows.
+        var boards = Descendants(view).OfType<TeamBoard>().Where(b => b.ActualHeight > 0).ToList();
+        var misaligned = new List<string>();
+        foreach (var board in boards)
+        {
+            var header = (Panel)board.FindName("Header");
+            var first = Descendants(board).OfType<PlayerControl>().FirstOrDefault();
+            if (header is null || first is null)
+            {
+                misaligned.Add("a table has no header or no rows");
+                continue;
+            }
+            foreach (var (label, part) in new[] { ("Current", "Rank"), ("Past acts", "Past"), ("K/D", "Kd"), ("Act", "Act") })
+            {
+                var text = header.Children.OfType<TextBlock>().FirstOrDefault(t => t.Text == label);
+                var column = On(view, (FrameworkElement)first.FindName(part));
+                var over = text is null ? Rect.Empty : On(view, text);
+                // Left-aligned labels start where the column does; centred ones share its middle.
+                var off = text is null
+                    ? double.MaxValue
+                    : text.HorizontalAlignment == HorizontalAlignment.Center
+                        ? Math.Abs((over.Left + over.Right) / 2 - (column.Left + column.Right) / 2)
+                        : Math.Abs(over.Left - column.Left);
+                if (off > 1.5)
+                    misaligned.Add($"{board.Title}: {label} is {off:0.#}px off its column");
+            }
+            var last5 = (TextBlock)board.FindName("Last5Title");
+            if (last5 is null || NaturalWidth(last5) > last5.ActualWidth + Slack)
+                misaligned.Add($"{board.Title}: \"{last5?.Text}\" is cut off");
+        }
+        Program.Check(
+            $"{name}: the column names sit over their columns",
+            boards.Count > 0 && misaligned.Count == 0,
+            boards.Count == 0 ? "no table shows" : string.Join("; ", misaligned.Take(4))
+        );
+
+        var boardBox = (FrameworkElement)view.FindName("Board");
+        var box = boardBox is null ? Rect.Empty : On(view, boardBox);
+        Program.Check(
+            $"{name}: the table fits the window",
+            boardBox is not null && box.Left >= 0 && box.Top >= 0 && box.Right <= view.ActualWidth + Slack && box.Bottom <= view.ActualHeight + Slack,
+            boardBox is null ? "not found" : $"{box.Width:0}x{box.Height:0}px in {view.ActualWidth:0}x{view.ActualHeight:0}"
+        );
+    }
+
+    // The match view: your team first with the other below, each with its average rank; the
+    // line explaining the badges; and the banner.
+    private static void CheckMatch(string name, FrameworkElement view, Variant variant)
+    {
+        var left = (TeamBoard)view.FindName("LeftBoard");
+        var right = (TeamBoard)view.FindName("RightBoard");
+        bool Shows(TeamBoard board, string title) =>
+            board is { ActualHeight: > 0 }
+            && board.Title == title
+            && board.FindName("TitleText") is TextBlock { ActualWidth: > 0 }
+            && board.FindName("AverageRank") is FrameworkElement { ActualWidth: > 0 } average
+            && On(view, average).Height >= 12;
+        Program.Check($"{name}: your team shows first, with its average rank", Shows(left, "Your team"));
+        if (variant == Variant.AgentSelect)
+            Program.Check($"{name}: no enemy team table before the match starts", right is { ActualHeight: < 1 });
+        else
+            Program.Check(
+                $"{name}: the enemy team shows below yours, with its average rank",
+                Shows(right, "Enemy team") && On(view, right).Top >= On(view, left).Bottom - Slack
+            );
+
+        // The line explaining the badges sits under the tables and lists only this match's badges.
+        var legend = (FrameworkElement)view.FindName("BadgeLegend");
+        if (legend is null || legend.ActualWidth < 1)
+            Program.Check($"{name}: the line explaining the badges shows", false, "not found");
+        else
+        {
+            var l = On(view, legend);
+            var lowest = Descendants(view).OfType<PlayerControl>().Where(c => c.ActualHeight > 0).Max(c => On(view, c).Bottom);
+            Program.Check(
+                $"{name}: the line explaining the badges shows under the players, readable",
+                l.Top >= lowest - Slack && l.Bottom <= view.ActualHeight + Slack && l.Height >= 11,
+                $"{l.Height:0}px tall"
+            );
+            var labels = Descendants(legend).OfType<TextBlock>().Where(t => t.ActualWidth > 0).Select(t => t.Text).ToList();
+            var expected = new[] { "On your team before", "Against you before", "Possible smurf (a guess)", "Hover a badge for details" }
+                .Where(text => variant != Variant.AgentSelect || text != "Against you before");
+            Program.Check(
+                $"{name}: the line lists only this match's badges",
+                labels.SequenceEqual(expected),
+                string.Join(", ", labels)
+            );
+        }
+
+        // Banner: the mode and server shrink to fit rather than running into the buttons, and
+        // the map's name sits inside the banner under them.
+        var info = (Viewbox)view.FindName("MatchInfo");
+        var actions = (FrameworkElement)view.FindName("Actions");
+        var described = info?.Child as FrameworkElement;
+        if (described is null || actions is null)
+            Program.Check($"{name}: the mode and server fit in the banner", false, "not found");
+        else
+        {
+            var d = On(view, described);
+            // How much the description is shrunk, apart from the page's own scaling.
+            var banner = (FrameworkElement)view.FindName("Banner");
+            var page = banner is { ActualHeight: > 0 } ? On(view, banner).Height / banner.ActualHeight : 1;
+            var scale = described.ActualHeight > 0 ? d.Height / described.ActualHeight / page : 0;
+            var mapName = view.FindName("MapName") as FrameworkElement;
+            Program.Check(
+                $"{name}: the mode and server fit in the banner beside the buttons, with the map's name under them",
+                d.Width > 0 && d.Left >= 0 && d.Right <= On(view, actions).Left + Slack && scale >= 0.7
+                    && banner is not null && mapName is { ActualWidth: > 0 }
+                    && On(view, mapName).Top >= d.Bottom - 6 * page && On(view, mapName).Bottom <= On(view, banner).Bottom + Slack,
+                $"shown at {scale:P0}"
+            );
+            var expectedMode = variant switch
+            {
+                Variant.AgentSelect => "Swiftplay",
+                Variant.LongModeName => "Team Deathmatch",
+                _ => "Competitive"
+            };
+            bool Says(string element, string text) =>
+                view.FindName(element) is TextBlock { ActualWidth: > 0 } block && block.Text == text;
+            Program.Check(
+                $"{name}: the banner names the map, mode and server",
+                Says("MapName", "Haven") && Says("ModeName", expectedMode) && Says("ServerName", "Frankfurt (120ms)")
+            );
+        }
+
+        var side = (FrameworkElement)view.FindName("Side");
+        if (variant == Variant.AgentSelect)
+            Program.Check(
+                $"{name}: your starting side shows",
+                side is { ActualWidth: > 0 } && view.FindName("SideName") is TextBlock { Text: "Defending" }
+            );
+        else
+            Program.Check($"{name}: no starting side once the match is on", side is { ActualWidth: < 1 });
+
+        var notice = (TextBlock)view.FindName("RateLimitText");
+        if (variant == Variant.InMatch)
+            Program.Check(
+                $"{name}: the rate limit notice shows in the banner",
+                notice is { ActualWidth: > 0 }
+                    && notice.Text.StartsWith("Riot ", StringComparison.Ordinal)
+                    && On(view, notice).Right <= view.ActualWidth
+                    && NaturalWidth(notice) <= notice.ActualWidth + Slack
+            );
+        else
+            Program.Check($"{name}: no rate limit notice when Riot isn't limiting", notice is { ActualWidth: < 1 });
+        Program.Check(
+            $"{name}: the refresh countdown shows",
+            view.FindName("Countdown") is TextBlock { ActualWidth: > 0, Text: "90s" }
+        );
+    }
+
+    private static MatchViewModel SampleMatch(Variant variant)
+    {
+        var title = variant switch
+        {
+            Variant.AgentSelect => "LAST 5 SWIFTPLAY",
+            Variant.LongModeName => "LAST 5 TEAM DEATHMATCH",
+            _ => "LAST 5 RANKED"
+        };
+        var players = SamplePlayers(title, showRr: variant == Variant.InMatch);
+
+        var left = players.Take(5).ToList();
+        var right = variant == Variant.AgentSelect ? new List<Player>() : players.Skip(5).ToList();
+        return new MatchViewModel
+        {
+            LeftPlayerList = left,
+            RightPlayerList = right,
+            LeftAverage = PlayerHints.AverageRank(left.Select(p => p.RankData.Tiers[0])),
+            RightAverage = PlayerHints.AverageRank(right.Select(p => p.RankData.Tiers[0])),
+            BadgeLegend = PlayerHints.Legend(left.Concat(right)),
+            Match = new MatchDetails
+            {
+                GameMode = variant switch
+                {
+                    Variant.AgentSelect => "Swiftplay",
+                    Variant.LongModeName => "Team Deathmatch",
+                    _ => "Competitive"
+                },
+                Map = "Haven",
+                // A drawn stand-in; name a real map picture in WAWP_CHECKS_MAP to see it in the renders.
+                MapImage = new Uri(
+                    Environment.GetEnvironmentVariable("WAWP_CHECKS_MAP") is { Length: > 0 } real && File.Exists(real)
+                        ? real
+                        : Path.Combine(Constants.LocalAppDataPath, "map.png")
+                ),
+                Server = "Frankfurt (120ms)",
+                ServerPod = "sample",
+                Side = variant == Variant.AgentSelect ? "Defending" : ""
+            },
+            RefreshTime = "90s",
+            // The longest notice: one kind of request waits.
+            RateLimitNotice = variant == Variant.InMatch ? "Riot limit on match history: 42s" : null
+        };
+    }
+
+    // Ten sample players. Named players link to their tracker, as in WAWP; the 3rd has a name
+    // longer than Riot allows and the 5th hides theirs. The 4th and 7th have played you before,
+    // the 2nd and 7th are possible smurfs, and the 10th's last 5 are still loading.
+    private static List<Player> SamplePlayers(string title, bool showRr)
+    {
+        var root = Constants.LocalAppDataPath;
+        var gun = new Uri(Path.Combine(root, "gun.png"));
+        int[] tiers = { 14, 19, 0, 16, 22, 12, 21, 17, 9, 27 };
+        int[] levels = { 120, 25, 301, 87, 456, 33, 210, 18, 64, 512 };
+        string[] parties =
+        {
+            "#A78BFA", "#A78BFA", "Transparent", "Transparent", "Transparent",
+            "#F5A623", "#F5A623", "Transparent", "Transparent", "Transparent"
+        };
+
+        var players = new List<Player>();
+        for (var i = 0; i < 10; i++)
+        {
+            var tier = tiers[i];
+            var previous = new[] { tier, Math.Max(0, tier - 1), Math.Max(0, tier - 3), 0 };
+            var peak = tier == 0 ? 0 : Math.Min(27, tier + i % 3);
+            var rank = new RankData
+            {
+                RankImages = previous.Select(LiveMatch.RankImage).ToArray(),
+                RankNames = previous.Select(LiveMatch.RankName).ToArray(),
+                Tiers = previous,
+                PeakTier = peak,
+                PeakImage = peak > 0 ? LiveMatch.RankImage(peak) : null,
+                PeakName = peak > 0 ? LiveMatch.RankName(peak) : null,
+                ActWins = tier == 0 ? 0 : 10 + i,
+                ActGames = tier == 0 ? 0 : 22 + i,
+                Rr = 20 + 7 * i
+            };
+
+            var matches = Enumerable
+                .Range(0, 5)
+                .Select(m =>
+                {
+                    var won = (i + m) % 3 != 0;
+                    return new RecentMatch
+                    {
+                        MatchId = $"sample-{i}-{m}",
+                        AgentImage = AgentIcon(root, (i + m * 3) % SampleFiles.Agents),
+                        Kda = $"{8 + (i * 7 + m * 5) % 19}/{6 + (i + m * 3) % 13}/{(i * 3 + m) % 11}",
+                        ResultColour = won ? "#2FD0A0" : "#F2545B",
+                        ResultLetter = won ? "W" : "L",
+                        Tooltip = "Haven · Win 13-9",
+                        Rr = showRr ? (won ? "+18" : "-15") : null
+                    };
+                })
+                .ToList();
+            var stats =
+                i == 9
+                    ? RecentStatsData.Loading
+                    : new RecentStatsData
+                    {
+                        Matches = matches,
+                        Kd = "1.24",
+                        Acs = "231",
+                        Headshots = "24%",
+                        Record = "3W 2L",
+                        Complete = true
+                    };
+            stats.Title = title;
+
+            players.Add(
+                new Player
+                {
+                    Active = Visibility.Visible,
+                    IdentityData = new IdentityData
+                    {
+                        Image = new Uri(SampleFiles.AgentImagePath(root, i)),
+                        Name = $"Agent {i + 1}"
+                    },
+                    IgnData = SampleName(
+                        i switch
+                        {
+                            2 => "AVeryLongPlayerName#0001",
+                            4 => "----",
+                            _ => $"Player {i + 1}#TAG"
+                        }
+                    ),
+                    AccountLevel = levels[i].ToString(CultureInfo.InvariantCulture),
+                    PlayerUiData = new PlayerUIData
+                    {
+                        BackgroundColour = i == 0 ? "#232631" : "#171920",
+                        IsYou = i == 0,
+                        PartyColour = parties[i],
+                        Puuid = Guid.NewGuid()
+                    },
+                    RankData = rank,
+                    MatchHistoryData = new MatchHistoryData(),
+                    SkinData = new SkinData { VandalImage = gun, PhantomImage = gun },
+                    TeamId = i < 5 ? "Blue" : "Red",
+                    RecentStats = stats,
+                    PlayedBefore = i switch
+                    {
+                        3 => new PlayedBeforeInfo("On your team in your last match (Agent 4 9/12/4) · you lost", PlayedBeforeSide.WithYou),
+                        6 => new PlayedBeforeInfo("Played against you 2 matches ago (Agent 7 14/3/1) · you won", PlayedBeforeSide.AgainstYou),
+                        _ => null
+                    },
+                    SmurfHint = i is 1 or 6
+                        ? "Possible smurf (a guess): level 25, Diamond 2, K/D 1.80 in their last 5"
+                        : null
+                }
+            );
+        }
+        return players;
+    }
+
+    // A name as WAWP shows it: linked to the player's tracker, unless it's hidden.
+    private static IgnData SampleName(string name)
+    {
+        var tracker = name == "----" ? null : LiveMatch.TrackerProfile(name);
+        return new IgnData
+        {
+            Username = tracker is null ? name : name + " 🔗",
+            TrackerUri = tracker,
+            TrackerEnabled = tracker is null ? Visibility.Collapsed : Visibility.Visible,
+            TrackerDisabled = tracker is null ? Visibility.Visible : Visibility.Collapsed
+        };
+    }
+
+    private static ImageSource AgentIcon(string root, int i)
+    {
+        var image = new BitmapImage();
+        image.BeginInit();
+        image.UriSource = new Uri(SampleFiles.AgentImagePath(root, i));
+        image.DecodePixelWidth = 96;
+        image.CacheOption = BitmapCacheOption.OnLoad;
+        image.EndInit();
+        image.Freeze();
+        return image;
+    }
+
+    private static double NaturalWidth(TextBlock text) =>
+        new FormattedText(
+            text.Text ?? "",
+            CultureInfo.InvariantCulture,
+            FlowDirection.LeftToRight,
+            new Typeface(text.FontFamily, text.FontStyle, text.FontWeight, text.FontStretch),
+            text.FontSize,
+            Brushes.Black,
+            VisualTreeHelper.GetDpi(text).PixelsPerDip
+        ).WidthIncludingTrailingWhitespace;
+
+    private static Brush Brush(string colour) => (Brush)new BrushConverter().ConvertFromString(colour);
+
+    private static IEnumerable<DependencyObject> Descendants(DependencyObject root)
+    {
+        for (var i = 0; i < VisualTreeHelper.GetChildrenCount(root); i++)
+        {
+            var child = VisualTreeHelper.GetChild(root, i);
+            yield return child;
+            foreach (var descendant in Descendants(child))
+                yield return descendant;
+        }
+    }
+}

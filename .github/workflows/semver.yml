@@ -34,10 +34,10 @@ jobs:
       - name: Replace version
         if: steps.semver.outputs.next != steps.semver.outputs.current
         run: |
-          sed -i "s/\(MyAppVersion\) '.*'/\1 '$next'/" NOWT.iss
-          sed -i "s/\(<AssemblyVersion>\).*</\1$major.0.0</" NOWT/NOWT.csproj
-          sed -i "s/\(<FileVersion>\).*</\1$next</" NOWT/NOWT.csproj
-          sed -i "s/\(<Version>\).*</\1$next</" NOWT/NOWT.csproj
+          sed -i "s/\(MyAppVersion\) '.*'/\1 '$next'/" WAWP.iss
+          sed -i "s/\(<AssemblyVersion>\).*</\1$major.0.0</" WAWP/WAWP.csproj
+          sed -i "s/\(<FileVersion>\).*</\1$next</" WAWP/WAWP.csproj
+          sed -i "s/\(<Version>\).*</\1$next</" WAWP/WAWP.csproj
           sed -i "s/\(<version>\).*</\1$next</" NOWT/VersionInfo.xml
         env:
           next: ${{ steps.semver.outputs.nextStrict }}
