@@ -124,7 +124,7 @@ public partial class MatchViewModel : ObservableObject
             CountdownTime = _resettime;
             // Agent select is watched every few seconds below. A match that's shown only needs
             // checking that it's still on: nothing about it changes while it's played.
-            if (_waitingAfterDodge || CurrentPlayers().Count == 0)
+            if (_waitingAfterDodge || CurrentPlayers().Count == 0 || EnemiesMissing())
                 await GetMatchInfoAsync().ConfigureAwait(false);
             else if (!LiveMatch.InAgentSelect)
                 await CheckStillSameMatchAsync().ConfigureAwait(false);
@@ -137,9 +137,21 @@ public partial class MatchViewModel : ObservableObject
         CountdownTime--;
     }
 
-    // How often a match that's being played is checked: a single small request.
-    private const int MatchCheckSeconds = 30;
+    // How often a match that's being played is checked for having ended: a single small request.
+    // Nothing shown changes while it's played, so this is only to go back to the lobby after.
+    private const int MatchCheckSeconds = 120;
     private int _goneChecks;
+
+    // In the first seconds of the loading screen Riot can list only your own team, or nobody.
+    // Until both teams show, the match is loaded again every few seconds, for up to two minutes.
+    private const int EnemyRetrySeconds = 5;
+    private const int EnemyRetries = 24;
+    private int _enemyRetries;
+
+    private bool EnemiesMissing() =>
+        !LiveMatch.InAgentSelect
+        && _enemyRetries < EnemyRetries
+        && (LeftPlayerList.Count == 0 || (_queueId != "deathmatch" && RightPlayerList.Count == 0));
 
     // Loads nothing again while the same match is on. A new match (or another account's) loads
     // in full; when the match is over WAWP goes back to the lobby. Only what failed to load,
@@ -168,6 +180,10 @@ public partial class MatchViewModel : ObservableObject
                 Constants.Log.Information("The match is over; back to the lobby");
                 GoHome();
                 break;
+            // The first sign it's over is checked again soon, not in two minutes.
+            case LiveMatch.MatchCheck.Gone:
+                CountdownTime = 10;
+                break;
         }
     }
 
@@ -175,6 +191,7 @@ public partial class MatchViewModel : ObservableObject
     {
         CountTimer?.Stop();
         _goneChecks = 0;
+        _enemyRetries = 0;
         // The match is over: ranks and RR have changed since they were loaded.
         Login.ForgetPlayerData();
         LiveMatch.ForgetAgentSelect();
@@ -274,18 +291,26 @@ public partial class MatchViewModel : ObservableObject
                     .ConfigureAwait(false);
                 _queueId = newLiveMatch.QueueId;
 
-                if (newLiveMatch.Status != "PREGAME")
-                {
-                    _resettime = MatchCheckSeconds;
-                    CountdownTime = MatchCheckSeconds;
-                }
-
                 var tables = Arrange(AllPlayers, newLiveMatch.QueueId, Constants.Ppuuid);
                 LeftPlayerList = tables.First;
                 RightPlayerList = tables.Second;
                 LeftTitle = tables.FirstTitle;
                 RightTitle = tables.SecondTitle;
                 AllPlayers.Clear();
+
+                if (LiveMatch.InAgentSelect)
+                    _enemyRetries = 0;
+                else
+                {
+                    _resettime = MatchCheckSeconds;
+                    CountdownTime = MatchCheckSeconds;
+                    if (EnemiesMissing())
+                    {
+                        _enemyRetries++;
+                        CountdownTime = EnemyRetrySeconds;
+                        Constants.Log.Information("Enemy team not listed yet; trying again in {s}s", EnemyRetrySeconds);
+                    }
+                }
 
                 LeftAverage = PlayerHints.AverageRank(LeftPlayerList.Select(CurrentTier));
                 RightAverage = PlayerHints.AverageRank(RightPlayerList.Select(CurrentTier));
