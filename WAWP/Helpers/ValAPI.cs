@@ -33,6 +33,7 @@ public static class ValApi
     private static Urls _cardsInfo;
     private static Urls _spraysInfo;
     private static Urls _gamemodeInfo;
+    private static Urls _titlesInfo;
     private static List<Urls> _allInfo;
 
     private static readonly Dictionary<string, string> ValApiLanguages =
@@ -143,6 +144,12 @@ public static class ValApi
             Filepath = Constants.LocalAppDataPath + "\\ValAPI\\gamemode.json",
             Url = $"/gamemodes?language={language}"
         };
+        _titlesInfo = new Urls
+        {
+            Name = "Titles",
+            Filepath = Constants.LocalAppDataPath + "\\ValAPI\\titles.json",
+            Url = $"/playertitles?language={language}"
+        };
         _allInfo = new List<Urls>
         {
             _mapsInfo,
@@ -152,7 +159,8 @@ public static class ValApi
             _skinsInfo,
             _cardsInfo,
             _spraysInfo,
-            _gamemodeInfo
+            _gamemodeInfo,
+            _titlesInfo
         };
         return Task.CompletedTask;
     }
@@ -316,6 +324,26 @@ public static class ValApi
                     .ConfigureAwait(false);
             }
 
+            // Player titles, shown under the name on the lobby's cards.
+            async Task UpdateTitlesDictionary()
+            {
+                var titlesResponse = await Fetch<ValApiTitlesResponse>(_titlesInfo.Url);
+                if (!titlesResponse.IsSuccessful)
+                {
+                    Constants.Log.Error(
+                        "UpdateTitlesDictionary Failed, Response:{error}",
+                        titlesResponse.ErrorException
+                    );
+                    return;
+                }
+                Dictionary<Guid, string> titles = new();
+                foreach (var title in titlesResponse.Data?.Data ?? Array.Empty<ValApiTitle>())
+                    if (!string.IsNullOrWhiteSpace(title.TitleText))
+                        titles.TryAdd(title.Uuid, title.TitleText);
+                await File.WriteAllTextAsync(_titlesInfo.Filepath, JsonSerializer.Serialize(titles))
+                    .ConfigureAwait(false);
+            }
+
             async Task UpdateSpraysDictionary()
             {
                 var spraysResponse = await Fetch<ValApiSpraysResponse>(_spraysInfo.Url);
@@ -464,6 +492,7 @@ public static class ValApi
                         UpdateSkinsDictionary(),
                         UpdateCardsDictionary(),
                         UpdateSpraysDictionary(),
+                        UpdateTitlesDictionary(),
                         UpdateGamemodeDictionary()
                     )
                     .ConfigureAwait(false);

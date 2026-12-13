@@ -10,6 +10,7 @@
 	xmlns:p="clr-namespace:WAWP.Properties"
 	xmlns:h="clr-namespace:WAWP.Helpers"
 	xmlns:ic="clr-namespace:WAWP.Controls"
+	xmlns:o="clr-namespace:WAWP.Objects"
 	d:DataContext="{d:DesignInstance Type=viewmodels:HomeViewModel}"
 	d:DesignHeight="754"
 	d:DesignWidth="1536"
@@ -125,9 +126,37 @@
 					           Style="{StaticResource Quiet}" FontSize="13.5" Text="{Binding StatusLine}" />
 				</Grid>
 
-				<!-- Your party, as the same table a match uses. -->
-				<c:TeamBoard x:Name="PartyBoard" Margin="0,10,0,0" Title="{x:Static p:Resources.YourParty}"
-				             Accent="{StaticResource Accent}" Players="{Binding PlayerList}" />
+				<!-- Your party, laid out like the game's lobby: a tall card each, you in the middle,
+				     and the seats still open. -->
+				<ItemsControl x:Name="Lineup" Margin="0,12,0,0" HorizontalAlignment="Center" ItemsSource="{Binding Lineup}">
+					<ItemsControl.Style>
+						<Style TargetType="ItemsControl">
+							<Style.Triggers>
+								<DataTrigger Binding="{Binding PlayerList.Count, FallbackValue=0}" Value="0">
+									<Setter Property="Visibility" Value="Collapsed" />
+								</DataTrigger>
+							</Style.Triggers>
+						</Style>
+					</ItemsControl.Style>
+					<ItemsControl.Resources>
+						<DataTemplate DataType="{x:Type o:Player}">
+							<c:PartyCard Margin="7,0" Player="{Binding}" />
+						</DataTemplate>
+						<!-- A seat nobody is in yet. -->
+						<DataTemplate DataType="{x:Type o:OpenSeat}">
+							<Border Width="236" Margin="7,0" CornerRadius="12" Background="#08FFFFFF"
+							        BorderBrush="#1FFFFFFF" BorderThickness="1" ToolTip="An open seat in your party">
+								<TextBlock HorizontalAlignment="Center" VerticalAlignment="Center" FontSize="30"
+								           FontWeight="Light" Foreground="{StaticResource Text3}" Text="+" />
+							</Border>
+						</DataTemplate>
+					</ItemsControl.Resources>
+					<ItemsControl.ItemsPanel>
+						<ItemsPanelTemplate>
+							<StackPanel Orientation="Horizontal" />
+						</ItemsPanelTemplate>
+					</ItemsControl.ItemsPanel>
+				</ItemsControl>
 
 				<!-- Before there's a party to show: what WAWP is waiting for. -->
 				<Border x:Name="Waiting" Height="340" Margin="0,10,0,0">

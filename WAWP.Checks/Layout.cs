@@ -76,7 +76,7 @@ public static class Layout
         var waiting = (FrameworkElement)view.FindName("Waiting");
         if (partySize > 0)
         {
-            CheckRows(name, view, partySize);
+            CheckCards(name, view, partySize);
             Program.Check($"{name}: nothing says WAWP is waiting for the game", waiting is { ActualHeight: < 1 });
         }
         else
@@ -85,7 +85,7 @@ public static class Layout
             Program.Check(
                 $"{name}: with no game running, the lobby says what WAWP is waiting for",
                 waiting is { ActualHeight: > 0 } && title is { ActualWidth: > 0 }
-                    && !Descendants(view).OfType<PlayerControl>().Any()
+                    && !Descendants(view).OfType<PartyCard>().Any()
             );
         }
         var status = (FrameworkElement)view.FindName("Status");
@@ -94,6 +94,115 @@ public static class Layout
             status is { ActualWidth: > 0 } && Descendants(status).OfType<System.Windows.Shapes.Ellipse>().Count(e => e.ActualWidth > 0) == 3
         );
         Save(output, name, host, width, height);
+    }
+
+    // The lobby's party, as in the game: a tall card each with you in the middle and the open
+    // seats either side, every part inside its card, names readable, and the row fitting the
+    // window at its real size.
+    private static void CheckCards(string name, FrameworkElement view, int expected)
+    {
+        var lineup = (ItemsControl)view.FindName("Lineup");
+        var cards = Descendants(view).OfType<PartyCard>().Where(c => c.ActualHeight > 0).ToList();
+        Program.Check(
+            $"{name}: all {expected} party members show as cards",
+            cards.Count == expected,
+            $"{cards.Count} found"
+        );
+
+        var seats = lineup is null
+            ? new List<FrameworkElement>()
+            : Enumerable.Range(0, lineup.Items.Count)
+                .Select(i => lineup.ItemContainerGenerator.ContainerFromIndex(i) as FrameworkElement)
+                .ToList();
+        var middle = seats.Count == 5 ? Descendants(seats[2]).OfType<PartyCard>().FirstOrDefault() : null;
+        Program.Check(
+            $"{name}: you sit in the middle with {5 - expected} open seats around",
+            seats.Count == 5
+                && middle?.Player?.PlayerUiData?.IsYou == true
+                && seats.Count(s => !Descendants(s).OfType<PartyCard>().Any() && s.ActualHeight > 0) == 5 - expected,
+            $"{seats.Count} seats"
+        );
+
+        string[] parts = { "Level", "NameBlock", "Rank", "Peak", "Past", "Figures", "Last5" };
+        var problems = new List<string>();
+        foreach (var card in cards)
+        {
+            var who = card.Player?.IgnData?.PlainName ?? "?";
+            Rect In(FrameworkElement e) =>
+                e.TransformToAncestor(card).TransformBounds(new Rect(0, 0, e.ActualWidth, e.ActualHeight));
+            var placed = new List<(string Part, Rect At)>();
+            foreach (var part in parts)
+            {
+                if (part == "Peak" && card.Player?.RankData?.PeakImage is null)
+                    continue;
+                if (card.FindName(part) is not FrameworkElement e || e.ActualWidth < 1 || e.ActualHeight < 1)
+                {
+                    problems.Add($"{who}: {part} doesn't show");
+                    continue;
+                }
+                var b = In(e);
+                if (b.Left < -Slack || b.Right > card.ActualWidth + Slack || b.Bottom > card.ActualHeight + Slack)
+                    problems.Add($"{who}: {part} runs off the card");
+                placed.Add((part, b));
+            }
+            // Top to bottom, each part below the one before (peak and past acts share a line).
+            for (var i = 1; i < placed.Count; i++)
+                if (placed[i].Part != "Past" && placed[i].At.Top < placed[i - 1].At.Bottom - Slack)
+                    problems.Add($"{who}: {placed[i].Part} overlaps {placed[i - 1].Part}");
+            if (placed.FirstOrDefault(p => p.Part == "Peak") is { Part: not null } peak
+                && placed.FirstOrDefault(p => p.Part == "Past") is { Part: not null } past
+                && peak.At.Right > past.At.Left + Slack)
+                problems.Add($"{who}: peak runs into past acts");
+
+            var shown = card.Player?.RecentStats?.Matches.Count ?? 0;
+            var tiles = Descendants((FrameworkElement)card.FindName("Last5"))
+                .OfType<ItemsControl>()
+                .SelectMany(Descendants)
+                .OfType<TextBlock>()
+                .Count(t => t.ActualWidth > 0);
+            if (tiles != shown)
+                problems.Add($"{who}: {tiles} of {shown} matches show");
+            var figures = Descendants((FrameworkElement)card.FindName("Figures"))
+                .OfType<TextBlock>()
+                .Where(t => t.ActualWidth > 0 && NaturalWidth(t) > t.ActualWidth + 1)
+                .Select(t => t.Text);
+            problems.AddRange(figures.Select(f => $"{who}: \"{f}\" is cut off"));
+
+            // Big enough on screen to read: the name, drawn at 17 units, shows at 12px or more.
+            var nameSize = On(view, card).Height / card.ActualHeight * 17;
+            if (nameSize < 12)
+                problems.Add($"{who}: names show at only {nameSize:0.#}px");
+        }
+        Program.Check(
+            $"{name}: every card's parts fit inside it, in order, and stay readable",
+            problems.Count == 0,
+            string.Join("; ", problems.Take(4)) + (problems.Count > 4 ? $"; and {problems.Count - 4} more" : "")
+        );
+
+        var boardBox = (FrameworkElement)view.FindName("Board");
+        var box = boardBox is null ? Rect.Empty : On(view, boardBox);
+        Program.Check(
+            $"{name}: the party fits the window",
+            boardBox is not null && box.Left >= 0 && box.Top >= 0 && box.Right <= view.ActualWidth + Slack && box.Bottom <= view.ActualHeight + Slack,
+            boardBox is null ? "not found" : $"{box.Width:0}x{box.Height:0}px in {view.ActualWidth:0}x{view.ActualHeight:0}"
+        );
+        if (boardBox is Viewbox { Child: FrameworkElement page } && page.ActualWidth > 0 && view.ActualWidth >= 1280)
+        {
+            var scale = box.Width / page.ActualWidth;
+            var least = view.ActualHeight < 800 ? 0.85 : 0.97;
+            Program.Check($"{name}: the text isn't shrunk to fit", scale >= least, $"shown at {scale:P0}");
+        }
+    }
+
+    private static Uri SampleCardArt(int i)
+    {
+        if (Environment.GetEnvironmentVariable("WAWP_CHECKS_CARDS") is { Length: > 0 } folder
+            && Path.Combine(folder, $"{i + 1}.png") is var card
+            && File.Exists(card))
+            return new Uri(card);
+        return Environment.GetEnvironmentVariable("WAWP_CHECKS_MAP") is { Length: > 0 } map && File.Exists(map)
+            ? new Uri(map)
+            : null;
     }
 
     // The settings: one column of groups that fits the window's width.
@@ -531,7 +640,11 @@ public static class Layout
                     IdentityData = new IdentityData
                     {
                         Image = new Uri(SampleFiles.AgentImagePath(root, i)),
-                        Name = SampleFiles.AgentNames[i]
+                        Name = SampleFiles.AgentNames[i],
+                        // The lobby's tall card art: card pictures aren't kept on disk, so a folder
+                        // of them named in WAWP_CHECKS_CARDS (1.png, 2.png...), or the map, stands in.
+                        Art = SampleCardArt(i),
+                        Title = i % 3 == 2 ? null : $"Title {i + 1}"
                     },
                     IgnData = SampleName(
                         i switch

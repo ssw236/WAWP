@@ -45,6 +45,13 @@ public partial class IdentityData
 
     [ObservableProperty]
     private string _name;
+
+    // In the lobby: their player card's tall art, and the title they show under their name.
+    [ObservableProperty]
+    private Uri _art;
+
+    [ObservableProperty]
+    private string _title;
 }
 
 [INotifyPropertyChanged]
@@ -504,3 +511,6 @@ public partial class LoadingOverlay
     [ObservableProperty]
     private int _progress;
 }
+
+// A seat in your party nobody is in yet, shown as an empty card in the lobby.
+public sealed class OpenSeat { }

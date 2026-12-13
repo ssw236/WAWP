@@ -637,6 +637,7 @@ public class LiveMatch
         await Task.WhenAll(cardTask, historyTask, playerTask).ConfigureAwait(false);
 
         player.IdentityData = cardTask.Result;
+        player.IdentityData.Title = await GetTitleAsync(riotPlayer.PlayerIdentity.PlayerTitleId).ConfigureAwait(false);
         player.MatchHistoryData = historyTask.Result;
         player.RankData = playerTask.Result;
         player.PlayerUiData = new PlayerUIData
@@ -772,17 +773,37 @@ public class LiveMatch
     {
         if (cardid != Guid.Empty)
         {
-            var cards = JsonSerializer.Deserialize<Dictionary<Guid, ValNameImage>>(
+            var cards = JsonSerializer.Deserialize<Dictionary<Guid, ValCard>>(
                 await File.ReadAllTextAsync(Constants.LocalAppDataPath + "\\ValAPI\\cards.json")
                     .ConfigureAwait(false)
             );
             cards.TryGetValue(cardid, out var card);
             // Just the picture: a "Player 1" line under their name would say nothing.
-            return new IdentityData { Image = card.Image };
+            return new IdentityData { Image = card?.Image, Art = card?.FullImage };
         }
 
         Constants.Log.Error("GetCardAsync Failed: CardID is empty");
         return new IdentityData();
+    }
+
+    // The title a player shows under their name, e.g. "Cringe"; null for none.
+    private static async Task<string> GetTitleAsync(Guid titleId)
+    {
+        var path = Constants.LocalAppDataPath + "\\ValAPI\\titles.json";
+        if (titleId == Guid.Empty || !File.Exists(path))
+            return null;
+        try
+        {
+            var titles = JsonSerializer.Deserialize<Dictionary<Guid, string>>(
+                await File.ReadAllTextAsync(path).ConfigureAwait(false)
+            );
+            return titles?.GetValueOrDefault(titleId);
+        }
+        catch (Exception e)
+        {
+            Constants.Log.Warning("GetTitleAsync failed: {Message}", e.Message);
+            return null;
+        }
     }
 
     private static async Task<SkinData> GetMatchSkinInfoAsync(
