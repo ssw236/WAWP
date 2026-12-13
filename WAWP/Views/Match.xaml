@@ -9,6 +9,7 @@
              xmlns:converters="clr-namespace:WAWP.Converters"
              xmlns:fa="http://schemas.fontawesome.com/icons/fonts"
              xmlns:p="clr-namespace:WAWP.Properties"
+	xmlns:h="clr-namespace:WAWP.Helpers"
              d:DataContext="{d:DesignInstance Type=viewmodels:MatchViewModel}"
              mc:Ignorable="d"
              d:DesignHeight="754"
@@ -41,31 +42,47 @@
 			</BeginStoryboard>
 		</EventTrigger>
 	</UserControl.Triggers>
-	<Grid>
-		<!-- The whole page is laid out 1500 units wide and scaled as one to fit the window, so the
-		     banner and the tables' columns always line up. -->
-		<Viewbox x:Name="Board" Margin="14,12,14,12" MaxWidth="2300" VerticalAlignment="Top">
+	<Grid ClipToBounds="True">
+		<!-- The map, blurred and dim behind the whole page, for the glass cards to show. Drawn once
+		     and kept as a picture, so the blur isn't redone while the page updates. -->
+		<Image Margin="-120" Stretch="UniformToFill" Opacity="0.28" IsHitTestVisible="False"
+		       RenderOptions.BitmapScalingMode="LowQuality" Source="{Binding Path=Match.MapImage}">
+			<Image.Effect>
+				<BlurEffect Radius="90" KernelType="Gaussian" RenderingBias="Performance" />
+			</Image.Effect>
+			<Image.CacheMode>
+				<BitmapCache RenderAtScale="0.5" />
+			</Image.CacheMode>
+		</Image>
+
+		<!-- The whole page is laid out to the window's width and scaled as one when the window is
+		     narrower than that allows (Helpers/BoardFit), so the banner and the tables' columns
+		     always line up. -->
+		<Viewbox x:Name="Board" Margin="14,12,14,12" MaxWidth="2300" VerticalAlignment="Top" h:BoardFit.Enabled="True">
 			<StackPanel Width="1500">
 				<!-- Banner: the map's picture behind its name, with the mode, server and WAWP's
 				     buttons along the top. -->
 				<Grid x:Name="Banner" Height="104">
-					<Border CornerRadius="10" Background="{StaticResource Surface}" />
-					<Border Width="1050" HorizontalAlignment="Right" CornerRadius="10" Opacity="0.7">
+					<Border Style="{StaticResource Glass}" />
+					<Border Width="1050" Margin="1" HorizontalAlignment="Right" CornerRadius="11" Opacity="0.75">
 						<Border.Background>
 							<ImageBrush Stretch="UniformToFill" RenderOptions.BitmapScalingMode="HighQuality"
 							            ImageSource="{Binding Path=Match.MapImage}" />
 						</Border.Background>
 					</Border>
-					<!-- Fades the picture into the card on the left, where the words are. -->
-					<Border CornerRadius="10">
+					<!-- Fades the picture into the glass on the left, where the words are. -->
+					<Border Margin="1" CornerRadius="11">
 						<Border.Background>
 							<LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
-								<GradientStop Offset="0.28" Color="#FF111318" />
-								<GradientStop Offset="0.58" Color="#A6111318" />
-								<GradientStop Offset="1" Color="#26111318" />
+								<GradientStop Offset="0.26" Color="#F212141B" />
+								<GradientStop Offset="0.58" Color="#9412141B" />
+								<GradientStop Offset="1" Color="#1A12141B" />
 							</LinearGradientBrush>
 						</Border.Background>
 					</Border>
+					<!-- The glass's edge and sheen, over the picture. -->
+					<Border CornerRadius="12" BorderThickness="1" BorderBrush="{StaticResource GlassEdge}"
+					        Background="{StaticResource GlassSheen}" />
 
 					<DockPanel Height="38" Margin="8,6,8,0" VerticalAlignment="Top">
 						<Button x:Name="GoHome" Style="{StaticResource IconButton}" ToolTip="Back to the lobby"
@@ -75,7 +92,7 @@
 
 						<!-- What WAWP is doing, and its buttons, on a dark strip so they read over any map. -->
 						<Border DockPanel.Dock="Right" Padding="3,0" VerticalAlignment="Center" CornerRadius="8"
-						        Background="#B30B0C10">
+						        Background="#8C0A0B10" BorderBrush="{StaticResource Line}" BorderThickness="1">
 							<StackPanel x:Name="Actions" Height="36" Orientation="Horizontal">
 								<!-- While Riot is limiting requests: which kind waits, and for how long. -->
 								<Border x:Name="RateLimit" Background="#26F5A623"

@@ -6,14 +6,18 @@
 	xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
 	xmlns:waiua="clr-namespace:WAWP"
 	xmlns:viewModels="clr-namespace:WAWP.ViewModels"
+	xmlns:controls="clr-namespace:WAWP.Controls"
 	Title="Who Are We Playing? (WAWP)"
 	d:DesignHeight="{Binding Source={x:Static SystemParameters.WorkArea}, Path=Height}"
 	d:DesignWidth="{Binding Source={x:Static SystemParameters.WorkArea}, Path=Width}"
 	d:DataContext="{d:DesignInstance Type=viewModels:MainViewModel}"
-	Background="#0B0C10"
+	Background="#0A0B10"
 	MinWidth="960"
 	MinHeight="540"
 	UseLayoutRounding="True"
 	mc:Ignorable="d">
-	<waiua:ViewModelPresenter ViewModel="{Binding SelectedViewModel}" />
+	<Grid>
+		<controls:Backdrop />
+		<waiua:ViewModelPresenter ViewModel="{Binding SelectedViewModel}" />
+	</Grid>
 </Window>

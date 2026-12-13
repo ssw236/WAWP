@@ -19,10 +19,7 @@
 		<Style x:Key="Group" TargetType="TextBlock" BasedOn="{StaticResource Label}">
 			<Setter Property="Margin" Value="4,22,0,8" />
 		</Style>
-		<Style x:Key="Card" TargetType="Border">
-			<Setter Property="Background" Value="{StaticResource Surface}" />
-			<Setter Property="CornerRadius" Value="10" />
-		</Style>
+		<Style x:Key="Card" TargetType="Border" BasedOn="{StaticResource Glass}" />
 		<Style x:Key="Row" TargetType="DockPanel">
 			<Setter Property="Margin" Value="18,13" />
 			<Setter Property="LastChildFill" Value="True" />

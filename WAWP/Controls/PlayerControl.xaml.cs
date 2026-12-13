@@ -46,7 +46,7 @@ public partial class PlayerControl : UserControl
         var player = PlayerCell;
         if (player?.SkinData is null)
             return;
-        var title = player.IgnData is { Hidden: false } name ? name.PlainName : player.IdentityData?.Name;
+        var title = player.IgnData is { Hidden: false } name ? name.PlainName : player.IdentityData?.Name ?? "Name hidden";
         popup.Child = new InventoryControl(player.SkinData, title);
         popup.IsOpen = true;
         e.Handled = true;

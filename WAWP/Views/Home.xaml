@@ -8,6 +8,7 @@
 	xmlns:viewmodels="clr-namespace:WAWP.ViewModels"
 	xmlns:i="http://schemas.microsoft.com/xaml/behaviors"
 	xmlns:p="clr-namespace:WAWP.Properties"
+	xmlns:h="clr-namespace:WAWP.Helpers"
 	xmlns:fa="http://schemas.fontawesome.com/icons/fonts"
 	d:DataContext="{d:DesignInstance Type=viewmodels:HomeViewModel}"
 	d:DesignHeight="754"
@@ -57,13 +58,14 @@
 		<Button x:Name="GoMatch" Visibility="Collapsed"
 		        Command="{Binding DataContext.NavigateMatchCommand, RelativeSource={RelativeSource AncestorType=Window}}" />
 
-		<!-- Laid out 1500 units wide and scaled to fit the window, like the match view. -->
-		<Viewbox x:Name="Board" Margin="14,12,14,12" MaxWidth="2300" VerticalAlignment="Top">
+		<!-- Laid out to the window's width and scaled when it's narrower than that allows, like the
+		     match view: see Helpers/BoardFit. -->
+		<Viewbox x:Name="Board" Margin="14,12,14,12" MaxWidth="2300" VerticalAlignment="Top" h:BoardFit.Enabled="True">
 			<StackPanel Width="1500">
 				<!-- Banner: what's connected and WAWP's buttons along the top, "Lobby" below. -->
 				<Grid x:Name="Banner" Height="104">
-					<Border CornerRadius="10" Background="{StaticResource Surface}" />
-					<Border CornerRadius="10">
+					<Border Style="{StaticResource Glass}" />
+					<Border Margin="1" CornerRadius="11">
 						<Border.Background>
 							<LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
 								<GradientStop Offset="0.45" Color="#006E8BFF" />
@@ -128,9 +130,9 @@
 				             Accent="{StaticResource Accent}" Players="{Binding PlayerList}" />
 
 				<!-- Before there's a party to show: what WAWP is waiting for. -->
-				<Border x:Name="Waiting" Height="340" Margin="0,10,0,0" CornerRadius="10" Background="{StaticResource Surface}">
+				<Border x:Name="Waiting" Height="340" Margin="0,10,0,0">
 					<Border.Style>
-						<Style TargetType="Border">
+						<Style TargetType="Border" BasedOn="{StaticResource Glass}">
 							<Setter Property="Visibility" Value="Collapsed" />
 							<Style.Triggers>
 								<DataTrigger Binding="{Binding PlayerList.Count, FallbackValue=0}" Value="0">

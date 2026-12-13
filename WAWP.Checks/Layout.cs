@@ -39,11 +39,11 @@ public static class Layout
     {
         var app = Application.Current ?? new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
         LoadAppResources(app);
-        foreach (var (width, height) in new[] { (1200, 650), (1536, 754), (1920, 1030) })
+        foreach (var (width, height) in new[] { (1200, 650), (1280, 720), (1536, 754), (1920, 1030) })
             Render(output, $"match-{width}x{height}", width, height, Variant.InMatch);
         Render(output, "agent-select-1200x650", 1200, 650, Variant.AgentSelect);
         Render(output, "long-mode-name-1200x650", 1200, 650, Variant.LongModeName);
-        foreach (var (width, height) in new[] { (1200, 650), (1536, 754), (1920, 1030) })
+        foreach (var (width, height) in new[] { (1200, 650), (1280, 720), (1536, 754), (1920, 1030) })
             RenderLobby(output, $"lobby-{width}x{height}", width, height, 5);
         RenderLobby(output, "lobby-two-1536x754", 1536, 754, 2);
         RenderLobby(output, "lobby-waiting-1536x754", 1536, 754, 0);
@@ -61,7 +61,7 @@ public static class Layout
             player.PlayedBefore = null;
             player.SmurfHint = null;
             player.PlayerUiData.PartyColour = "Transparent";
-            player.PlayerUiData.BackgroundColour = "#171920";
+            player.PlayerUiData.BackgroundColour = "#0DFFFFFF";
         }
         var model = new HomeViewModel
         {
@@ -162,7 +162,9 @@ public static class Layout
 
     private static Grid LaidOut(FrameworkElement view, int width, int height)
     {
+        // As MainWindow shows a page: over the glowing backdrop.
         var host = new Grid { Background = Brush(Background), Width = width, Height = height };
+        host.Children.Add(new Backdrop());
         host.Children.Add(view);
         host.Measure(new Size(width, height));
         host.Arrange(new Rect(0, 0, width, height));
@@ -240,10 +242,11 @@ public static class Layout
             if (tiles != shown)
                 problems.Add($"{who}: {tiles} of {shown} matches show");
 
-            // Tall enough on screen to read: the name is drawn at 14.5 units of a 50-unit row.
+            // Big enough on screen to read: the name, drawn at 14.5 units, shows at 11px or more.
             var onScreen = On(view, row);
-            if (onScreen.Height < 38)
-                problems.Add($"{who}: row only {onScreen.Height:0}px tall");
+            var nameSize = onScreen.Height / row.ActualHeight * 14.5;
+            if (nameSize < 11)
+                problems.Add($"{who}: names show at only {nameSize:0.#}px");
         }
         Program.Check(
             $"{name}: every row's parts fit side by side and stay readable",
@@ -294,6 +297,16 @@ public static class Layout
             boardBox is not null && box.Left >= 0 && box.Top >= 0 && box.Right <= view.ActualWidth + Slack && box.Bottom <= view.ActualHeight + Slack,
             boardBox is null ? "not found" : $"{box.Width:0}x{box.Height:0}px in {view.ActualWidth:0}x{view.ActualHeight:0}"
         );
+
+        // In an ordinary window the page isn't shrunk: it's laid out as wide as the window (see
+        // WAWP/Helpers/BoardFit.cs), so the text shows at its real size. A match's two tables may
+        // be shrunk a little to fit a short window's height.
+        if (boardBox is Viewbox { Child: FrameworkElement page } && page.ActualWidth > 0 && view.ActualWidth >= 1280)
+        {
+            var scale = box.Width / page.ActualWidth;
+            var least = rows.Count > 5 && view.ActualHeight < 800 ? 0.85 : 0.97;
+            Program.Check($"{name}: the text isn't shrunk to fit", scale >= least, $"shown at {scale:P0}");
+        }
     }
 
     // The match view: your team first with the other below, each with its average rank; the
@@ -518,7 +531,7 @@ public static class Layout
                     IdentityData = new IdentityData
                     {
                         Image = new Uri(SampleFiles.AgentImagePath(root, i)),
-                        Name = $"Agent {i + 1}"
+                        Name = SampleFiles.AgentNames[i]
                     },
                     IgnData = SampleName(
                         i switch
@@ -531,20 +544,26 @@ public static class Layout
                     AccountLevel = levels[i].ToString(CultureInfo.InvariantCulture),
                     PlayerUiData = new PlayerUIData
                     {
-                        BackgroundColour = i == 0 ? "#232631" : "#171920",
+                        BackgroundColour = i == 0 ? "#1C9DB2FF" : "#0DFFFFFF",
                         IsYou = i == 0,
                         PartyColour = parties[i],
                         Puuid = Guid.NewGuid()
                     },
                     RankData = rank,
                     MatchHistoryData = new MatchHistoryData(),
-                    SkinData = new SkinData { VandalImage = gun, PhantomImage = gun },
+                    SkinData = new SkinData
+                    {
+                        VandalImage = new Uri(Path.Combine(root, "vandal.png")),
+                        PhantomImage = new Uri(Path.Combine(root, "phantom.png")),
+                        VandalName = "Prime Vandal",
+                        PhantomName = "Glitchpop Phantom"
+                    },
                     TeamId = i < 5 ? "Blue" : "Red",
                     RecentStats = stats,
                     PlayedBefore = i switch
                     {
-                        3 => new PlayedBeforeInfo("On your team in your last match (Agent 4 9/12/4) · you lost", PlayedBeforeSide.WithYou),
-                        6 => new PlayedBeforeInfo("Played against you 2 matches ago (Agent 7 14/3/1) · you won", PlayedBeforeSide.AgainstYou),
+                        3 => new PlayedBeforeInfo($"On your team in your last match ({SampleFiles.AgentNames[3]} 9/12/4) · you lost", PlayedBeforeSide.WithYou),
+                        6 => new PlayedBeforeInfo($"Played against you 2 matches ago ({SampleFiles.AgentNames[6]} 14/3/1) · you won", PlayedBeforeSide.AgainstYou),
                         _ => null
                     },
                     SmurfHint = i is 1 or 6

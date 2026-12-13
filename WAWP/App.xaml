@@ -6,17 +6,36 @@
 	<Application.Resources>
 		<FontFamily x:Key="Ui">Segoe UI</FontFamily>
 
-		<!-- Colours. A near-black background, one surface for cards, one for the rows on them, and
-		     three greys for text. Colour is kept for meaning: blue for your side and what's on,
-		     red for the other side and losses, green for wins, amber for warnings. -->
-		<SolidColorBrush x:Key="Bg" Color="#0B0C10" />
-		<SolidColorBrush x:Key="Surface" Color="#111318" />
-		<SolidColorBrush x:Key="RowBack" Color="#171920" />
-		<SolidColorBrush x:Key="Raised" Color="#22252E" />
-		<SolidColorBrush x:Key="Line" Color="#1F222A" />
-		<SolidColorBrush x:Key="Text" Color="#F1F2F5" />
-		<SolidColorBrush x:Key="Text2" Color="#9A9DA8" />
-		<SolidColorBrush x:Key="Text3" Color="#666A75" />
+		<!-- Colours. A near-black background with soft colour glowing through (Controls/Backdrop),
+		     frosted glass cards over it, rows a shade lighter than their card, and three greys for
+		     text. Colour is kept for meaning: blue for your side and what's on, red for the other
+		     side and losses, green for wins, amber for warnings. -->
+		<SolidColorBrush x:Key="Bg" Color="#0A0B10" />
+		<SolidColorBrush x:Key="Surface" Color="#9E12141B" />
+		<SolidColorBrush x:Key="SurfaceSolid" Color="#14161D" />
+		<SolidColorBrush x:Key="RowBack" Color="#0DFFFFFF" />
+		<SolidColorBrush x:Key="Raised" Color="#1FFFFFFF" />
+		<SolidColorBrush x:Key="Line" Color="#14FFFFFF" />
+		<SolidColorBrush x:Key="Text" Color="#F3F4F7" />
+		<SolidColorBrush x:Key="Text2" Color="#A3A7B3" />
+		<SolidColorBrush x:Key="Text3" Color="#737887" />
+		<!-- A glass card's edge: brighter along the top, where light would catch it. -->
+		<LinearGradientBrush x:Key="GlassEdge" StartPoint="0,0" EndPoint="0,1">
+			<GradientStop Offset="0" Color="#33FFFFFF" />
+			<GradientStop Offset="0.35" Color="#14FFFFFF" />
+			<GradientStop Offset="1" Color="#0AFFFFFF" />
+		</LinearGradientBrush>
+		<!-- A sheen across the top of a glass card. -->
+		<LinearGradientBrush x:Key="GlassSheen" StartPoint="0,0" EndPoint="0,1">
+			<GradientStop Offset="0" Color="#0FFFFFFF" />
+			<GradientStop Offset="1" Color="#00FFFFFF" />
+		</LinearGradientBrush>
+		<Style x:Key="Glass" TargetType="Border">
+			<Setter Property="Background" Value="{StaticResource Surface}" />
+			<Setter Property="BorderBrush" Value="{StaticResource GlassEdge}" />
+			<Setter Property="BorderThickness" Value="1" />
+			<Setter Property="CornerRadius" Value="12" />
+		</Style>
 		<SolidColorBrush x:Key="Accent" Color="#6E8BFF" />
 		<SolidColorBrush x:Key="AccentSoft" Color="#266E8BFF" />
 		<SolidColorBrush x:Key="Win" Color="#2FD0A0" />
@@ -26,15 +45,15 @@
 		<SolidColorBrush x:Key="OnColour" Color="#0B0C10" />
 
 		<!-- The player table's columns, shared by its header and its rows so they line up. The name
-		     takes what's left of the table's 1500 units. -->
-		<GridLength x:Key="Col.Agent">62</GridLength>
-		<GridLength x:Key="Col.Rank">178</GridLength>
-		<GridLength x:Key="Col.Peak">168</GridLength>
-		<GridLength x:Key="Col.Past">98</GridLength>
-		<GridLength x:Key="Col.Act">92</GridLength>
-		<GridLength x:Key="Col.Stat">66</GridLength>
-		<GridLength x:Key="Col.Last5">262</GridLength>
-		<GridLength x:Key="Col.Skins">118</GridLength>
+		     takes what's left of the page's width (1280 to 1500 units: see Helpers/BoardFit). -->
+		<GridLength x:Key="Col.Agent">56</GridLength>
+		<GridLength x:Key="Col.Rank">152</GridLength>
+		<GridLength x:Key="Col.Peak">140</GridLength>
+		<GridLength x:Key="Col.Past">90</GridLength>
+		<GridLength x:Key="Col.Act">84</GridLength>
+		<GridLength x:Key="Col.Stat">62</GridLength>
+		<GridLength x:Key="Col.Last5">238</GridLength>
+		<GridLength x:Key="Col.Skins">108</GridLength>
 
 		<!-- Text -->
 		<Style x:Key="Title" TargetType="TextBlock">

@@ -567,7 +567,7 @@ public class LiveMatch
         player.RankData = playerTask.Result;
         player.PlayerUiData = new PlayerUIData
         {
-            BackgroundColour = "#171920",
+            BackgroundColour = "#0DFFFFFF",
             PartyUuid = Partyid,
             PartyColour = "Transparent",
             Puuid = riotPlayer.PlayerIdentity.Subject,
@@ -703,11 +703,8 @@ public class LiveMatch
                     .ConfigureAwait(false)
             );
             cards.TryGetValue(cardid, out var card);
-            return new IdentityData
-            {
-                Image = card.Image,
-                Name = Resources.Player + " " + (index + 1)
-            };
+            // Just the picture: a "Player 1" line under their name would say nothing.
+            return new IdentityData { Image = card.Image };
         }
 
         Constants.Log.Error("GetCardAsync Failed: CardID is empty");
@@ -1377,7 +1374,7 @@ public class LiveMatch
 
     private async Task<PlayerUIData> GetPresenceInfoAsync(Guid puuid, PresencesResponse presences)
     {
-        PlayerUIData playerUiData = new() { BackgroundColour = "#171920", Puuid = puuid };
+        PlayerUIData playerUiData = new() { BackgroundColour = "#0DFFFFFF", Puuid = puuid };
 
         try
         {
@@ -1419,7 +1416,7 @@ public class LiveMatch
                 Constants.Log.Warning("GetPresenceInfoAsync: unknown map {Map}", matchMap);
             }
 
-            playerUiData.BackgroundColour = "#232631";
+            playerUiData.BackgroundColour = "#1C9DB2FF";
             playerUiData.IsYou = true;
             Constants.PPartyId = content.EffectivePartyId;
 

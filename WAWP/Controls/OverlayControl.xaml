@@ -10,7 +10,7 @@
 	<!-- Shown over the players while a match loads: what's happening and how far along it is. -->
 	<Grid Background="#B3151823">
 		<Border HorizontalAlignment="Center" VerticalAlignment="Center" Padding="28,22"
-		        Background="{StaticResource Surface}" BorderBrush="{StaticResource Line}" BorderThickness="1"
+		        Background="{StaticResource SurfaceSolid}" BorderBrush="{StaticResource GlassEdge}" BorderThickness="1"
 		        CornerRadius="14">
 			<StackPanel Width="240">
 				<StackPanel Orientation="Horizontal" HorizontalAlignment="Center">

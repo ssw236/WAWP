@@ -42,7 +42,56 @@ public static class SampleFiles
 
         Save(RoundedBar(), Path.Combine(root, "gun.png"));
         Save(MapStrip(), Path.Combine(root, "map.png"));
+        UseRealPictures(valApi);
         return root;
+    }
+
+    // The sample players' agents, as their second line names them.
+    public static readonly string[] AgentNames = new string[Agents];
+
+    // The agents the screenshots show, when the real pictures are there.
+    private static readonly string[] RealAgents =
+        { "Jett", "Sova", "Omen", "Killjoy", "Sage", "Raze", "Reyna", "Fade", "Viper", "Breach" };
+
+    // For screenshots: swaps the drawn stand-ins for the real rank icons and agent pictures from
+    // game data WAWP has downloaded, when WAWP_CHECKS_GAME_DATA names its ValAPI folder (on this
+    // PC, %LOCALAPPDATA%\WAWP\ValAPI). Without it, as on GitHub, the stand-ins stay.
+    private static void UseRealPictures(string valApi)
+    {
+        for (var i = 0; i < Agents; i++)
+            AgentNames[i] = $"Agent {i + 1}";
+        // A Vandal and a Phantom skin: WAWP loads those from the web as it runs, so a folder with
+        // a vandal.png and a phantom.png, named by WAWP_CHECKS_SKINS, stands in for them.
+        var skins = Environment.GetEnvironmentVariable("WAWP_CHECKS_SKINS");
+        foreach (var gun in new[] { "vandal.png", "phantom.png" })
+        {
+            var into = Path.Combine(Path.GetDirectoryName(valApi)!, gun);
+            if (!string.IsNullOrEmpty(skins) && File.Exists(Path.Combine(skins, gun)))
+                File.Copy(Path.Combine(skins, gun), into, true);
+            else
+                File.Copy(Path.Combine(Path.GetDirectoryName(valApi)!, "gun.png"), into, true);
+        }
+
+        var real = Environment.GetEnvironmentVariable("WAWP_CHECKS_GAME_DATA");
+        if (string.IsNullOrEmpty(real) || !Directory.Exists(Path.Combine(real, "ranksimg")))
+            return;
+
+        foreach (var rank in Directory.GetFiles(Path.Combine(real, "ranksimg"), "*.png"))
+            File.Copy(rank, Path.Combine(valApi, "ranksimg", Path.GetFileName(rank)), true);
+
+        var agents = JsonSerializer.Deserialize<Dictionary<Guid, string>>(File.ReadAllText(Path.Combine(real, "agents.json")));
+        for (var i = 0; i < Agents; i++)
+        {
+            foreach (var (id, name) in agents)
+            {
+                var picture = Path.Combine(real, "agentsimg", $"{id}.png");
+                if (name != RealAgents[i] || !File.Exists(picture))
+                    continue;
+                File.Copy(picture, AgentImagePath(Path.GetDirectoryName(valApi)!, i), true);
+                AgentNames[i] = name;
+                break;
+            }
+        }
     }
 
     public static string AgentImagePath(string root, int i) =>
