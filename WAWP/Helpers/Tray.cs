@@ -54,6 +54,13 @@ public static class Tray
         Application.Current?.Shutdown();
     }
 
+    // Whether WAWP's window is hidden in the tray (or minimized): nobody is looking at it, so
+    // only what's needed to notice a match is checked.
+    public static bool Hidden =>
+        Application.Current?.Dispatcher.Invoke(
+            () => Application.Current.MainWindow is not { IsVisible: true } w || w.WindowState == WindowState.Minimized
+        ) ?? false;
+
     public static void ShowWindow()
     {
         var window = Application.Current?.MainWindow;

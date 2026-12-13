@@ -2,7 +2,7 @@
 	x:Class="WAWP.Controls.UpdateChip"
 	xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
 	xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-	xmlns:fa="http://schemas.fontawesome.com/icons/fonts"
+	xmlns:ic="clr-namespace:WAWP.Controls"
 	xmlns:helpers="clr-namespace:WAWP.Helpers"
 	VerticalAlignment="Center">
 	<!-- Shows in the top bar while an update is downloading, and once one is ready or needs a
@@ -20,8 +20,8 @@
 						<ControlTemplate TargetType="Button">
 							<Border x:Name="Back" Padding="10,5" CornerRadius="8" Background="{TemplateBinding Background}">
 								<StackPanel Orientation="Horizontal">
-									<fa:FontAwesome x:Name="Icon" Margin="0,0,7,0" VerticalAlignment="Center" FontSize="12"
-									                Foreground="{TemplateBinding Foreground}" Icon="Solid_CircleArrowUp" />
+									<ic:Icon x:Name="ChipIcon" Margin="0,0,7,0" VerticalAlignment="Center" FontSize="12"
+									                Foreground="{TemplateBinding Foreground}" Kind="CircleArrowUp" />
 									<TextBlock VerticalAlignment="Center" FontFamily="{StaticResource Ui}" FontSize="13"
 									           FontWeight="SemiBold" Foreground="{TemplateBinding Foreground}"
 									           Text="{Binding Chip}" />

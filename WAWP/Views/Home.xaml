@@ -9,7 +9,7 @@
 	xmlns:i="http://schemas.microsoft.com/xaml/behaviors"
 	xmlns:p="clr-namespace:WAWP.Properties"
 	xmlns:h="clr-namespace:WAWP.Helpers"
-	xmlns:fa="http://schemas.fontawesome.com/icons/fonts"
+	xmlns:ic="clr-namespace:WAWP.Controls"
 	d:DataContext="{d:DesignInstance Type=viewmodels:HomeViewModel}"
 	d:DesignHeight="754"
 	d:DesignWidth="1536"
@@ -81,7 +81,7 @@
 							<Button Width="Auto" Style="{StaticResource IconButton}" ToolTip="{x:Static p:Resources.Refresh}"
 							        Command="{Binding LoadNowCommand}">
 								<StackPanel Margin="10,0" Orientation="Horizontal">
-									<fa:FontAwesome VerticalAlignment="Center" Icon="Solid_Rotate" />
+									<ic:Icon VerticalAlignment="Center" Kind="Rotate" />
 									<TextBlock x:Name="Countdown" MinWidth="30" Margin="8,0,0,0" FontFamily="{StaticResource Ui}"
 									           FontSize="13" VerticalAlignment="Center" Text="{Binding RefreshTime}" />
 								</StackPanel>
@@ -95,11 +95,11 @@
 										<i:InvokeCommandAction Command="{Binding Path=PassiveLoadAsyncCommand}" />
 									</i:EventTrigger>
 								</i:Interaction.Triggers>
-								<fa:FontAwesome Icon="Solid_Pause" />
+								<ic:Icon Kind="Pause" />
 							</ToggleButton>
 							<Button Style="{StaticResource IconButton}" ToolTip="{x:Static p:Resources.SettingsTitle}"
 							        Command="{Binding DataContext.NavigateSettingsCommand, RelativeSource={RelativeSource AncestorType=Window}}">
-								<fa:FontAwesome Icon="Solid_Gear" />
+								<ic:Icon Kind="Gear" />
 							</Button>
 						</StackPanel>
 						<StackPanel Margin="14,0,0,0" Orientation="Horizontal">

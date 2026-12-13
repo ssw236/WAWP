@@ -421,7 +421,7 @@ namespace WAWP.Properties {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Your Party.
+        ///   Looks up a localized string similar to Your party.
         /// </summary>
         public static string YourParty {
             get {

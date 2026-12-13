@@ -66,7 +66,7 @@ public partial class App : Application
         Constants.LocalAppDataPath =
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData) + "\\WAWP";
         Constants.Log = new LoggerConfiguration().MinimumLevel
-            .Debug()
+            .Information()
             .WriteTo.Async(
                 a =>
                     a.File(

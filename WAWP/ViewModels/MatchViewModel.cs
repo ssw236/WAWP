@@ -122,7 +122,12 @@ public partial class MatchViewModel : ObservableObject
         if (CountdownTime <= 0)
         {
             CountdownTime = _resettime;
-            await GetMatchInfoAsync().ConfigureAwait(false);
+            // Agent select is watched every few seconds below. A match that's shown only needs
+            // checking that it's still on: nothing about it changes while it's played.
+            if (_waitingAfterDodge || CurrentPlayers().Count == 0)
+                await GetMatchInfoAsync().ConfigureAwait(false);
+            else if (!LiveMatch.InAgentSelect)
+                await CheckStillSameMatchAsync().ConfigureAwait(false);
         }
         else if (LiveMatch.InAgentSelect && CountdownTime % 3 == 0)
         {
@@ -130,6 +135,50 @@ public partial class MatchViewModel : ObservableObject
         }
 
         CountdownTime--;
+    }
+
+    // How often a match that's being played is checked: a single small request.
+    private const int MatchCheckSeconds = 30;
+    private int _goneChecks;
+
+    // Loads nothing again while the same match is on. A new match (or another account's) loads
+    // in full; when the match is over WAWP goes back to the lobby. Only what failed to load,
+    // say while Riot was limiting requests, is asked for again.
+    private async Task CheckStillSameMatchAsync()
+    {
+        if (_loading)
+            return;
+        var check = await LiveMatch.CheckSameMatchAsync().ConfigureAwait(false);
+        _goneChecks = check == LiveMatch.MatchCheck.Gone ? _goneChecks + 1 : 0;
+        switch (check)
+        {
+            case LiveMatch.MatchCheck.Same:
+                if (!RateLimit.Active && CurrentPlayers().Any(p => p.RankData?.Refused == true))
+                    await GetMatchInfoAsync().ConfigureAwait(false);
+                else if (!RateLimit.Active && CurrentPlayers().Any(p => p.RecentStats is not { Complete: true }))
+                    UpdateStats();
+                break;
+            case LiveMatch.MatchCheck.Changed:
+                Constants.Log.Information("A different match is on now; loading it");
+                await GetMatchInfoAsync().ConfigureAwait(false);
+                break;
+            // A moment between rounds or a network hiccup can look like no match: twice in a
+            // row means it's over.
+            case LiveMatch.MatchCheck.Gone when _goneChecks >= 2:
+                Constants.Log.Information("The match is over; back to the lobby");
+                GoHome();
+                break;
+        }
+    }
+
+    private void GoHome()
+    {
+        CountTimer?.Stop();
+        _goneChecks = 0;
+        // The match is over: ranks and RR have changed since they were loaded.
+        Login.ForgetPlayerData();
+        LiveMatch.ForgetAgentSelect();
+        GoHomeEvent?.Invoke();
     }
 
     private bool _checkingAgentSelect;
@@ -227,8 +276,8 @@ public partial class MatchViewModel : ObservableObject
 
                 if (newLiveMatch.Status != "PREGAME")
                 {
-                    _resettime = 120;
-                    CountdownTime = 120;
+                    _resettime = MatchCheckSeconds;
+                    CountdownTime = MatchCheckSeconds;
                 }
 
                 var tables = Arrange(AllPlayers, newLiveMatch.QueueId, Constants.Ppuuid);
@@ -254,10 +303,7 @@ public partial class MatchViewModel : ObservableObject
             }
             else
             {
-                CountTimer?.Stop();
-                // The match is over: ranks and RR have changed since they were loaded.
-                Login.ForgetPlayerData();
-                GoHomeEvent?.Invoke();
+                GoHome();
             }
         }
         catch (Exception e)
@@ -426,9 +472,19 @@ public partial class MatchViewModel : ObservableObject
         if (LiveMatch.Matchid != _statsMatchId)
         {
             _statsMatchId = LiveMatch.Matchid;
-            _latestMatches.Clear();
-            _shownStats.Clear();
-            _playedBefore.Clear();
+            // Agent select became the match: your team's matches were loaded then and are kept;
+            // only the enemy team's are new. Anything else is a new match.
+            var keep = players
+                .Select(p => p.PlayerUiData.Puuid)
+                .Where(LiveMatch.WasInAgentSelect)
+                .ToHashSet();
+            foreach (var cache in new IEnumerable<Guid>[] { _latestMatches.Keys, _shownStats.Keys, _playedBefore.Keys })
+                foreach (var puuid in cache.Where(id => !keep.Contains(id)).ToList())
+                {
+                    _latestMatches.TryRemove(puuid, out _);
+                    _shownStats.TryRemove(puuid, out _);
+                    _playedBefore.TryRemove(puuid, out _);
+                }
             BadgeLegend = null;
         }
         foreach (var player in players)

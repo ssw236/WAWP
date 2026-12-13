@@ -4,7 +4,7 @@
 	xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
 	xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
 	xmlns:controls="clr-namespace:WAWP.Controls"
-	xmlns:fa6="http://schemas.fontawesome.com/icons/fonts"
+	xmlns:ic="clr-namespace:WAWP.Controls"
 	x:Name="Self" HorizontalAlignment="Stretch"
 	mc:Ignorable="d" Background="Transparent"
 	d:DesignHeight="450" d:DesignWidth="800" d:DataContext="{d:DesignData SkinData}">
@@ -39,7 +39,7 @@
 
 			<Button Grid.Row="0" Grid.Column="5" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="6"
 			        Click="CloseBtnClick" Style="{StaticResource IconButton}" ToolTip="Close">
-				<fa6:FontAwesome Icon="Solid_Xmark" />
+				<ic:Icon Kind="Xmark" />
 			</Button>
 
 			<!-- Card and sprays -->

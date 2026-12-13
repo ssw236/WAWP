@@ -80,7 +80,7 @@
 					           Text="Skins" ToolTip="Their Vandal and Phantom. Click to see the rest." />
 				</Grid>
 			</Border>
-			<ItemsControl ItemsSource="{Binding Players, ElementName=Self}">
+			<ItemsControl x:Name="Rows" ItemsSource="{Binding Players, ElementName=Self}">
 				<ItemsControl.ItemTemplate>
 					<DataTemplate>
 						<controls:PlayerControl Margin="0,1" PlayerCell="{Binding}" />

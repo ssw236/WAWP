@@ -8,7 +8,7 @@
 	xmlns:c="clr-namespace:WAWP.Controls"
 	xmlns:helpers="clr-namespace:WAWP.Helpers"
 	xmlns:viewmodels="clr-namespace:WAWP.ViewModels"
-	xmlns:fa="http://schemas.fontawesome.com/icons/fonts"
+	xmlns:ic="clr-namespace:WAWP.Controls"
 	d:DataContext="{d:DesignInstance Type=viewmodels:SettingsViewModel}"
 	d:DesignHeight="754"
 	d:DesignWidth="1536"
@@ -80,8 +80,8 @@
 							                  Content="{TemplateBinding SelectionBoxItem}" />
 							<TextBlock x:Name="Placeholder" Margin="14,7,34,7" VerticalAlignment="Center" IsHitTestVisible="False"
 							           Foreground="{StaticResource Text2}" Text="{TemplateBinding Tag}" Visibility="Collapsed" />
-							<fa:FontAwesome Margin="0,0,12,0" HorizontalAlignment="Right" VerticalAlignment="Center"
-							                FontSize="10" Foreground="{StaticResource Text2}" Icon="Solid_ChevronDown"
+							<ic:Icon Margin="0,0,12,0" HorizontalAlignment="Right" VerticalAlignment="Center"
+							                FontSize="10" Foreground="{StaticResource Text2}" Kind="ChevronDown"
 							                IsHitTestVisible="False" />
 							<Popup AllowsTransparency="True" Focusable="False" Placement="Bottom" PopupAnimation="Fade"
 							       IsOpen="{TemplateBinding IsDropDownOpen}">
@@ -124,7 +124,7 @@
 			<DockPanel Margin="10,0">
 				<Button Style="{StaticResource IconButton}" ToolTip="{x:Static p:Resources.Home}"
 				        Command="{Binding DataContext.NavigateHomeCommand, RelativeSource={RelativeSource AncestorType=Window}}">
-					<fa:FontAwesome Icon="Solid_ArrowLeft" />
+					<ic:Icon Kind="ArrowLeft" />
 				</Button>
 				<c:UpdateChip DockPanel.Dock="Right" />
 				<TextBlock Margin="8,0,0,0" Style="{StaticResource Title}" Text="{x:Static p:Resources.SettingsTitle}" />

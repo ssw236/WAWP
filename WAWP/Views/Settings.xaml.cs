@@ -76,8 +76,7 @@ public partial class Settings : UserControl
         {
             if (await Checks.CheckLocalAsync())
             {
-                await LocalLoginAsync();
-                await LocalRegionAsync();
+                await FollowSignedInAccountAsync();
                 await CheckAuthAsync();
             }
             else

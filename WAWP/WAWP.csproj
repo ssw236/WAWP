@@ -112,22 +112,13 @@
 
     <ItemGroup>
         <None Remove="Assets\0.png" />
-        <None Remove="Assets\empty.png" />
-        <None Remove="Assets\icon.ico" />
         <None Remove="Assets\logo.ico" />
         <None Remove="Assets\logo.png" />
-        <None Remove="Assets\Nunito-Regular.ttf" />
-        <None Remove="Assets\phantom.png" />
-        <None Remove="Assets\Soneliem.png" />
         <None Remove="Assets\splash.png" />
-        <None Remove="Assets\vandal.png" />
     </ItemGroup>
 
     <ItemGroup>
         <Resource Include="Assets\0.png">
-          <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-        </Resource>
-        <Resource Include="Assets\empty.png">
           <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
         </Resource>
         <SplashScreen Include="Assets\splash.png">
@@ -137,16 +128,6 @@
             <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
         </Resource>
         <Resource Include="Assets\logo.png">
-            <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-        </Resource>
-        <Resource Include="Assets\Nunito-Regular.ttf" />
-        <Resource Include="Assets\phantom.png">
-            <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-        </Resource>
-        <Resource Include="Assets\vandal.png">
-            <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-        </Resource>
-        <Resource Include="Assets\Soneliem.png">
             <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
         </Resource>
     </ItemGroup>
@@ -160,7 +141,6 @@
     </ItemGroup>
 
     <ItemGroup>
-        <PackageReference Include="FontAwesome6.Fonts" Version="2.5.1" />
         <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="10.0.15" />
         <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
         <PackageReference Include="Microsoft.Xaml.Behaviors.Wpf" Version="1.1.161" />

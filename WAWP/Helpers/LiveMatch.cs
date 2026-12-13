@@ -161,19 +161,77 @@ public class LiveMatch
 
     public static async Task<bool> LiveMatchChecksAsync()
     {
-        if (await Checks.CheckLoginAsync().ConfigureAwait(false))
-        {
-            await LocalRegionAsync().ConfigureAwait(false);
-            return await CheckAndSetLiveMatchIdAsync().ConfigureAwait(false);
-        }
-
         if (!await Checks.CheckLocalAsync().ConfigureAwait(false))
             return false;
-        await LocalLoginAsync().ConfigureAwait(false);
-        await Checks.CheckLoginAsync().ConfigureAwait(false);
-        await LocalRegionAsync().ConfigureAwait(false);
-
+        if (!await FollowSignedInAccountAsync().ConfigureAwait(false))
+            return false;
         return await CheckAndSetLiveMatchIdAsync().ConfigureAwait(false);
+    }
+
+    public enum MatchCheck
+    {
+        Same, // still the match that's shown, at the same stage
+        Changed, // a different match, or agent select became the match
+        Gone, // no match any more
+        Unknown // the check failed: nothing can be said
+    }
+
+    // Whether the match that's shown is still being played, without loading any of it again:
+    // what's shown can't change during a match, so a refresh only needs to know this. One small
+    // request (two when the match isn't found, to tell agent select from none).
+    public static async Task<MatchCheck> CheckSameMatchAsync()
+    {
+        try
+        {
+            if (!await Checks.CheckLocalAsync().ConfigureAwait(false))
+                return MatchCheck.Gone;
+            if (!await FollowSignedInAccountAsync().ConfigureAwait(false))
+                return MatchCheck.Unknown;
+            foreach (var (stage, path) in new[] { ("core", "core-game"), ("pre", "pregame") })
+            {
+                var client = new RestClient(
+                    $"https://glz-{Constants.Shard}-1.{Constants.Region}.a.pvp.net/{path}/v1/players/{Constants.Ppuuid}"
+                );
+                var request = new RestRequest();
+                AddAuthToRequest(request);
+                var response = await client.ExecuteGetAsync<MatchIDResponse>(request).ConfigureAwait(false);
+                if (response.IsSuccessful && response.Data is not null)
+                    return response.Data.MatchId == Matchid && stage == Stage ? MatchCheck.Same : MatchCheck.Changed;
+                if (response.StatusCode != System.Net.HttpStatusCode.NotFound)
+                    return MatchCheck.Unknown;
+            }
+            return MatchCheck.Gone;
+        }
+        catch (Exception e)
+        {
+            Constants.Log.Warning("CheckSameMatchAsync failed: {Message}", e.Message);
+            return MatchCheck.Unknown;
+        }
+    }
+
+    // Your team as loaded during agent select, by player. When the match starts, their ranks and
+    // names are taken from here rather than asked for again: only the enemy team is new.
+    private static Dictionary<Guid, Player> _agentSelectTeam = new();
+    private static DateTime _agentSelectAt;
+
+    // Agent select lasts under two minutes; one loaded longer ago than this wasn't for this match.
+    private static readonly TimeSpan AgentSelectKept = TimeSpan.FromMinutes(8);
+
+    public static bool WasInAgentSelect(Guid puuid) => AgentSelectTeam().ContainsKey(puuid);
+
+    private static Dictionary<Guid, Player> AgentSelectTeam() =>
+        DateTime.UtcNow - _agentSelectAt < AgentSelectKept ? _agentSelectTeam : new Dictionary<Guid, Player>();
+
+    // The match ended: its agent select is no use to the next.
+    public static void ForgetAgentSelect() => _agentSelectTeam = new Dictionary<Guid, Player>();
+
+    // The game is signed in to another account: nothing loaded so far is theirs.
+    public static void ForgetAccount()
+    {
+        Matchid = Guid.Empty;
+        Partyid = Guid.Empty;
+        Stage = null;
+        _agentSelectTeam = new Dictionary<Guid, Player>();
     }
 
     private static async Task<LiveMatchResponse> GetLiveMatchDetailsAsync()
@@ -291,7 +349,11 @@ public class LiveMatch
         try
         {
             var agentTask = GetAgentInfoAsync(riotPlayer.CharacterId);
-            var playerTask = GetPlayerHistoryAsync(riotPlayer.Subject, seasonData);
+            // Your team was loaded in agent select: their ranks and names are kept from there.
+            AgentSelectTeam().TryGetValue(riotPlayer.Subject, out var known);
+            var playerTask = known?.RankData is { Refused: false } loadedRank
+                ? Task.FromResult(loadedRank)
+                : GetPlayerHistoryAsync(riotPlayer.Subject, seasonData);
             var skinTask = GetMatchSkinInfoAsync(
                 index,
                 riotPlayer.Subject,
@@ -305,12 +367,14 @@ public class LiveMatch
             player.RankData = playerTask.Result;
             player.SkinData = skinTask.Result;
             player.PlayerUiData = presenceTask.Result;
-            player.IgnData = await GetIgcUsernameAsync(
-                    riotPlayer.Subject,
-                    riotPlayer.PlayerIdentity.Incognito,
-                    false
-                )
-                .ConfigureAwait(false);
+            player.IgnData =
+                known?.IgnData
+                ?? await GetIgcUsernameAsync(
+                        riotPlayer.Subject,
+                        riotPlayer.PlayerIdentity.Incognito,
+                        false
+                    )
+                    .ConfigureAwait(false);
             player.AccountLevel = LevelText(riotPlayer.PlayerIdentity.AccountLevel);
             player.TeamId = riotPlayer.TeamId;
             player.Active = Visibility.Visible;
@@ -544,6 +608,16 @@ public class LiveMatch
         catch (Exception e)
         {
             Constants.Log.Error("LiveMatchOutputAsync() naming your party failed: {e}", e);
+        }
+
+        // Kept for when the match starts: see _agentSelectTeam.
+        if (Stage == "pre")
+        {
+            _agentSelectAt = DateTime.UtcNow;
+            _agentSelectTeam = playerList
+                .Where(p => p.PlayerUiData is not null)
+                .GroupBy(p => p.PlayerUiData.Puuid)
+                .ToDictionary(g => g.Key, g => g.First());
         }
         updateProgress(100);
 

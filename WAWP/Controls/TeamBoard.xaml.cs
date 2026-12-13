@@ -1,7 +1,10 @@
+using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
+using System.Windows.Media.Animation;
 using WAWP.Helpers;
 using WAWP.Objects;
 
@@ -35,8 +38,22 @@ public partial class TeamBoard : UserControl
         nameof(Players),
         typeof(IList<Player>),
         typeof(TeamBoard),
-        new PropertyMetadata(null)
+        new PropertyMetadata(null, (d, e) => ((TeamBoard)d).FadeIfNew(e.OldValue as IList<Player>, e.NewValue as IList<Player>))
     );
+
+    // Different players fade in, so a new match or party doesn't just jump in. The same players
+    // loaded again (the lobby is looked up every so often) stay as they are.
+    private void FadeIfNew(IList<Player> before, IList<Player> now)
+    {
+        static HashSet<Guid> Who(IList<Player> players) =>
+            players?.Where(p => p?.PlayerUiData is not null).Select(p => p.PlayerUiData.Puuid).ToHashSet() ?? new();
+        if (now is not { Count: > 0 } || Who(before).SetEquals(Who(now)) || Rows is null || !IsLoaded)
+            return;
+        Rows.BeginAnimation(
+            OpacityProperty,
+            new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(220)) { EasingFunction = new QuadraticEase() }
+        );
+    }
 
     public TeamBoard()
     {

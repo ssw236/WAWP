@@ -52,6 +52,13 @@ public partial class HomeViewModel : ObservableObject
         _countTimer = new DispatcherTimer();
         _countTimer.Tick += UpdateTimersAsync;
         _countTimer.Interval = new TimeSpan(0, 0, 1);
+        // The game was signed in to another account: the party shown was the other account's.
+        AccountChanged += () =>
+        {
+            PlayerList = null;
+            _rankedStats.Clear();
+            _cycle = 0;
+        };
     }
 
     // What the lobby says while there's no party to show.
@@ -116,17 +123,29 @@ public partial class HomeViewModel : ObservableObject
         RefreshTime = "-";
     }
 
+    private bool _wasHidden;
+
     private async void UpdateTimersAsync(object sender, EventArgs e)
     {
+        var hidden = Tray.Hidden;
+        // Back from the tray: show what's current straight away.
+        if (_wasHidden && !hidden)
+            CountdownTime = 0;
+        _wasHidden = hidden;
+
         RefreshTime = CountdownTime + "s";
-        if (CountdownTime == 0)
+        if (CountdownTime <= 0)
         {
-            CountdownTime = 15;
+            // While hidden nobody sees the party, so only the game and a match are looked for,
+            // and less often; agent select still opens the match (and its notification).
+            CountdownTime = hidden ? HiddenCheckSeconds : 15;
             await UpdateChecksAsync(false).ConfigureAwait(false);
         }
 
         CountdownTime--;
     }
+
+    private const int HiddenCheckSeconds = 20;
 
     // Checks, in order, that the game is running, that WAWP is signed in through it (signing in
     // if it isn't), and whether there's a match: if so the match view opens, and otherwise the
@@ -145,13 +164,8 @@ public partial class HomeViewModel : ObservableObject
         }
         ValorantOk = true;
 
-        var signedIn = await Checks.CheckLoginAsync().ConfigureAwait(false);
-        if (!signedIn)
-        {
-            await LocalLoginAsync().ConfigureAwait(false);
-            await LocalRegionAsync().ConfigureAwait(false);
-            signedIn = await Checks.CheckLoginAsync().ConfigureAwait(false);
-        }
+        // Asked of the game each time, so switching accounts in it shows the new account.
+        var signedIn = await FollowSignedInAccountAsync().ConfigureAwait(false);
         if (!signedIn)
         {
             AccountOk = false;
@@ -173,6 +187,11 @@ public partial class HomeViewModel : ObservableObject
         {
             _cycle++;
             await GetPartyPlayerInfoAsync().ConfigureAwait(false);
+        }
+        else if (_wasHidden)
+        {
+            // Loaded as soon as the window is back.
+            _cycle = 0;
         }
         else
         {

@@ -15,6 +15,70 @@ public static class Login
     public static async Task<bool> LocalLoginAsync()
     {
         await GetLatestVersionAsync().ConfigureAwait(false);
+        var data = await LocalEntitlementsAsync().ConfigureAwait(false);
+        if (data is null)
+        {
+            Constants.Log.Error("LocalLoginAsync Failed");
+            return false;
+        }
+
+        Constants.AccessToken = data.AccessToken;
+        Constants.EntitlementToken = data.Token;
+        Constants.Ppuuid = data.Subject;
+        Constants.Log.Information("Logged in as {Ppuuid}", Constants.Ppuuid);
+        return true;
+    }
+
+    // Raised when the game is signed in to a different account than before: what was shown
+    // belongs to the other account.
+    public static event Action AccountChanged;
+
+    private static string _portSeen;
+
+    // Follows whoever is signed in to the game. Asks the game's own service on this PC (no request
+    // to Riot's servers, and no limit on how often) for the account and its current sign-in. The
+    // sign-in WAWP had keeps working for a while after you switch accounts, so without this WAWP
+    // went on showing the old account. Returns false when the game can't say (it isn't running
+    // or nobody is signed in).
+    public static async Task<bool> FollowSignedInAccountAsync()
+    {
+        var data = await LocalEntitlementsAsync().ConfigureAwait(false);
+        if (data is null || data.Subject == Guid.Empty)
+            return false;
+
+        var changed = data.Subject != Constants.Ppuuid;
+        // The game was restarted (its local port changes), so it may have been updated.
+        if (changed || _portSeen != Constants.Port || string.IsNullOrEmpty(Constants.Version))
+            await GetLatestVersionAsync().ConfigureAwait(false);
+        _portSeen = Constants.Port;
+
+        Constants.AccessToken = data.AccessToken;
+        Constants.EntitlementToken = data.Token;
+        if (!changed && Constants.Region is not null)
+            return true;
+
+        var first = Constants.Ppuuid == Guid.Empty;
+        Constants.Ppuuid = data.Subject;
+        await LocalRegionAsync().ConfigureAwait(false);
+        if (first)
+        {
+            Constants.Log.Information("Signed in as {Ppuuid}", Constants.Ppuuid);
+            return Constants.Region is not null;
+        }
+
+        Constants.Log.Information("The game is signed in to another account now: {Ppuuid}", Constants.Ppuuid);
+        // Everything loaded so far was for the other account: its party, its match, its data.
+        Constants.UrlToBody.Clear();
+        Constants.PPartyId = Guid.Empty;
+        LiveMatch.ForgetAccount();
+        AccountChanged?.Invoke();
+        return Constants.Region is not null;
+    }
+
+    private static async Task<EntitlementsResponse> LocalEntitlementsAsync()
+    {
+        if (string.IsNullOrEmpty(Constants.Port))
+            return null;
         var options = new RestClientOptions(
             $"https://127.0.0.1:{Constants.Port}/entitlements/v1/token"
         )
@@ -27,20 +91,18 @@ public static class Login
             "Authorization",
             $"Basic {Convert.ToBase64String(Encoding.UTF8.GetBytes($"riot:{Constants.LPassword}"))}"
         );
-        var response = await client
-            .ExecuteGetAsync<EntitlementsResponse>(request)
-            .ConfigureAwait(false);
-        if (!response.IsSuccessful)
+        try
         {
-            Constants.Log.Error("LocalLoginAsync Failed");
-            return false;
+            var response = await client
+                .ExecuteGetAsync<EntitlementsResponse>(request)
+                .ConfigureAwait(false);
+            return response.IsSuccessful ? response.Data : null;
         }
-
-        Constants.AccessToken = response.Data.AccessToken;
-        Constants.EntitlementToken = response.Data.Token;
-        Constants.Ppuuid = response.Data.Subject;
-        Constants.Log.Information("Logged in as {Ppuuid}", Constants.Ppuuid);
-        return true;
+        catch (Exception e)
+        {
+            Constants.Log.Warning("The game's sign-in couldn't be read: {Message}", e.Message);
+            return null;
+        }
     }
 
     public static async Task LocalRegionAsync()

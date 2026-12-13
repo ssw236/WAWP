@@ -5,7 +5,7 @@
 	xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
 	xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
 	xmlns:p="clr-namespace:WAWP.Properties"
-	xmlns:fa="http://schemas.fontawesome.com/icons/fonts"
+	xmlns:ic="clr-namespace:WAWP.Controls"
 	xmlns:converters="clr-namespace:WAWP.Converters"
 	x:Name="Self"
 	d:DesignHeight="50"
@@ -75,6 +75,20 @@
 					<ColumnDefinition Width="{StaticResource Col.Last5}" />
 					<ColumnDefinition Width="{StaticResource Col.Skins}" />
 				</Grid.ColumnDefinitions>
+
+				<!-- Lights the row up under the mouse, to follow it across the table. -->
+				<Border Grid.ColumnSpan="11" CornerRadius="5" IsHitTestVisible="False">
+					<Border.Style>
+						<Style TargetType="Border">
+							<Setter Property="Background" Value="Transparent" />
+							<Style.Triggers>
+								<DataTrigger Binding="{Binding IsMouseOver, ElementName=Row}" Value="True">
+									<Setter Property="Background" Value="#0AFFFFFF" />
+								</DataTrigger>
+							</Style.Triggers>
+						</Style>
+					</Border.Style>
+				</Border>
 
 				<!-- Players who queued together share a colour: it tints their rows and marks
 				     their left edge. -->
@@ -160,7 +174,7 @@
 										</Style.Triggers>
 									</Style>
 								</Border.Style>
-								<fa:ImageAwesome Margin="4" Icon="Solid_ClockRotateLeft" PrimaryColor="#0B0C10" />
+								<ic:Icon Stretch="True" Margin="4" Kind="ClockRotateLeft" Foreground="#0B0C10" />
 							</Border>
 							<Border Background="{StaticResource Warn}"
 							        ToolTip="{Binding PlayerCell.SmurfHint, ElementName=Self}">
@@ -173,7 +187,7 @@
 										</Style.Triggers>
 									</Style>
 								</Border.Style>
-								<fa:ImageAwesome Margin="3.5" Icon="Solid_UserSecret" PrimaryColor="#0B0C10" />
+								<ic:Icon Stretch="True" Margin="3.5" Kind="UserSecret" Foreground="#0B0C10" />
 							</Border>
 						</StackPanel>
 					</StackPanel>
@@ -301,11 +315,59 @@
 							</DataTemplate>
 						</ItemsControl.ItemTemplate>
 					</ItemsControl>
-					<!-- "Loading…", "No matches in this mode" or "Couldn't load matches". -->
+					<!-- While they load: five faint pills where the matches will be, gently pulsing. -->
+					<StackPanel x:Name="Last5Loading" Orientation="Horizontal" IsHitTestVisible="False">
+						<StackPanel.Resources>
+							<Style TargetType="Border">
+								<Setter Property="Width" Value="42" />
+								<Setter Property="Height" Value="24" />
+								<Setter Property="Margin" Value="0,0,4,0" />
+								<Setter Property="CornerRadius" Value="5" />
+								<Setter Property="Background" Value="{StaticResource Raised}" />
+							</Style>
+						</StackPanel.Resources>
+						<StackPanel.Style>
+							<Style TargetType="StackPanel">
+								<Setter Property="Visibility" Value="Collapsed" />
+								<Style.Triggers>
+									<DataTrigger Binding="{Binding PlayerCell.RecentStats.Status, ElementName=Self}" Value="Loading…">
+										<Setter Property="Visibility" Value="Visible" />
+										<DataTrigger.EnterActions>
+											<BeginStoryboard x:Name="Pulse">
+												<Storyboard>
+													<DoubleAnimation Storyboard.TargetProperty="Opacity" From="1" To="0.45"
+													                 Duration="0:0:0.8" AutoReverse="True" RepeatBehavior="Forever" />
+												</Storyboard>
+											</BeginStoryboard>
+										</DataTrigger.EnterActions>
+										<DataTrigger.ExitActions>
+											<StopStoryboard BeginStoryboardName="Pulse" />
+										</DataTrigger.ExitActions>
+									</DataTrigger>
+								</Style.Triggers>
+							</Style>
+						</StackPanel.Style>
+						<Border />
+						<Border />
+						<Border />
+						<Border />
+						<Border />
+					</StackPanel>
+					<!-- "No matches in this mode" or "Couldn't load matches". -->
 					<TextBlock x:Name="Last5Status" Margin="0,0,10,0" VerticalAlignment="Center" FontSize="12.5"
 					           Foreground="{StaticResource Text3}" TextTrimming="CharacterEllipsis"
 					           Text="{Binding PlayerCell.RecentStats.Status, ElementName=Self}"
-					           ToolTip="{Binding PlayerCell.RecentStats.Status, ElementName=Self}" />
+					           ToolTip="{Binding PlayerCell.RecentStats.Status, ElementName=Self}">
+						<TextBlock.Style>
+							<Style TargetType="TextBlock">
+								<Style.Triggers>
+									<DataTrigger Binding="{Binding PlayerCell.RecentStats.Status, ElementName=Self}" Value="Loading…">
+										<Setter Property="Visibility" Value="Collapsed" />
+									</DataTrigger>
+								</Style.Triggers>
+							</Style>
+						</TextBlock.Style>
+					</TextBlock>
 				</Grid>
 
 				<!-- Their Vandal and Phantom; click for the rest of their skins. -->

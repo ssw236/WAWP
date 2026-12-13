@@ -1,4 +1,7 @@
-﻿using System.Windows;
+﻿using System;
+using System.Runtime.InteropServices;
+using System.Windows;
+using System.Windows.Interop;
 using CommunityToolkit.Mvvm.DependencyInjection;
 using WAWP.ViewModels;
 
@@ -11,6 +14,7 @@ public partial class MainWindow : Window
         InitializeComponent();
         DataContext = Ioc.Default.GetRequiredService<MainViewModel>();
         ((App)Application.Current).WindowPlace.Register(this);
+        SourceInitialized += (_, _) => DarkTitleBar(new WindowInteropHelper(this).Handle);
     }
 
     // Closing hides WAWP to the tray when that's turned on in its settings.
@@ -19,5 +23,30 @@ public partial class MainWindow : Window
         if (Helpers.Tray.CloseToTray(this))
             e.Cancel = true;
         base.OnClosing(e);
+    }
+
+    [DllImport("dwmapi.dll")]
+    private static extern int DwmSetWindowAttribute(IntPtr hwnd, int attribute, ref int value, int size);
+
+    private const int UseImmersiveDarkMode = 20;
+    private const int CaptionColor = 35;
+
+    // The window's title bar in WAWP's own dark colours instead of the white of light mode.
+    // Windows 10 (since 20H1) draws it dark; Windows 11 also takes the colour of the page.
+    // Older Windows ignore both, and keep the usual title bar.
+    private static void DarkTitleBar(IntPtr window)
+    {
+        try
+        {
+            var on = 1;
+            DwmSetWindowAttribute(window, UseImmersiveDarkMode, ref on, sizeof(int));
+            // COLORREF is 0x00BBGGRR: #0A0B10.
+            var colour = 0x00100B0A;
+            DwmSetWindowAttribute(window, CaptionColor, ref colour, sizeof(int));
+        }
+        catch (Exception e)
+        {
+            Helpers.Constants.Log?.Warning("Dark title bar not available: {Message}", e.Message);
+        }
     }
 }

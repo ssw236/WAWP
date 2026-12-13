@@ -7,7 +7,7 @@
              xmlns:viewmodels="clr-namespace:WAWP.ViewModels"
              xmlns:i="http://schemas.microsoft.com/xaml/behaviors"
              xmlns:converters="clr-namespace:WAWP.Converters"
-             xmlns:fa="http://schemas.fontawesome.com/icons/fonts"
+             xmlns:ic="clr-namespace:WAWP.Controls"
              xmlns:p="clr-namespace:WAWP.Properties"
 	xmlns:h="clr-namespace:WAWP.Helpers"
              d:DataContext="{d:DesignInstance Type=viewmodels:MatchViewModel}"
@@ -87,7 +87,7 @@
 					<DockPanel Height="38" Margin="8,6,8,0" VerticalAlignment="Top">
 						<Button x:Name="GoHome" Style="{StaticResource IconButton}" ToolTip="Back to the lobby"
 						        Command="{Binding DataContext.NavigateHomeCommand, RelativeSource={RelativeSource AncestorType=Window}}">
-							<fa:FontAwesome Icon="Solid_ArrowLeft" />
+							<ic:Icon Kind="ArrowLeft" />
 						</Button>
 
 						<!-- What WAWP is doing, and its buttons, on a dark strip so they read over any map. -->
@@ -107,8 +107,8 @@
 										</Style>
 									</Border.Style>
 									<StackPanel Orientation="Horizontal">
-										<fa:FontAwesome Margin="0,0,7,0" VerticalAlignment="Center" FontSize="12"
-										                Foreground="{StaticResource Warn}" Icon="Solid_HourglassHalf" />
+										<ic:Icon Margin="0,0,7,0" VerticalAlignment="Center" FontSize="12"
+										                Foreground="{StaticResource Warn}" Kind="HourglassHalf" />
 										<TextBlock x:Name="RateLimitText" Style="{StaticResource Quiet}" FontWeight="SemiBold"
 										           Foreground="{StaticResource Warn}" Text="{Binding RateLimitNotice}" />
 									</StackPanel>
@@ -120,7 +120,7 @@
 								        IsEnabled="{Binding Path=Overlay.IsBusy, Converter={StaticResource InverseBooleanConverter}}"
 								        Command="{Binding GetMatchInfoCommand}">
 									<StackPanel Margin="10,0" Orientation="Horizontal">
-										<fa:FontAwesome VerticalAlignment="Center" Icon="Solid_Rotate" />
+										<ic:Icon VerticalAlignment="Center" Kind="Rotate" />
 										<TextBlock x:Name="Countdown" MinWidth="30" Margin="8,0,0,0" FontFamily="{StaticResource Ui}"
 										           FontSize="13" VerticalAlignment="Center" Text="{Binding RefreshTime}" />
 									</StackPanel>
@@ -134,11 +134,11 @@
 											<i:InvokeCommandAction Command="{Binding Path=PassiveLoadAsyncCommand}" />
 										</i:EventTrigger>
 									</i:Interaction.Triggers>
-									<fa:FontAwesome Icon="Solid_Pause" />
+									<ic:Icon Kind="Pause" />
 								</ToggleButton>
 								<Button Style="{StaticResource IconButton}" ToolTip="{x:Static p:Resources.SettingsTitle}"
 								        Command="{Binding DataContext.NavigateSettingsCommand, RelativeSource={RelativeSource AncestorType=Window}}">
-									<fa:FontAwesome Icon="Solid_Gear" />
+									<ic:Icon Kind="Gear" />
 								</Button>
 							</StackPanel>
 						</Border>
@@ -193,18 +193,18 @@
 										</Style>
 									</Border.Style>
 									<StackPanel Orientation="Horizontal">
-										<fa:FontAwesome Margin="0,0,7,0" VerticalAlignment="Center" FontSize="11.5">
-											<fa:FontAwesome.Style>
-												<Style TargetType="fa:FontAwesome">
-													<Setter Property="Icon" Value="Solid_ShieldHalved" />
+										<ic:Icon Margin="0,0,7,0" VerticalAlignment="Center" FontSize="11.5">
+											<ic:Icon.Style>
+												<Style TargetType="ic:Icon">
+													<Setter Property="Kind" Value="ShieldHalved" />
 													<Style.Triggers>
 														<DataTrigger Binding="{Binding Path=Match.Side}" Value="Attacking">
-															<Setter Property="Icon" Value="Solid_Bomb" />
+															<Setter Property="Kind" Value="Bomb" />
 														</DataTrigger>
 													</Style.Triggers>
 												</Style>
-											</fa:FontAwesome.Style>
-										</fa:FontAwesome>
+											</ic:Icon.Style>
+										</ic:Icon>
 										<TextBlock x:Name="SideName" FontFamily="{StaticResource Ui}" FontSize="12.5" FontWeight="SemiBold"
 										           VerticalAlignment="Center" Text="{Binding Path=Match.Side}" />
 									</StackPanel>
@@ -251,28 +251,28 @@
 					<StackPanel Orientation="Horizontal"
 					            Visibility="{Binding BadgeLegend.WithYou, Converter={StaticResource BooleanToVisibilityConverter}}">
 						<Border Style="{StaticResource Mark}" Background="{StaticResource Win}">
-							<fa:ImageAwesome Margin="3.5" Icon="Solid_ClockRotateLeft" PrimaryColor="#0B0C10" />
+							<ic:Icon Stretch="True" Margin="3.5" Kind="ClockRotateLeft" Foreground="#0B0C10" />
 						</Border>
 						<TextBlock Style="{StaticResource Meaning}" Text="On your team before" />
 					</StackPanel>
 					<StackPanel Orientation="Horizontal"
 					            Visibility="{Binding BadgeLegend.AgainstYou, Converter={StaticResource BooleanToVisibilityConverter}}">
 						<Border Style="{StaticResource Mark}" Background="{StaticResource Danger}">
-							<fa:ImageAwesome Margin="3.5" Icon="Solid_ClockRotateLeft" PrimaryColor="#0B0C10" />
+							<ic:Icon Stretch="True" Margin="3.5" Kind="ClockRotateLeft" Foreground="#0B0C10" />
 						</Border>
 						<TextBlock Style="{StaticResource Meaning}" Text="Against you before" />
 					</StackPanel>
 					<StackPanel Orientation="Horizontal"
 					            Visibility="{Binding BadgeLegend.SideUnknown, Converter={StaticResource BooleanToVisibilityConverter}}">
 						<Border Style="{StaticResource Mark}" Background="{StaticResource Accent}">
-							<fa:ImageAwesome Margin="3.5" Icon="Solid_ClockRotateLeft" PrimaryColor="#0B0C10" />
+							<ic:Icon Stretch="True" Margin="3.5" Kind="ClockRotateLeft" Foreground="#0B0C10" />
 						</Border>
 						<TextBlock Style="{StaticResource Meaning}" Text="In a recent match of yours" />
 					</StackPanel>
 					<StackPanel Orientation="Horizontal"
 					            Visibility="{Binding BadgeLegend.Smurf, Converter={StaticResource BooleanToVisibilityConverter}}">
 						<Border Style="{StaticResource Mark}" Background="{StaticResource Warn}">
-							<fa:ImageAwesome Margin="3" Icon="Solid_UserSecret" PrimaryColor="#0B0C10" />
+							<ic:Icon Stretch="True" Margin="3" Kind="UserSecret" Foreground="#0B0C10" />
 						</Border>
 						<TextBlock Style="{StaticResource Meaning}" Text="Possible smurf (a guess)" />
 					</StackPanel>
