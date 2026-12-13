@@ -2,7 +2,8 @@ name: Semver
 
 on:
   # Every push to main runs the checks. A release (version bump, tag, build) is made only when
-  # asked: with the Run workflow button on GitHub, or a pushed commit whose message has [release].
+  # asked: with the Run workflow button on GitHub, or a pushed commit whose message starts with
+  # "release:" (only the start counts, so a commit that just mentions releasing doesn't make one).
   push:
     branches: [main]
   workflow_dispatch:
@@ -17,7 +18,7 @@ jobs:
     uses: ./.github/workflows/checks.yml
   bump:
     needs: checks
-    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[release]')
+    if: github.event_name == 'workflow_dispatch' || startsWith(github.event.head_commit.message, 'release:')
     runs-on: ubuntu-latest
     outputs:
       next: ${{ steps.semver.outputs.next }}
