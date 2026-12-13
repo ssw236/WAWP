@@ -49,6 +49,36 @@ public static class Layout
         RenderLobby(output, "lobby-waiting-1536x754", 1536, 754, 0);
         RenderSettings(output, "settings-1536x754", 1536, 754);
         RenderSettings(output, "settings-1200x650", 1200, 650);
+        RenderDetails(output, "match-details");
+    }
+
+    // What clicking a player opens: their last 5 matches, one per line, every figure showing in
+    // full.
+    private static void RenderDetails(string output, string name)
+    {
+        var player = SamplePlayers("LAST 5 RANKED", showRr: true)[0];
+        var details = new RecentMatchesPanel(player);
+        const int width = 720, height = 520;
+        var host = LaidOut(details, width, height);
+        var matches = (ItemsControl)details.FindName("Matches");
+        var lines = matches is null
+            ? 0
+            : Enumerable.Range(0, matches.Items.Count)
+                .Count(i => matches.ItemContainerGenerator.ContainerFromIndex(i) is FrameworkElement { ActualHeight: > 0 });
+        Program.Check($"{name}: all 5 matches show, one per line", lines == 5, $"{lines} shown");
+        var cut = Descendants(details)
+            .OfType<TextBlock>()
+            .Where(t => t.ActualWidth > 0 && t.TextWrapping == TextWrapping.NoWrap && NaturalWidth(t) > t.ActualWidth + 1)
+            .Select(t => t.Text)
+            .ToList();
+        Program.Check($"{name}: nothing in it is cut off", cut.Count == 0, string.Join("; ", cut.Take(3)));
+        var panel = On(details, (FrameworkElement)VisualTreeHelper.GetChild(details, 0));
+        Program.Check(
+            $"{name}: it fits in a small window",
+            panel.Right <= width + Slack && panel.Bottom <= height + Slack,
+            $"{panel.Width:0}x{panel.Height:0}"
+        );
+        Save(output, name, host, width, height);
     }
 
     // The lobby: your party as a table, each with their last 5 ranked matches as in a match, or
@@ -615,6 +645,13 @@ public static class Layout
                         ResultColour = won ? "#2FD0A0" : "#F2545B",
                         ResultLetter = won ? "W" : "L",
                         Tooltip = "Haven · Win 13-9",
+                        AgentName = SampleFiles.AgentNames[(i + m * 3) % SampleFiles.Agents],
+                        Map = new[] { "Haven", "Ascent", "Lotus", "Sunset", "Bind" }[m % 5],
+                        Result = won ? "Win" : "Loss",
+                        Score = won ? "13-9" : "10-13",
+                        Acs = (180 + (i * 31 + m * 17) % 140).ToString(),
+                        Headshots = $"{14 + (i * 7 + m * 3) % 22}%",
+                        When = $"{1 + m * 5}h ago",
                         Rr = showRr ? (won ? "+18" : "-15") : null
                     };
                 })

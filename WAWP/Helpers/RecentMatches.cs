@@ -424,6 +424,17 @@ public static class RecentMatches
         }
     }
 
+    // How long ago a match was played, e.g. "3h ago" or "2d ago".
+    public static string Ago(DateTimeOffset start)
+    {
+        if (start == default)
+            return "";
+        var since = DateTimeOffset.UtcNow - start;
+        return since.TotalMinutes < 60 ? $"{Math.Max(1, (int)since.TotalMinutes)}m ago"
+            : since.TotalHours < 24 ? $"{(int)since.TotalHours}h ago"
+            : $"{(int)since.TotalDays}d ago";
+    }
+
     private static RecentStatsData Build(Guid puuid, IEnumerable<MatchSummary> matches)
     {
         LoadNames();
@@ -481,6 +492,13 @@ public static class RecentMatches
                     Kda = $"{me.Kills}/{me.Deaths}/{me.Assists}",
                     ResultColour = won ? "#2FD0A0" : lost ? "#F2545B" : "#5C606B",
                     ResultLetter = won ? "W" : lost ? "L" : "D",
+                    AgentName = agent,
+                    Map = map,
+                    Result = result,
+                    Score = team is null ? "" : $"{team.RoundsWon}-{otherRounds}",
+                    Acs = me.Rounds > 0 ? (me.Score / me.Rounds).ToString(CultureInfo.InvariantCulture) : "-",
+                    Headshots = shots > 0 ? $"{100 * me.Headshots / shots}%" : "-",
+                    When = Ago(game.Start),
                     Tooltip = string.Join(" · ", parts)
                 }
             );

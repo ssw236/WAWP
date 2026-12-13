@@ -56,6 +56,10 @@
 		<Border
 			x:Name="Row"
 			Height="46"
+			Cursor="Hand"
+			ToolTip="Click for their last 5 matches"
+			ToolTipService.InitialShowDelay="900"
+			MouseLeftButtonUp="RowClicked"
 			Visibility="{Binding PlayerCell.Active, ElementName=Self}"
 			Background="{Binding PlayerCell.PlayerUiData.BackgroundColour, ElementName=Self}"
 			CornerRadius="5"
