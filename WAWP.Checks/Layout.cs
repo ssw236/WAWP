@@ -515,7 +515,7 @@ public static class Layout
                 $"{l.Height:0}px tall"
             );
             var labels = Descendants(legend).OfType<TextBlock>().Where(t => t.ActualWidth > 0).Select(t => t.Text).ToList();
-            var expected = new[] { "On your team before", "Against you before", "Possible smurf (a guess)", "Hover a badge for details" }
+            var expected = new[] { "On your team before", "Against you before", "Possible smurf", "Hover a badge for details" }
                 .Where(text => variant != Variant.AgentSelect || text != "Against you before");
             Program.Check(
                 $"{name}: the line lists only this match's badges",
@@ -749,7 +749,7 @@ public static class Layout
                         _ => null
                     },
                     SmurfHint = i is 1 or 6
-                        ? "Possible smurf (a guess): level 25, Diamond 2, K/D 1.80 in their last 5"
+                        ? "Possible smurf: level 25, Diamond 2, K/D 1.80 in their last 5"
                         : null
                 }
             );

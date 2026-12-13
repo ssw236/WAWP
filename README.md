@@ -20,7 +20,7 @@ For everyone in your match, and for your party while you're in the lobby:
 - **This act:** wins and losses, and the win rate
 - **Form:** K/D, headshot % and ACS, plus the last five games as the agent played and the RR won or lost. Click a player for the map, score, K/D/A, ACS and headshots of each one
 - **Parties:** who queued together, shown as a coloured edge on their rows
-- **Badges:** players you've had on your team or against you before, and a guess at who might be smurfing
+- **Badges:** players you've had on your team or against you before, and possible smurfs (a fresh account with a good K/D and few paid skins, or a new account with a high rank, aim or win rate)
 - **Skins:** each player's Vandal and Phantom
 - **Names:** tracker.gg links for you, your party and anyone who shows their name. Players who hide their name stay hidden.
 

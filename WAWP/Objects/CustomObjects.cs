@@ -93,6 +93,9 @@ public partial class SeasonData
 [INotifyPropertyChanged]
 public partial class SkinData
 {
+    // How many of their weapons have a paid skin on (not the default); null when unknown.
+    public int? PaidSkins { get; init; }
+
     [ObservableProperty]
     private Uri _banditImage;
 

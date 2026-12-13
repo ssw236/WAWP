@@ -274,7 +274,7 @@
 						<Border Style="{StaticResource Mark}" Background="{StaticResource Warn}">
 							<ic:Icon Stretch="True" Margin="3" Kind="UserSecret" Foreground="#0B0C10" />
 						</Border>
-						<TextBlock Style="{StaticResource Meaning}" Text="Possible smurf (a guess)" />
+						<TextBlock Style="{StaticResource Meaning}" Text="Possible smurf" />
 					</StackPanel>
 					<TextBlock Style="{StaticResource Meaning}" Foreground="{StaticResource Text3}" Text="Hover a badge for details" />
 				</StackPanel>
