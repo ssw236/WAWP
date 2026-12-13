@@ -257,6 +257,25 @@ public class ValApiCards
     public string AssetPath { get; set; }
 }
 
+public class ValApiTitlesResponse
+{
+    [JsonPropertyName("status")]
+    public int Status { get; set; }
+
+    [JsonPropertyName("data")]
+    public ValApiTitle[] Data { get; set; }
+}
+
+public class ValApiTitle
+{
+    [JsonPropertyName("uuid")]
+    public Guid Uuid { get; set; }
+
+    // e.g. "Cringe"; empty for the "no title" title.
+    [JsonPropertyName("titleText")]
+    public string TitleText { get; set; }
+}
+
 public class ValApiSpraysResponse
 {
     [JsonPropertyName("status")]

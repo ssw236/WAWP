@@ -1,0 +1,320 @@
+<UserControl
+	x:Class="WAWP.Controls.PartyCard"
+	xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+	xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+	xmlns:p="clr-namespace:WAWP.Properties"
+	xmlns:converters="clr-namespace:WAWP.Converters"
+	x:Name="Self"
+	Width="236">
+	<!-- One party member as a tall card, laid out like the game's lobby. Their player card art
+	     fills the card and fades into the dark, with their level on top. Lower down: their name and
+	     title, their rank, their act and last-5 figures, and their last 5 ranked as the agent they
+	     played with the RR it gave. -->
+	<UserControl.Resources>
+		<converters:TitleCaseConverter x:Key="TitleCase" />
+		<BooleanToVisibilityConverter x:Key="ShownIfTrue" />
+		<Style x:Key="NameLink" TargetType="Hyperlink">
+			<Setter Property="Foreground" Value="{StaticResource Text}" />
+			<Setter Property="TextDecorations" Value="{x:Null}" />
+			<Style.Triggers>
+				<Trigger Property="IsMouseOver" Value="True">
+					<Setter Property="Foreground" Value="{StaticResource Link}" />
+				</Trigger>
+			</Style.Triggers>
+		</Style>
+		<!-- A small caption, e.g. "K/D" under its figure. -->
+		<Style x:Key="Caption" TargetType="TextBlock">
+			<Setter Property="FontSize" Value="10.5" />
+			<Setter Property="FontWeight" Value="SemiBold" />
+			<Setter Property="Foreground" Value="{StaticResource Text3}" />
+		</Style>
+		<Style x:Key="Figure" TargetType="TextBlock">
+			<Setter Property="FontSize" Value="15" />
+			<Setter Property="FontWeight" Value="Bold" />
+			<Setter Property="HorizontalAlignment" Value="Center" />
+		</Style>
+		<Style x:Key="PastRank" TargetType="Image">
+			<Setter Property="Width" Value="18" />
+			<Setter Property="Height" Value="18" />
+			<Setter Property="Margin" Value="4,0,0,0" />
+			<Setter Property="RenderOptions.BitmapScalingMode" Value="HighQuality" />
+		</Style>
+		<!-- Readable over any art. -->
+		<DropShadowEffect x:Key="Lift" BlurRadius="10" ShadowDepth="0" Opacity="0.85" Color="#000000" />
+	</UserControl.Resources>
+
+	<Grid>
+	<Border x:Name="Card" CornerRadius="14" BorderThickness="1" Background="{StaticResource SurfaceSolid}"
+	        Cursor="Hand" MouseLeftButtonUp="CardClicked"
+	        TextElement.FontFamily="{StaticResource Ui}" TextElement.Foreground="{StaticResource Text}">
+		<Border.Style>
+			<Style TargetType="Border">
+				<Setter Property="BorderBrush" Value="{StaticResource GlassEdge}" />
+				<Style.Triggers>
+					<!-- Your own card has an edge in your colour. -->
+					<DataTrigger Binding="{Binding Player.PlayerUiData.IsYou, ElementName=Self}" Value="True">
+						<Setter Property="BorderBrush" Value="{StaticResource Accent}" />
+					</DataTrigger>
+				</Style.Triggers>
+			</Style>
+		</Border.Style>
+		<Grid>
+			<!-- The art, filling the card from the top and fading into it. -->
+			<Border CornerRadius="13">
+				<Border.Background>
+					<ImageBrush Stretch="UniformToFill" AlignmentY="Top" RenderOptions.BitmapScalingMode="HighQuality"
+					            ImageSource="{Binding Player.IdentityData.Art, ElementName=Self, TargetNullValue={x:Null}}" />
+				</Border.Background>
+			</Border>
+			<Border CornerRadius="13">
+				<Border.Background>
+					<LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+						<GradientStop Offset="0" Color="#00101219" />
+						<GradientStop Offset="0.18" Color="#00101219" />
+						<GradientStop Offset="0.42" Color="#D9101219" />
+						<GradientStop Offset="0.56" Color="#F714161D" />
+						<GradientStop Offset="1" Color="#FF14161D" />
+					</LinearGradientBrush>
+				</Border.Background>
+			</Border>
+
+			<StackPanel Margin="14,12,14,14">
+				<!-- On top: "You" on your card, and the account level in the middle. -->
+				<Grid Height="24">
+					<Border x:Name="You" Padding="7,2,7,3" HorizontalAlignment="Left" VerticalAlignment="Center"
+					        CornerRadius="5" Background="{StaticResource Accent}"
+					        Visibility="{Binding Player.PlayerUiData.IsYou, ElementName=Self, Converter={StaticResource ShownIfTrue}, FallbackValue=Collapsed}">
+						<TextBlock FontSize="11" FontWeight="Bold" Foreground="{StaticResource OnColour}" Text="You" />
+					</Border>
+					<Border x:Name="Level" Padding="10,2,10,3" HorizontalAlignment="Center" VerticalAlignment="Center"
+					        CornerRadius="5" Background="#CC0B0C10" BorderBrush="#4DFFFFFF" BorderThickness="1"
+					        ToolTip="Account level">
+						<TextBlock FontSize="12.5" FontWeight="SemiBold" Text="{Binding Player.AccountLevel, ElementName=Self}" />
+					</Border>
+				</Grid>
+
+				<!-- Room for the art to show. -->
+				<Border Height="132" />
+
+				<!-- Name and title. -->
+				<StackPanel x:Name="NameBlock" Effect="{StaticResource Lift}">
+					<TextBlock x:Name="LinkedName" HorizontalAlignment="Center" FontSize="17" FontWeight="Bold"
+					           TextTrimming="CharacterEllipsis" ToolTip="{x:Static p:Resources.TrackerToolTip}">
+						<TextBlock.Style>
+							<Style TargetType="TextBlock">
+								<Style.Triggers>
+									<DataTrigger Binding="{Binding Player.IgnData.TrackerUri, ElementName=Self}" Value="{x:Null}">
+										<Setter Property="Visibility" Value="Collapsed" />
+									</DataTrigger>
+								</Style.Triggers>
+							</Style>
+						</TextBlock.Style>
+						<Hyperlink Style="{StaticResource NameLink}"
+						           NavigateUri="{Binding Player.IgnData.TrackerUri, ElementName=Self}"
+						           RequestNavigate="HandleLinkClick">
+							<Run Text="{Binding Player.IgnData.NamePart, ElementName=Self, Mode=OneWay}" /><Run
+								Style="{StaticResource NameTag}"
+								Text="{Binding Player.IgnData.TagPart, ElementName=Self, Mode=OneWay}" />
+						</Hyperlink>
+					</TextBlock>
+					<TextBlock x:Name="PlainName" HorizontalAlignment="Center" FontSize="17" FontWeight="Bold"
+					           TextTrimming="CharacterEllipsis">
+						<TextBlock.Style>
+							<Style TargetType="TextBlock">
+								<Setter Property="Visibility" Value="Collapsed" />
+								<Setter Property="Text" Value="{Binding Player.IgnData.PlainName, ElementName=Self}" />
+								<Style.Triggers>
+									<DataTrigger Binding="{Binding Player.IgnData.TrackerUri, ElementName=Self}" Value="{x:Null}">
+										<Setter Property="Visibility" Value="Visible" />
+									</DataTrigger>
+									<DataTrigger Binding="{Binding Player.IgnData.Hidden, ElementName=Self}" Value="True">
+										<Setter Property="Text" Value="Name hidden" />
+										<Setter Property="FontWeight" Value="Normal" />
+										<Setter Property="Foreground" Value="{StaticResource Text2}" />
+									</DataTrigger>
+								</Style.Triggers>
+							</Style>
+						</TextBlock.Style>
+					</TextBlock>
+					<!-- Keeps its line when they show no title, so every card lines up. -->
+					<TextBlock x:Name="PlayerTitle" HorizontalAlignment="Center" FontSize="12" Foreground="{StaticResource Text2}"
+					           Text="{Binding Player.IdentityData.Title, ElementName=Self}" />
+				</StackPanel>
+
+				<!-- Rank this act: the icon, then its name and RR. -->
+				<StackPanel x:Name="Rank" Margin="0,14,0,0" HorizontalAlignment="Center" Orientation="Horizontal"
+				            Background="Transparent">
+					<Image Width="46" Height="46" RenderOptions.BitmapScalingMode="HighQuality"
+					       Source="{Binding Player.RankData.RankImages[0], ElementName=Self}" />
+					<StackPanel Margin="10,0,0,0" VerticalAlignment="Center">
+						<TextBlock FontSize="16" FontWeight="Bold"
+						           Text="{Binding Player.RankData.RankNames[0], ElementName=Self, Converter={StaticResource TitleCase}}" />
+						<TextBlock FontSize="12" Foreground="{StaticResource Text2}">
+							<TextBlock.Style>
+								<Style TargetType="TextBlock">
+									<Style.Triggers>
+										<DataTrigger Binding="{Binding Player.RankData.Tiers[0], ElementName=Self}" Value="0">
+											<Setter Property="Visibility" Value="Collapsed" />
+										</DataTrigger>
+									</Style.Triggers>
+								</Style>
+							</TextBlock.Style>
+							<Run Text="{Binding Player.RankData.Rr, ElementName=Self, Mode=OneWay}" />
+							<Run Text="RR" />
+						</TextBlock>
+					</StackPanel>
+				</StackPanel>
+
+				<!-- Peak, then the three acts before this one. -->
+				<Grid Margin="0,14,0,0" Height="20">
+					<StackPanel x:Name="Peak" HorizontalAlignment="Left" Orientation="Horizontal" Background="Transparent"
+					            ToolTip="{Binding Player.RankData.PeakTooltip, ElementName=Self}">
+						<TextBlock Margin="0,0,6,0" VerticalAlignment="Center" Style="{StaticResource Caption}" Text="PEAK" />
+						<Image Width="18" Height="18" RenderOptions.BitmapScalingMode="HighQuality"
+						       Source="{Binding Player.RankData.PeakImage, ElementName=Self}" />
+						<TextBlock Margin="5,0,0,0" VerticalAlignment="Center" FontSize="12" Foreground="{StaticResource Text2}"
+						           Text="{Binding Player.RankData.PeakName, ElementName=Self, Converter={StaticResource TitleCase}}" />
+					</StackPanel>
+					<StackPanel x:Name="Past" HorizontalAlignment="Right" Orientation="Horizontal" ToolTip="Past acts, newest first">
+						<Image Source="{Binding Player.RankData.RankImages[1], ElementName=Self}">
+							<Image.Style>
+								<Style TargetType="Image" BasedOn="{StaticResource PastRank}">
+									<Style.Triggers>
+										<DataTrigger Binding="{Binding Player.RankData.Tiers[1], ElementName=Self}" Value="0">
+											<Setter Property="Opacity" Value="0.3" />
+										</DataTrigger>
+									</Style.Triggers>
+								</Style>
+							</Image.Style>
+						</Image>
+						<Image Source="{Binding Player.RankData.RankImages[2], ElementName=Self}">
+							<Image.Style>
+								<Style TargetType="Image" BasedOn="{StaticResource PastRank}">
+									<Style.Triggers>
+										<DataTrigger Binding="{Binding Player.RankData.Tiers[2], ElementName=Self}" Value="0">
+											<Setter Property="Opacity" Value="0.3" />
+										</DataTrigger>
+									</Style.Triggers>
+								</Style>
+							</Image.Style>
+						</Image>
+						<Image Source="{Binding Player.RankData.RankImages[3], ElementName=Self}">
+							<Image.Style>
+								<Style TargetType="Image" BasedOn="{StaticResource PastRank}">
+									<Style.Triggers>
+										<DataTrigger Binding="{Binding Player.RankData.Tiers[3], ElementName=Self}" Value="0">
+											<Setter Property="Opacity" Value="0.3" />
+										</DataTrigger>
+									</Style.Triggers>
+								</Style>
+							</Image.Style>
+						</Image>
+					</StackPanel>
+				</Grid>
+
+				<!-- This act's wins and losses; K/D, headshots and combat score over their last 5. -->
+				<Border Margin="0,12,0,0" Padding="0,8" CornerRadius="8" Background="#0DFFFFFF">
+					<UniformGrid x:Name="Figures" Columns="4">
+						<StackPanel Background="Transparent" ToolTip="{Binding Player.RankData.WinRateTooltip, ElementName=Self}">
+							<TextBlock Style="{StaticResource Figure}"
+							           Text="{Binding Player.RankData.ActRecord, ElementName=Self, TargetNullValue=–, FallbackValue=–}" />
+							<TextBlock HorizontalAlignment="Center" Style="{StaticResource Caption}" Text="ACT" />
+						</StackPanel>
+						<StackPanel>
+							<TextBlock Style="{StaticResource Figure}" Text="{Binding Player.RecentStats.Kd, ElementName=Self, FallbackValue=–}" />
+							<TextBlock HorizontalAlignment="Center" Style="{StaticResource Caption}" Text="K/D" />
+						</StackPanel>
+						<StackPanel>
+							<TextBlock Style="{StaticResource Figure}" Text="{Binding Player.RecentStats.Headshots, ElementName=Self, FallbackValue=–}" />
+							<TextBlock HorizontalAlignment="Center" Style="{StaticResource Caption}" Text="HS%" />
+						</StackPanel>
+						<StackPanel>
+							<TextBlock Style="{StaticResource Figure}" Text="{Binding Player.RecentStats.Acs, ElementName=Self, FallbackValue=–}" />
+							<TextBlock HorizontalAlignment="Center" Style="{StaticResource Caption}" Text="ACS" />
+						</StackPanel>
+					</UniformGrid>
+				</Border>
+
+				<!-- Their last 5 ranked, newest first: the agent they played, edged in the result's
+				     colour, and the RR it gave under it. Hover one for the map, score and K/D/A. -->
+				<TextBlock Margin="0,14,0,7" Style="{StaticResource Caption}" Text="LAST 5 RANKED" />
+				<Grid x:Name="Last5" Height="58">
+					<ItemsControl ItemsSource="{Binding Player.RecentStats.Matches, ElementName=Self}">
+						<ItemsControl.ItemsPanel>
+							<ItemsPanelTemplate>
+								<UniformGrid Rows="1" Columns="5" />
+							</ItemsPanelTemplate>
+						</ItemsControl.ItemsPanel>
+						<ItemsControl.ItemTemplate>
+							<DataTemplate>
+								<StackPanel Margin="2,0" Background="Transparent" ToolTip="{Binding Tooltip}">
+									<Border Height="36" CornerRadius="7" BorderThickness="0,0,0,3" Background="#26FFFFFF"
+									        BorderBrush="{Binding ResultColour}">
+										<Image Margin="1,1,1,0" Source="{Binding AgentImage}" RenderOptions.BitmapScalingMode="HighQuality" />
+									</Border>
+									<TextBlock Margin="0,4,0,0" HorizontalAlignment="Center" FontSize="12.5" FontWeight="Bold"
+									           Foreground="{Binding ResultColour}" Text="{Binding Label}" />
+								</StackPanel>
+							</DataTemplate>
+						</ItemsControl.ItemTemplate>
+					</ItemsControl>
+					<!-- While they load: five faint tiles, gently pulsing. -->
+					<UniformGrid x:Name="Last5Loading" Rows="1" Columns="5" VerticalAlignment="Top" IsHitTestVisible="False">
+						<UniformGrid.Resources>
+							<Style TargetType="Border">
+								<Setter Property="Height" Value="36" />
+								<Setter Property="Margin" Value="2,0" />
+								<Setter Property="CornerRadius" Value="7" />
+								<Setter Property="Background" Value="{StaticResource Raised}" />
+							</Style>
+						</UniformGrid.Resources>
+						<UniformGrid.Style>
+							<Style TargetType="UniformGrid">
+								<Setter Property="Visibility" Value="Collapsed" />
+								<Style.Triggers>
+									<DataTrigger Binding="{Binding Player.RecentStats.Status, ElementName=Self}" Value="Loading…">
+										<Setter Property="Visibility" Value="Visible" />
+										<DataTrigger.EnterActions>
+											<BeginStoryboard x:Name="Pulse">
+												<Storyboard>
+													<DoubleAnimation Storyboard.TargetProperty="Opacity" From="1" To="0.45"
+													                 Duration="0:0:0.8" AutoReverse="True" RepeatBehavior="Forever" />
+												</Storyboard>
+											</BeginStoryboard>
+										</DataTrigger.EnterActions>
+										<DataTrigger.ExitActions>
+											<StopStoryboard BeginStoryboardName="Pulse" />
+										</DataTrigger.ExitActions>
+									</DataTrigger>
+								</Style.Triggers>
+							</Style>
+						</UniformGrid.Style>
+						<Border />
+						<Border />
+						<Border />
+						<Border />
+						<Border />
+					</UniformGrid>
+					<!-- "No ranked matches" or "Couldn't load matches". -->
+					<TextBlock x:Name="Last5Status" VerticalAlignment="Center" HorizontalAlignment="Center" FontSize="12"
+					           Foreground="{StaticResource Text3}" TextTrimming="CharacterEllipsis"
+					           Text="{Binding Player.RecentStats.Status, ElementName=Self}">
+						<TextBlock.Style>
+							<Style TargetType="TextBlock">
+								<Style.Triggers>
+									<DataTrigger Binding="{Binding Player.RecentStats.Status, ElementName=Self}" Value="Loading…">
+										<Setter Property="Visibility" Value="Collapsed" />
+									</DataTrigger>
+								</Style.Triggers>
+							</Style>
+						</TextBlock.Style>
+					</TextBlock>
+				</Grid>
+			</StackPanel>
+		</Grid>
+	</Border>
+	<!-- Their last 5 matches in detail, opened by clicking the card. -->
+	<Popup x:Name="popup" Placement="Center" StaysOpen="False" PopupAnimation="Fade" AllowsTransparency="True"
+	       PlacementTarget="{Binding RelativeSource={RelativeSource Mode=FindAncestor, AncestorType={x:Type Window}}}" />
+	</Grid>
+</UserControl>

@@ -25,7 +25,33 @@ public partial class HomeViewModel : ObservableObject
     private int _cycle = 3;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Lineup))]
     private List<Player> _playerList;
+
+    // The party as the game's lobby shows it: you in the middle, the others either side of you
+    // (the next to your left, then right, then outside those), and the seats left open. Each item
+    // is a Player or an OpenSeat.
+    public List<object> Lineup => ArrangeLineup(PlayerList, Constants.Ppuuid);
+
+    public const int PartySeats = 5;
+
+    public static List<object> ArrangeLineup(IReadOnlyList<Player> players, Guid you)
+    {
+        if (players is not { Count: > 0 })
+            return null;
+        // Custom game parties can be larger: then everyone in a row, you first.
+        var ordered = players
+            .OrderByDescending(p => p.PlayerUiData?.Puuid == you || p.PlayerUiData?.IsYou == true)
+            .ToList();
+        if (ordered.Count > PartySeats)
+            return ordered.Cast<object>().ToList();
+        // Seat order outward from the middle: 2 (you), 1, 3, 0, 4.
+        int[] seats = { 2, 1, 3, 0, 4 };
+        var lineup = Enumerable.Range(0, PartySeats).Select(_ => (object)new OpenSeat()).ToList();
+        for (var i = 0; i < ordered.Count; i++)
+            lineup[seats[i]] = ordered[i];
+        return lineup;
+    }
 
     [ObservableProperty]
     private string _refreshTime = "-";

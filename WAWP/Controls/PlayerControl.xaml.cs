@@ -52,6 +52,17 @@ public partial class PlayerControl : UserControl
         e.Handled = true;
     }
 
+    // A click anywhere else on the row opens their last 5 matches in detail. The name opens their
+    // profile and the skins their skins instead.
+    private void RowClicked(object sender, MouseButtonEventArgs e)
+    {
+        if (e.Handled || PlayerCell?.PlayerUiData is null || RecentMatchesPanel.OnLink(e.OriginalSource))
+            return;
+        popup.Child = new RecentMatchesPanel(PlayerCell);
+        popup.IsOpen = true;
+        e.Handled = true;
+    }
+
     private void ClosePopupEventHandlerMethod(object sender, RoutedEventArgs e)
     {
         popup.IsOpen = false;

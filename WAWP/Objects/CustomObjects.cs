@@ -45,6 +45,13 @@ public partial class IdentityData
 
     [ObservableProperty]
     private string _name;
+
+    // In the lobby: their player card's tall art, and the title they show under their name.
+    [ObservableProperty]
+    private Uri _art;
+
+    [ObservableProperty]
+    private string _title;
 }
 
 [INotifyPropertyChanged]
@@ -455,6 +462,15 @@ public partial class RecentMatch
     public string ResultLetter { get; init; } // "W", "L" or "D"
     public string Tooltip { get; init; }
 
+    // For the match details a click on a player opens.
+    public string AgentName { get; init; } // "Jett"
+    public string Map { get; init; } // "Haven"
+    public string Result { get; init; } // "Win", "Loss" or "Draw"
+    public string Score { get; init; } // "13-9", their team's rounds first
+    public string Acs { get; init; } // "245"
+    public string Headshots { get; init; } // "24%"
+    public string When { get; init; } // "3h ago"
+
     // What the match's tile says under the agent: the RR it gave, or else how it went.
     public string Label => Rr ?? ResultLetter;
 }
@@ -504,3 +520,6 @@ public partial class LoadingOverlay
     [ObservableProperty]
     private int _progress;
 }
+
+// A seat in your party nobody is in yet, shown as an empty card in the lobby.
+public sealed class OpenSeat { }
