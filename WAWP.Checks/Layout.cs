@@ -5,6 +5,8 @@ using System.IO;
 using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Data;
+using System.Windows.Documents;
 using System.Windows.Markup;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
@@ -50,6 +52,34 @@ public static class Layout
         RenderSettings(output, "settings-1536x754", 1536, 754);
         RenderSettings(output, "settings-1200x650", 1200, 650);
         RenderDetails(output, "match-details");
+    }
+
+    // A name's #tag lights up with it when hovered: its style follows the hover of the link it's
+    // in. The same lookup the style uses has to find that link, or the tag would stay grey.
+    private static void CheckTagFollowsLink(string name, FrameworkElement view)
+    {
+        var tags = Descendants(view)
+            .OfType<TextBlock>()
+            .SelectMany(t => t.Inlines.OfType<Hyperlink>())
+            .SelectMany(h => h.Inlines.OfType<Run>().Where(r => r.Style == Application.Current.Resources["NameTag"]))
+            .ToList();
+        // Bindings resolve once the dispatcher catches up, so set them all, wait, then look.
+        var expressions = tags
+            .Select(tag => BindingOperations.SetBinding(
+                tag,
+                FrameworkContentElement.TagProperty,
+                new Binding(nameof(Hyperlink.IsMouseOver)) { RelativeSource = new RelativeSource(RelativeSourceMode.FindAncestor, typeof(Hyperlink), 1) }
+            ) as BindingExpression)
+            .ToList();
+        Dispatcher.CurrentDispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
+        var found = expressions.Count(x => x?.ResolvedSource is Hyperlink);
+        foreach (var tag in tags)
+            BindingOperations.ClearBinding(tag, FrameworkContentElement.TagProperty);
+        Program.Check(
+            $"{name}: each name's tag lights up with the name when hovered",
+            tags.Count > 0 && found == tags.Count,
+            $"{found} of {tags.Count} tags follow their link"
+        );
     }
 
     // What clicking a player opens: their last 5 matches, one per line, every figure showing in
@@ -107,6 +137,7 @@ public static class Layout
         if (partySize > 0)
         {
             CheckCards(name, view, partySize);
+            CheckTagFollowsLink(name, view);
             Program.Check($"{name}: nothing says WAWP is waiting for the game", waiting is { ActualHeight: < 1 });
         }
         else
@@ -296,6 +327,7 @@ public static class Layout
         var host = LaidOut(view, width, height);
         CheckRows(name, view, variant == Variant.AgentSelect ? 5 : 10);
         CheckMatch(name, view, variant);
+        CheckTagFollowsLink(name, view);
         Save(output, name, host, width, height);
     }
 

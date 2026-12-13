@@ -55,6 +55,18 @@
 		<GridLength x:Key="Col.Last5">272</GridLength>
 		<GridLength x:Key="Col.Skins">104</GridLength>
 
+		<!-- A player's #tag after their name: quieter than the name, and lit up with it when the name
+		     is hovered (it's part of the link to their profile). -->
+		<Style x:Key="NameTag" TargetType="Run">
+			<Setter Property="FontWeight" Value="Normal" />
+			<Setter Property="Foreground" Value="{StaticResource Text3}" />
+			<Style.Triggers>
+				<DataTrigger Binding="{Binding IsMouseOver, RelativeSource={RelativeSource AncestorType=Hyperlink}}" Value="True">
+					<Setter Property="Foreground" Value="{StaticResource Link}" />
+				</DataTrigger>
+			</Style.Triggers>
+		</Style>
+
 		<!-- Text -->
 		<Style x:Key="Title" TargetType="TextBlock">
 			<Setter Property="FontFamily" Value="{StaticResource Ui}" />

@@ -113,7 +113,7 @@
 						           NavigateUri="{Binding Player.IgnData.TrackerUri, ElementName=Self}"
 						           RequestNavigate="HandleLinkClick">
 							<Run Text="{Binding Player.IgnData.NamePart, ElementName=Self, Mode=OneWay}" /><Run
-								FontWeight="Normal" Foreground="{StaticResource Text2}"
+								Style="{StaticResource NameTag}"
 								Text="{Binding Player.IgnData.TagPart, ElementName=Self, Mode=OneWay}" />
 						</Hyperlink>
 					</TextBlock>
