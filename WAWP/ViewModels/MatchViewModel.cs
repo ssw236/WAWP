@@ -414,7 +414,8 @@ public partial class MatchViewModel : ObservableObject
             stats?.KdValue,
             stats?.HeadshotPercent,
             rank?.ActWins ?? 0,
-            rank?.ActGames ?? 0
+            rank?.ActGames ?? 0,
+            player.SkinData?.PaidSkins
         );
     }
 

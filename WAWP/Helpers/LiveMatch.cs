@@ -956,6 +956,20 @@ public class LiveMatch
         var odin = Skin("63e6c2b6-4a8e-869c-3d4c-e38355226584");
         var melee = Skin("2f59173c-4bed-b6c3-2191-dea9b58be9c7");
 
+        // How many of their weapons have a paid skin on, for the smurf hint; unknown without
+        // their loadout or the skin list.
+        int? paidSkins = loadout?.Items is null || skins is null
+            ? null
+            : new[]
+            {
+                ("Classic", classic), ("Shorty", shorty), ("Frenzy", frenzy), ("Ghost", ghost),
+                ("Bandit", bandit), ("Sheriff", sheriff), ("Stinger", stinger), ("Spectre", spectre),
+                ("Bucky", bucky), ("Judge", judge), ("Bulldog", bulldog), ("Guardian", guardian),
+                ("Phantom", phantom), ("Vandal", vandal), ("Warden", warden), ("Marshal", marshal),
+                ("Outlaw", outlaw), ("Operator", operatorSkin), ("Ares", ares), ("Odin", odin),
+                ("Melee", melee)
+            }.Count(w => PlayerHints.IsPaidSkin(w.Item1, w.Item2.Name));
+
         return new SkinData
         {
             CardImage = card.Image,
@@ -1010,7 +1024,8 @@ public class LiveMatch
             OdinImage = odin.Image,
             OdinName = odin.Name,
             MeleeImage = melee.Image,
-            MeleeName = melee.Name
+            MeleeName = melee.Name,
+            PaidSkins = paidSkins
         };
     }
 

@@ -148,6 +148,26 @@ public static class Program
         Check("one sign is not enough", Hint(40, 16, 16, 1.0, 20) is null);
         Check("a new account with nothing unusual gets no hint", Hint(25, 12, 12, 1.0, 20) is null);
         Check("an established account gets no hint", Hint(200, 19, 19, 1.8, 35) is null);
+
+        // Under level 100, K/D 1.2+ and 5 or fewer paid skins is enough on its own.
+        string Skins(int level, double? kd, int? paid) => PlayerHints.SmurfHint(level, 10, 10, kd, 18, 0, 0, paid);
+        var fresh = Skins(85, 1.3, 3);
+        Check(
+            "under 100 with a good K/D and few paid skins is a possible smurf",
+            fresh == "Possible smurf: level 85, K/D 1.30 in their last 5, 3 paid skins",
+            fresh ?? "no hint"
+        );
+        Check("5 paid skins still counts as few", Skins(85, 1.2, 5) is not null);
+        Check("6 paid skins is too many for that sign", Skins(85, 1.5, 6) is null);
+        Check("a K/D under 1.2 doesn't count", Skins(85, 1.19, 0) is null);
+        Check("level 100 is too high for that sign", Skins(100, 1.5, 0) is null);
+        Check("unknown skins don't count as few", Skins(85, 1.5, null) is null);
+        Check("no hint says it's a guess", Hint(25, 19, 19, 1.8, 20)?.Contains("guess") == false);
+
+        Check("a weapon's own name is its default skin", !PlayerHints.IsPaidSkin("Vandal", "Vandal"));
+        Check("Standard skins are defaults", !PlayerHints.IsPaidSkin("Melee", "Standard Melee") && !PlayerHints.IsPaidSkin("Ghost", "Standard"));
+        Check("an unknown skin is a default", !PlayerHints.IsPaidSkin("Vandal", null));
+        Check("a named skin is paid", PlayerHints.IsPaidSkin("Vandal", "Prime Vandal"));
         Check("a hidden level gets no hint", Hint(0, 19, 19, 1.8, 35) is null);
 
         Check("no badges, no badge banner", PlayerHints.Legend(new[] { new Player(), new Player() }) is null);
@@ -155,7 +175,7 @@ public static class Program
             new[]
             {
                 new Player { PlayedBefore = new PlayedBeforeInfo("Played against you", PlayedBeforeSide.AgainstYou) },
-                new Player { SmurfHint = "Possible smurf (a guess)" },
+                new Player { SmurfHint = "Possible smurf" },
                 new Player()
             }
         );

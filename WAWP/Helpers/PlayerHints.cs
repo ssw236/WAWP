@@ -17,10 +17,25 @@ public static class PlayerHints
     private const int PlatinumOne = 15;
     private const int IronOne = 3;
 
-    // A possible smurf: a new account (by the level it shows) with at least two strong signs:
-    // a high rank or peak, a high K/D or headshot rate in their last 5, or winning most of their
-    // ranked games this act. Returns the reasons, or null. Only a guess: some new players are
-    // simply good, so the card says so.
+    // A fresh account that plays well but has bought little: under level 100, a K/D of 1.2 or more
+    // in their last 5, and paid skins on 5 or fewer of their weapons.
+    public const int LowLevel = 100;
+    public const double GoodKd = 1.2;
+    public const int FewPaidSkins = 5;
+
+    // Whether a weapon's skin was bought: the defaults are named after the weapon ("Vandal"),
+    // "Standard", or "Standard Melee". An unknown skin counts as a default.
+    public static bool IsPaidSkin(string weapon, string skinName) =>
+        !string.IsNullOrWhiteSpace(skinName)
+        && !skinName.StartsWith("Standard", StringComparison.OrdinalIgnoreCase)
+        && !string.Equals(skinName, weapon, StringComparison.OrdinalIgnoreCase);
+
+    // A possible smurf, either way:
+    // - under level 100 with a K/D of 1.2+ in their last 5 and 5 or fewer paid skins on; or
+    // - a new account (level 60 or under) with at least two strong signs: a high rank or peak,
+    //   a high K/D or headshot rate in their last 5, or winning most of their ranked games
+    //   this act.
+    // Returns the reasons, or null.
     public static string SmurfHint(
         int level,
         int currentTier,
@@ -28,10 +43,20 @@ public static class PlayerHints
         double? kd,
         int? headshotPercent,
         int actWins,
-        int actGames
+        int actGames,
+        int? paidSkins = null
     )
     {
-        if (level <= 0 || level > NewAccountLevel)
+        if (level <= 0)
+            return null;
+
+        if (level < LowLevel && kd >= GoodKd && paidSkins <= FewPaidSkins)
+        {
+            var skins = paidSkins == 1 ? "1 paid skin" : $"{paidSkins} paid skins";
+            return $"Possible smurf: level {level}, K/D {kd.Value.ToString("0.00", CultureInfo.InvariantCulture)} in their last 5, {skins}";
+        }
+
+        if (level > NewAccountLevel)
             return null;
 
         var signs = new List<string>();
@@ -51,7 +76,7 @@ public static class PlayerHints
             signs.Add($"{(int)Math.Round(100.0 * actWins / actGames)}% of ranked games won this act");
 
         return signs.Count >= 2
-            ? $"Possible smurf (a guess): level {level}, {string.Join(", ", signs)}"
+            ? $"Possible smurf: level {level}, {string.Join(", ", signs)}"
             : null;
     }
 
