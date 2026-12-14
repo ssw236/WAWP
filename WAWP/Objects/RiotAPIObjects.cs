@@ -286,9 +286,10 @@ public class RiotPrePlayer
     [JsonPropertyName("Subject")]
     public Guid Subject { get; set; }
 
+    // The agent they've hovered or locked in, as text: Riot sends "" until they pick one, which
+    // doesn't read as a Guid.
     [JsonPropertyName("CharacterID")]
-    [JsonIgnore]
-    public Guid CharacterId { get; set; }
+    public string CharacterIdText { get; set; }
 
     [JsonPropertyName("CharacterSelectionState")]
     public string CharacterSelectionState { get; set; }

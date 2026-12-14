@@ -62,6 +62,25 @@ public partial class MatchViewModel : ObservableObject
     [ObservableProperty]
     private string _rateLimitNotice;
 
+    // True while the match is in agent select: the page shows your team as the game does there,
+    // with each player's agent pick and the side you start on.
+    [ObservableProperty]
+    private bool _isAgentSelect;
+
+    // How many agent-select checks have run, so the picks are read every other one (6 seconds).
+    private int _pickChecks;
+
+    // Brings your team's agent picks up to date.
+    private async Task UpdatePicksAsync()
+    {
+        var picks = await LiveMatch.GetAgentPicksAsync().ConfigureAwait(false);
+        if (picks is null)
+            return;
+        foreach (var player in LeftPlayerList)
+            if (player.PlayerUiData is { } ui && picks.TryGetValue(ui.Puuid, out var pick))
+                player.Pick = pick;
+    }
+
     // Above each player's last 5 matches in their card, e.g. "LAST 5 RANKED".
     private string _recentTitle = "LAST 5 MATCHES";
 
@@ -235,9 +254,13 @@ public partial class MatchViewModel : ObservableObject
                     CountdownTime = _resettime;
                     await GetMatchInfoAsync();
                     break;
+                case LiveMatch.AgentSelectChange.None when ++_pickChecks % 2 == 0:
+                    await UpdatePicksAsync();
+                    break;
                 case LiveMatch.AgentSelectChange.Ended when _endedChecks >= 2 && !_waitingAfterDodge:
                     Constants.Log.Information("Agent select ended without a match (dodged)");
                     _waitingAfterDodge = true;
+                    IsAgentSelect = false;
                     LeftPlayerList = new List<Player>();
                     RightPlayerList = new List<Player>();
                     LeftAverage = null;
@@ -321,6 +344,7 @@ public partial class MatchViewModel : ObservableObject
                 if (LiveMatch.InAgentSelect)
                     Tray.NotifyAgentSelect(LiveMatch.Matchid, Match?.Map, Match?.GameMode);
 
+                IsAgentSelect = LiveMatch.InAgentSelect;
                 _recentTitle = "LAST 5 " + ModeLabel(_queueId, Match?.GameMode);
                 UpdateStats();
 

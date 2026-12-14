@@ -26,9 +26,9 @@ For everyone in your match, and for your party while you're in the lobby:
 
 It works in every game mode, refreshes by itself, and is translated into 15+ languages.
 
-| Lobby | Agent select in a small window | Settings |
+| Lobby | Agent select: your team's picks and your starting side | Settings |
 |:---:|:---:|:---:|
-| ![Your party in the lobby, as cards like the game's lineup](Screenshots/lobby.png) | ![Agent select in a small window](Screenshots/agent-select.png) | ![Settings](Screenshots/settings.png) |
+| ![Your party in the lobby, as cards like the game's lineup](Screenshots/lobby.png) | ![Agent select: your team with their picked agents, and the side you start on](Screenshots/agent-select.png) | ![Settings](Screenshots/settings.png) |
 
 ## Install
 

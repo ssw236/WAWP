@@ -422,6 +422,17 @@ public partial class Player
     // badge on their portrait.
     [ObservableProperty]
     private string _smurfHint;
+
+    // In agent select: the agent they've picked, and whether it's locked in; null before they
+    // pick.
+    [ObservableProperty]
+    private AgentPick _pick;
+}
+
+// An agent picked in agent select. Locked: locked in, rather than only hovered.
+public sealed record AgentPick(Uri Image, string Name, bool Locked)
+{
+    public string State => Locked ? "Locked in" : "Picking";
 }
 
 // MatchId is null when the player has no matches. Level is their account level in that match.

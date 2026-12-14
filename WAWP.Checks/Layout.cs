@@ -43,7 +43,9 @@ public static class Layout
         LoadAppResources(app);
         foreach (var (width, height) in new[] { (1200, 650), (1280, 720), (1536, 754), (1920, 1030) })
             Render(output, $"match-{width}x{height}", width, height, Variant.InMatch);
-        Render(output, "agent-select-1200x650", 1200, 650, Variant.AgentSelect);
+        foreach (var (width, height) in new[] { (1200, 650), (1536, 754), (1920, 1030) })
+            Render(output, $"agent-select-{width}x{height}", width, height, Variant.AgentSelect);
+        Render(output, "agent-select-attacking-1536x754", 1536, 754, Variant.AgentSelect, "Attacking");
         Render(output, "long-mode-name-1200x650", 1200, 650, Variant.LongModeName);
         foreach (var (width, height) in new[] { (1200, 650), (1280, 720), (1536, 754), (1920, 1030) })
             RenderLobby(output, $"lobby-{width}x{height}", width, height, 5);
@@ -321,11 +323,14 @@ public static class Layout
         return null;
     }
 
-    private static void Render(string output, string name, int width, int height, Variant variant)
+    private static void Render(string output, string name, int width, int height, Variant variant, string side = "Defending")
     {
-        var view = new Views.Match { DataContext = SampleMatch(variant) };
+        var view = new Views.Match { DataContext = SampleMatch(variant, side) };
         var host = LaidOut(view, width, height);
-        CheckRows(name, view, variant == Variant.AgentSelect ? 5 : 10);
+        if (variant == Variant.AgentSelect)
+            CheckPicks(name, view, side);
+        else
+            CheckRows(name, view, 10);
         CheckMatch(name, view, variant);
         CheckTagFollowsLink(name, view);
         Save(output, name, host, width, height);
@@ -482,6 +487,95 @@ public static class Layout
 
     // The match view: your team first with the other below, each with its average rank; the
     // line explaining the badges; and the banner.
+    // Agent select, laid out as the game lays it out: your five teammates as wide rows down the
+    // left, each with the agent they've picked (or that they're still choosing), their name, rank,
+    // figures and last 5 side by side and nothing cut off; the side you start on large on the
+    // right, in its colour, beside the rows; everything inside the window.
+    private static void CheckPicks(string name, FrameworkElement view, string side)
+    {
+        var rows = Descendants(view).OfType<PickRow>().Where(r => r.ActualHeight > 0).ToList();
+        Program.Check($"{name}: all 5 of your team show in agent select", rows.Count == 5, $"{rows.Count} found");
+        if (rows.Count == 0)
+            return;
+
+        string[] order = { "Agent", "NameBlock", "Rank", "Figures", "Last5" };
+        var problems = new List<string>();
+        foreach (var row in rows)
+        {
+            var r = On(view, row);
+            var parts = order.Select(p => (p, e: row.FindName(p) as FrameworkElement)).ToList();
+            foreach (var (p, e) in parts)
+                if (e is null || e.ActualWidth < 1)
+                    problems.Add($"{p} missing");
+                else if (!r.Contains(On(view, e)) && !Inside(r, On(view, e)))
+                    problems.Add($"{p} outside its row");
+            for (var i = 1; i < parts.Count; i++)
+                if (parts[i - 1].e is { ActualWidth: > 0 } a && parts[i].e is { ActualWidth: > 0 } b
+                    && On(view, a).Right > On(view, b).Left + Slack)
+                    problems.Add($"{parts[i - 1].p} runs into {parts[i].p}");
+            var cut = Descendants(row)
+                .OfType<TextBlock>()
+                .Where(t => t.ActualWidth > 0 && t.TextTrimming == TextTrimming.None && NaturalWidth(t) > t.ActualWidth + 1)
+                .Select(t => t.Text);
+            problems.AddRange(cut.Select(t => $"\"{t}\" cut off"));
+        }
+        Program.Check($"{name}: each pick row's parts sit side by side, nothing cut off", problems.Count == 0, string.Join("; ", problems.Distinct()));
+
+        var heights = rows.Select(r => On(view, r).Height).ToList();
+        Program.Check(
+            $"{name}: pick rows are tall enough to read and fit the window",
+            heights.Min() >= 48 && rows.All(r => On(view, r).Bottom <= view.ActualHeight + Slack),
+            $"{heights.Min():0}px tall"
+        );
+
+        string Pick(PickRow row) => (row.FindName("PickText") as TextBlock)?.Text;
+        Program.Check(
+            $"{name}: each row says the agent picked and whether it's locked in",
+            Pick(rows[0]) == $"{SampleFiles.AgentNames[0]} · Locked in"
+                && Pick(rows[2]) == $"{SampleFiles.AgentNames[2]} · Picking"
+                && Pick(rows[3]) == "Choosing an agent…",
+            string.Join(" | ", rows.Select(Pick))
+        );
+
+        var panel = view.FindName("SidePanel") as FrameworkElement;
+        var big = view.FindName("SideBig") as TextBlock;
+        if (panel is not { ActualWidth: > 0 } || big is not { ActualWidth: > 0 })
+        {
+            Program.Check($"{name}: your starting side shows large", false, "not found");
+            return;
+        }
+        var place = On(view, panel);
+        var words = On(view, big);
+        var colour = (big.Foreground as SolidColorBrush)?.Color;
+        var expected = ((SolidColorBrush)Application.Current.Resources[side == "Attacking" ? "Danger" : "Accent"]).Color;
+        Program.Check(
+            $"{name}: your starting side shows large, in its colour, beside your team",
+            big.Text == side.ToUpperInvariant()
+                && words.Height >= 28
+                && colour == expected
+                && place.Left >= rows.Max(r => On(view, r).Right) - Slack
+                && place.Right <= view.ActualWidth + Slack
+                && place.Bottom <= view.ActualHeight + Slack
+                && Inside(place, words)
+                && NaturalWidth(big) <= big.ActualWidth + 1,
+            $"\"{big.Text}\" {words.Height:0}px tall"
+        );
+    }
+
+    // Whether an element and everything it sits in up to the view are visible: a hidden table's
+    // rows keep their old size.
+    private static bool Shown(FrameworkElement e, FrameworkElement view)
+    {
+        for (DependencyObject at = e; at is not null && at != view; at = VisualTreeHelper.GetParent(at))
+            if (at is UIElement { Visibility: not Visibility.Visible })
+                return false;
+        return true;
+    }
+
+    private static bool Inside(Rect outer, Rect inner) =>
+        inner.Left >= outer.Left - Slack && inner.Right <= outer.Right + Slack
+        && inner.Top >= outer.Top - Slack && inner.Bottom <= outer.Bottom + Slack;
+
     private static void CheckMatch(string name, FrameworkElement view, Variant variant)
     {
         var left = (TeamBoard)view.FindName("LeftBoard");
@@ -492,10 +586,14 @@ public static class Layout
             && board.FindName("TitleText") is TextBlock { ActualWidth: > 0 }
             && board.FindName("AverageRank") is FrameworkElement { ActualWidth: > 0 } average
             && On(view, average).Height >= 12;
-        Program.Check($"{name}: your team shows first, with its average rank", Shows(left, "Your team"));
         if (variant == Variant.AgentSelect)
-            Program.Check($"{name}: no enemy team table before the match starts", right is { ActualHeight: < 1 });
+            Program.Check(
+                $"{name}: no team tables in agent select, which has its own layout",
+                left is { ActualHeight: < 1 } && right is { ActualHeight: < 1 }
+            );
         else
+            Program.Check($"{name}: your team shows first, with its average rank", Shows(left, "Your team"));
+        if (variant != Variant.AgentSelect)
             Program.Check(
                 $"{name}: the enemy team shows below yours, with its average rank",
                 Shows(right, "Enemy team") && On(view, right).Top >= On(view, left).Bottom - Slack
@@ -508,11 +606,14 @@ public static class Layout
         else
         {
             var l = On(view, legend);
-            var lowest = Descendants(view).OfType<PlayerControl>().Where(c => c.ActualHeight > 0).Max(c => On(view, c).Bottom);
+            var lowest = Descendants(view)
+                .OfType<FrameworkElement>()
+                .Where(c => c is PlayerControl or PickRow && Shown(c, view) && c.ActualHeight > 0)
+                .Max(c => On(view, c).Bottom);
             Program.Check(
                 $"{name}: the line explaining the badges shows under the players, readable",
                 l.Top >= lowest - Slack && l.Bottom <= view.ActualHeight + Slack && l.Height >= 11,
-                $"{l.Height:0}px tall"
+                $"{l.Height:0}px tall, top {l.Top:0} vs players' bottom {lowest:0}, view {view.ActualHeight:0}"
             );
             var labels = Descendants(legend).OfType<TextBlock>().Where(t => t.ActualWidth > 0).Select(t => t.Text).ToList();
             var expected = new[] { "On your team before", "Against you before", "Possible smurf", "Hover a badge for details" }
@@ -563,8 +664,8 @@ public static class Layout
         var side = (FrameworkElement)view.FindName("Side");
         if (variant == Variant.AgentSelect)
             Program.Check(
-                $"{name}: your starting side shows",
-                side is { ActualWidth: > 0 } && view.FindName("SideName") is TextBlock { Text: "Defending" }
+                $"{name}: your starting side shows in the banner too",
+                side is { ActualWidth: > 0 } && view.FindName("SideName") is TextBlock { Text: "Defending" or "Attacking" }
             );
         else
             Program.Check($"{name}: no starting side once the match is on", side is { ActualWidth: < 1 });
@@ -586,7 +687,7 @@ public static class Layout
         );
     }
 
-    private static MatchViewModel SampleMatch(Variant variant)
+    private static MatchViewModel SampleMatch(Variant variant, string side = "Defending")
     {
         var title = variant switch
         {
@@ -598,8 +699,18 @@ public static class Layout
 
         var left = players.Take(5).ToList();
         var right = variant == Variant.AgentSelect ? new List<Player>() : players.Skip(5).ToList();
+        if (variant == Variant.AgentSelect)
+        {
+            // Three locked in, one hovering an agent and one yet to pick.
+            var root = Constants.LocalAppDataPath;
+            for (var i = 0; i < left.Count; i++)
+                left[i].Pick = i == 3
+                    ? null
+                    : new AgentPick(new Uri(SampleFiles.AgentImagePath(root, i)), SampleFiles.AgentNames[i], i != 2);
+        }
         return new MatchViewModel
         {
+            IsAgentSelect = variant == Variant.AgentSelect,
             LeftPlayerList = left,
             RightPlayerList = right,
             LeftAverage = PlayerHints.AverageRank(left.Select(p => p.RankData.Tiers[0])),
@@ -622,7 +733,7 @@ public static class Layout
                 ),
                 Server = "Frankfurt (120ms)",
                 ServerPod = "sample",
-                Side = variant == Variant.AgentSelect ? "Defending" : ""
+                Side = variant == Variant.AgentSelect ? side : ""
             },
             RefreshTime = "90s",
             // The longest notice: one kind of request waits.

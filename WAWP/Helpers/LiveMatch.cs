@@ -301,6 +301,34 @@ public class LiveMatch
         return null;
     }
 
+    // The agent a player in agent select has hovered or locked in; null before they pick.
+    private static async Task<AgentPick> PickOfAsync(RiotPrePlayer player)
+    {
+        if (!Guid.TryParse(player?.CharacterIdText, out var agent) || agent == Guid.Empty)
+            return null;
+        var info = await GetAgentInfoAsync(agent).ConfigureAwait(false);
+        return new AgentPick(
+            info.Image,
+            info.Name ?? "",
+            string.Equals(player.CharacterSelectionState, "locked", StringComparison.OrdinalIgnoreCase)
+        );
+    }
+
+    // Your team's agent picks in the agent select that's on, by player: one small request, so the
+    // picks can follow along while agent select lasts. Null if they couldn't be read.
+    public static async Task<Dictionary<Guid, AgentPick>> GetAgentPicksAsync()
+    {
+        if (Stage != "pre")
+            return null;
+        var match = await GetPreMatchDetailsAsync().ConfigureAwait(false);
+        if (match?.AllyTeam?.Players is null)
+            return null;
+        var picks = new Dictionary<Guid, AgentPick>();
+        foreach (var player in match.AllyTeam.Players)
+            picks[player.Subject] = await PickOfAsync(player).ConfigureAwait(false);
+        return picks;
+    }
+
     private async Task<Player> GetPrePlayerInfo(
         RiotPrePlayer riotPlayer,
         sbyte index,
@@ -327,6 +355,7 @@ public class LiveMatch
                 )
                 .ConfigureAwait(false);
             player.AccountLevel = LevelText(riotPlayer.PlayerIdentity.AccountLevel);
+            player.Pick = await PickOfAsync(riotPlayer).ConfigureAwait(false);
             player.TeamId = "Blue";
             player.Active = Visibility.Visible;
         }
