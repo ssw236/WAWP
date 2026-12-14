@@ -5,7 +5,7 @@
      the installer run without pages to click through; it upgrades the NOWT install to WAWP. Newer
      versions update themselves from the release's update.json instead: see WAWP/Helpers/Updater.cs. -->
 <item>
-	<version>1.16.0</version>
+	<version>1.17.1</version>
 	<url>https://github.com/ssw236/WAWP/releases/latest/download/WAWP-Installer.exe</url>
 	<changelog>https://github.com/ssw236/WAWP/releases/latest</changelog>
 	<mandatory>false</mandatory>
