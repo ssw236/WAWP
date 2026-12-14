@@ -108,6 +108,10 @@ public static class Layout
                 && NaturalWidth(t) > t.ActualWidth + 1)
             .Select(t => t.Text)
             .ToList();
+        Program.Check(
+            $"{name}: their skins show in the details",
+            details.FindName("SkinsSection") is FrameworkElement { ActualHeight: > 0 } skins && Inside(strip, On(view, skins))
+        );
         Program.Check($"{name}: nothing in the details is cut off", cut.Count == 0, string.Join(", ", cut.Take(4)));
         row.Expanded = false;
         host.UpdateLayout();
@@ -480,7 +484,7 @@ public static class Layout
             $"{rows.Count} found"
         );
 
-        string[] order = { "Portrait", "NameBlock", "Rank", "Peak", "Act", "Kd", "Last5", "Skins" };
+        string[] order = { "Portrait", "NameBlock", "Rank", "Peak", "Act", "Kd", "Last5" };
         var problems = new List<string>();
         foreach (var row in rows)
         {

@@ -3,6 +3,7 @@ using System.Globalization;
 using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
 using System.Windows.Media;
 using WAWP.Objects;
 
@@ -26,6 +27,11 @@ public partial class PlayerDetails : UserControl
 
     private static readonly DependencyPropertyKey MostPlayedKey = DependencyProperty.RegisterReadOnly(
         nameof(MostPlayed), typeof(List<AgentCount>), typeof(PlayerDetails), new PropertyMetadata(null));
+
+    // Raised when their skins are clicked, to open all of them.
+    public event MouseButtonEventHandler SkinsClicked;
+
+    private void SkinsUp(object sender, MouseButtonEventArgs e) => SkinsClicked?.Invoke(this, e);
 
     public PlayerDetails()
     {

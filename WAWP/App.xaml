@@ -51,8 +51,7 @@
 		<GridLength x:Key="Col.Peak">130</GridLength>
 		<GridLength x:Key="Col.Act">82</GridLength>
 		<GridLength x:Key="Col.Stat">62</GridLength>
-		<GridLength x:Key="Col.Last5">300</GridLength>
-		<GridLength x:Key="Col.Skins">108</GridLength>
+		<GridLength x:Key="Col.Last5">380</GridLength>
 
 		<!-- A player's #tag after their name: quieter than the name, and lit up with it when the name
 		     is hovered (it's part of the link to their profile). -->

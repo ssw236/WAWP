@@ -56,7 +56,6 @@
 						<ColumnDefinition Width="{StaticResource Col.Stat}" />
 						<ColumnDefinition Width="{StaticResource Col.Stat}" />
 						<ColumnDefinition Width="{StaticResource Col.Last5}" />
-						<ColumnDefinition Width="{StaticResource Col.Skins}" />
 					</Grid.ColumnDefinitions>
 					<TextBlock Grid.ColumnSpan="2" Margin="16,0,0,0" Style="{StaticResource Label}" FontSize="12.5" Text="Player" />
 					<TextBlock Grid.Column="2" Style="{StaticResource Label}" FontSize="12.5" Text="Current" />
@@ -72,9 +71,7 @@
 					           ToolTip="Average combat score over their last 5 matches" />
 					<TextBlock x:Name="Last5Title" Grid.Column="8" Style="{StaticResource Label}" FontSize="12.5"
 					           Text="{Binding Players[0].RecentStats.Title, ElementName=Self, Converter={StaticResource SentenceCase}, FallbackValue='Last 5 matches', TargetNullValue='Last 5 matches'}"
-					           ToolTip="Newest first. Green is a win, red a loss, with the RR it gave in ranked. Hover a match for its details." />
-					<TextBlock Grid.Column="9" Style="{StaticResource Label}" FontSize="12.5" HorizontalAlignment="Center" Margin="0,0,8,0"
-					           Text="Skins" ToolTip="Their Vandal and Phantom. Click to see the rest." />
+					           ToolTip="Newest first. The agent they played, edged green for a win or red for a loss, with the RR it gave in ranked. Hover one for its details." />
 				</Grid>
 			</Border>
 			<ItemsControl x:Name="Rows" ItemsSource="{Binding Players, ElementName=Self}">

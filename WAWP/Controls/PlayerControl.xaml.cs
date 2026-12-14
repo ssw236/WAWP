@@ -53,7 +53,7 @@ public partial class PlayerControl : UserControl
     }
 
     // A click anywhere else on the row opens more about them under it, or closes it again. The
-    // name opens their profile and the skins their skins instead.
+    // name opens their profile instead, and their skins open from the strip.
     private void RowClicked(object sender, MouseButtonEventArgs e)
     {
         if (e.Handled || PlayerCell?.PlayerUiData is null || RecentMatchesPanel.OnLink(e.OriginalSource))

@@ -7,7 +7,7 @@
 	x:Name="Self">
 	<!-- Opens under a player's row when it's clicked. On the left, a summary: the RR their last 5
 	     gave in all, the agents they played most, their rank in the acts before this one, and why
-	     they have badges. On the right, their last 5 matches as cards, newest first: the agent and
+	     they have badges, and their skins. On the right, their last 5 matches as cards, newest first: the agent and
 	     map, how it went, the RR it gave, their K/D/A, combat score and headshots, and when. -->
 	<UserControl.Resources>
 		<converters:TitleCaseConverter x:Key="TitleCase" />
@@ -93,6 +93,39 @@
 					</StackPanel>
 				</StackPanel>
 
+				<!-- Their Vandal and Phantom; click for the rest of their skins. -->
+				<StackPanel x:Name="SkinsSection">
+					<StackPanel.Style>
+						<Style TargetType="StackPanel">
+							<Style.Triggers>
+								<DataTrigger Binding="{Binding Player.SkinData.VandalImage, ElementName=Self}" Value="{x:Null}">
+									<Setter Property="Visibility" Value="Collapsed" />
+								</DataTrigger>
+							</Style.Triggers>
+						</Style>
+					</StackPanel.Style>
+					<TextBlock Margin="0,14,0,6" Style="{StaticResource Caption}" Text="SKINS" />
+					<Border x:Name="SkinsBox" HorizontalAlignment="Left" Padding="8,6" CornerRadius="8" Cursor="Hand"
+					        ToolTip="Click to see all their skins" MouseLeftButtonUp="SkinsUp">
+						<Border.Style>
+							<Style TargetType="Border">
+								<Setter Property="Background" Value="#0DFFFFFF" />
+								<Style.Triggers>
+									<Trigger Property="IsMouseOver" Value="True">
+										<Setter Property="Background" Value="{StaticResource Raised}" />
+									</Trigger>
+								</Style.Triggers>
+							</Style>
+						</Border.Style>
+						<StackPanel Orientation="Horizontal">
+							<Image Width="100" Height="46" RenderOptions.BitmapScalingMode="HighQuality"
+							       Source="{Binding Player.SkinData.VandalImage, ElementName=Self}" ToolTip="{Binding Player.SkinData.VandalName, ElementName=Self}" />
+							<Image Width="100" Height="46" Margin="12,0,0,0" RenderOptions.BitmapScalingMode="HighQuality"
+							       Source="{Binding Player.SkinData.PhantomImage, ElementName=Self}" ToolTip="{Binding Player.SkinData.PhantomName, ElementName=Self}" />
+						</StackPanel>
+					</Border>
+				</StackPanel>
+
 				<!-- Why they have badges, spelled out. -->
 				<TextBlock x:Name="PlayedBeforeText" Margin="0,14,0,0" TextWrapping="Wrap" FontSize="12.5"
 				           Foreground="{Binding Player.PlayedBefore.Colour, ElementName=Self}"
@@ -113,7 +146,7 @@
 					</ItemsControl.ItemsPanel>
 					<ItemsControl.ItemTemplate>
 						<DataTemplate>
-							<Border Margin="0,0,10,0" Padding="12,10,12,12" CornerRadius="10" BorderThickness="0,3,0,0"
+							<Border Margin="0,0,10,0" Padding="12,10,12,12" VerticalAlignment="Top" CornerRadius="10" BorderThickness="0,3,0,0"
 							        Background="#0FFFFFFF" BorderBrush="{Binding ResultColour}">
 								<StackPanel>
 									<!-- The agent and map, with the RR it gave in the corner. -->

@@ -77,11 +77,10 @@
 					<ColumnDefinition Width="{StaticResource Col.Stat}" />
 					<ColumnDefinition Width="{StaticResource Col.Stat}" />
 					<ColumnDefinition Width="{StaticResource Col.Last5}" />
-					<ColumnDefinition Width="{StaticResource Col.Skins}" />
 				</Grid.ColumnDefinitions>
 
 				<!-- Lights the row up under the mouse, to follow it across the table. -->
-				<Border Grid.ColumnSpan="10" CornerRadius="5" IsHitTestVisible="False">
+				<Border Grid.ColumnSpan="9" CornerRadius="5" IsHitTestVisible="False">
 					<Border.Style>
 						<Style TargetType="Border">
 							<Setter Property="Background" Value="Transparent" />
@@ -94,10 +93,7 @@
 					</Border.Style>
 				</Border>
 
-				<!-- Players who queued together share a colour: it tints their rows and marks
-				     their left edge. -->
-				<Border x:Name="Party" Grid.ColumnSpan="10" CornerRadius="5" Opacity="0.15" IsHitTestVisible="False"
-				        Background="{Binding PlayerCell.PlayerUiData.PartyColour, ElementName=Self}" />
+				<!-- Players who queued together share a colour, along the left edge of their rows. -->
 				<Border Width="3" HorizontalAlignment="Left" CornerRadius="5,0,0,5" IsHitTestVisible="False"
 				        Background="{Binding PlayerCell.PlayerUiData.PartyColour, ElementName=Self}" />
 
@@ -272,17 +268,15 @@
 						<ItemsControl.ItemTemplate>
 							<DataTemplate>
 								<!-- The agent they played, then the RR it gave, on the result's colour. -->
-								<Border Width="56" Height="32" Margin="0,0,4,0" Padding="2" CornerRadius="7"
-								        Background="{Binding ResultColour}" ToolTip="{Binding Tooltip}">
-									<Grid>
-										<Border Width="28" HorizontalAlignment="Left" CornerRadius="5" Background="#40000000">
-											<Image Source="{Binding AgentImage}" RenderOptions.BitmapScalingMode="HighQuality" />
+								<StackPanel Width="72" Margin="0,0,4,0" Orientation="Horizontal" Background="Transparent"
+									            ToolTip="{Binding Tooltip}">
+										<Border Width="32" Height="32" CornerRadius="6" BorderThickness="0,0,0,3" Background="#1FFFFFFF"
+										        BorderBrush="{Binding ResultColour}">
+											<Image Margin="1,1,1,0" Source="{Binding AgentImage}" RenderOptions.BitmapScalingMode="HighQuality" />
 										</Border>
-										<TextBlock Margin="28,0,0,0" HorizontalAlignment="Center" VerticalAlignment="Center"
-										           FontSize="13" FontWeight="Bold" Foreground="{StaticResource OnColour}"
-										           Text="{Binding Label}" />
-									</Grid>
-								</Border>
+										<TextBlock Margin="6,0,0,0" VerticalAlignment="Center" FontSize="14" FontWeight="Bold"
+										           Foreground="{Binding ResultColour}" Text="{Binding Label}" />
+									</StackPanel>
 							</DataTemplate>
 						</ItemsControl.ItemTemplate>
 					</ItemsControl>
@@ -290,7 +284,7 @@
 					<StackPanel x:Name="Last5Loading" Orientation="Horizontal" IsHitTestVisible="False">
 						<StackPanel.Resources>
 							<Style TargetType="Border">
-								<Setter Property="Width" Value="56" />
+								<Setter Property="Width" Value="68" />
 								<Setter Property="Height" Value="32" />
 								<Setter Property="Margin" Value="0,0,4,0" />
 								<Setter Property="CornerRadius" Value="5" />
@@ -341,33 +335,12 @@
 					</TextBlock>
 				</Grid>
 
-				<!-- Their Vandal and Phantom; click for the rest of their skins. -->
-				<Border x:Name="Skins" Grid.Column="9" Height="44" Margin="0,0,8,0" CornerRadius="5"
-				        Cursor="Hand" MouseLeftButtonUp="ButtonUpHandler">
-					<Border.Style>
-						<Style TargetType="Border">
-							<Setter Property="Background" Value="Transparent" />
-							<Style.Triggers>
-								<Trigger Property="IsMouseOver" Value="True">
-									<Setter Property="Background" Value="{StaticResource Raised}" />
-								</Trigger>
-							</Style.Triggers>
-						</Style>
-					</Border.Style>
-					<StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
-						<Image Width="52" Height="25" Margin="2,0" RenderOptions.BitmapScalingMode="HighQuality"
-						       Source="{Binding PlayerCell.SkinData.VandalImage, ElementName=Self}"
-						       ToolTip="{Binding PlayerCell.SkinData.VandalName, ElementName=Self}" />
-						<Image Width="52" Height="25" Margin="2,0" RenderOptions.BitmapScalingMode="HighQuality"
-						       Source="{Binding PlayerCell.SkinData.PhantomImage, ElementName=Self}"
-						       ToolTip="{Binding PlayerCell.SkinData.PhantomName, ElementName=Self}" />
-					</StackPanel>
-				</Border>
 			</Grid>
 		</Border>
 
 		<!-- More about them, opened by clicking the row. -->
-		<ic:PlayerDetails x:Name="DetailsPanel" Visibility="Collapsed" Player="{Binding PlayerCell, ElementName=Self}" />
+		<ic:PlayerDetails x:Name="DetailsPanel" Visibility="Collapsed" Player="{Binding PlayerCell, ElementName=Self}"
+		                  SkinsClicked="ButtonUpHandler" />
 		</StackPanel>
 
 		<Popup x:Name="popup" VerticalAlignment="Stretch" HorizontalAlignment="Stretch"
