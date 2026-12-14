@@ -81,6 +81,8 @@ public static class Layout
             $"{name}: a click opens their details right under their row",
             details is { ActualHeight: > 100 } && strip.Top >= rowBox.Bottom - Slack && strip.Top <= rowBox.Bottom + 4
         );
+        // A short band, so the rest of the table stays in view.
+        Program.Check($"{name}: their details are compact", details.ActualHeight <= 150, $"{details.ActualHeight:0}px tall");
         var cards = Descendants((DependencyObject)details.FindName("MatchCards")).OfType<ContentPresenter>()
             .Select(c => On(view, c)).ToList();
         Program.Check(
