@@ -63,6 +63,10 @@ public partial class PlayerUIData
     [ObservableProperty]
     private string _partyColour;
 
+    // "Duo", "Trio", "4-stack" or "5-stack" when they queued with others in this match; else null.
+    [ObservableProperty]
+    private string _partyLabel;
+
     // This row is you: marked "You" after the name.
     [ObservableProperty]
     private bool _isYou;

@@ -34,6 +34,8 @@ public static class Program
         Section("Names and trackers");
         NamesAndTrackers();
         PartyLoads();
+        Section("Parties");
+        Parties();
         Section("Teams and tiles");
         TeamOrder();
         Section("Updating itself");
@@ -377,6 +379,68 @@ public static class Program
     }
 
     // Riot's party answer, as RestSharp reads it, with matchmaking details Riot has changed.
+    // Who queued together. Presences only show your friends' parties; the rest are worked out
+    // from each player's latest match, whose party id carries over from match to match.
+    private static void Parties()
+    {
+        var now = DateTimeOffset.UtcNow;
+        var trio = Guid.NewGuid();
+        Player Someone(string team, Guid party, string matchId, Guid known = default) =>
+            new()
+            {
+                TeamId = team,
+                PlayerUiData = new PlayerUIData { Puuid = Guid.NewGuid(), PartyUuid = known },
+                LatestMatch = new LatestMatchInfo(matchId, party, now.AddMinutes(-40), 50)
+            };
+
+        // One of the trio played a match without the other two since.
+        var players = new List<Player>
+        {
+            Someone("Blue", trio, "m1"),
+            Someone("Blue", trio, "m1"),
+            Someone("Blue", trio, "m2"),
+            Someone("Blue", Guid.NewGuid(), "m3"),
+            Someone("Red", trio, "m1")
+        };
+        RecentMatches.InferParties(players);
+        LiveMatch.AddPlayerParties(players);
+        Check(
+            "a trio is found even when one of them played a match without the others",
+            players.Take(3).All(p => p.PlayerUiData.PartyUuid == trio && p.PlayerUiData.PartyLabel == "Trio")
+                && players[3].PlayerUiData.PartyLabel is null,
+            string.Join(", ", players.Select(p => p.PlayerUiData.PartyLabel ?? "-"))
+        );
+        Check(
+            "a player on the other team isn't put in the party",
+            players[4].PlayerUiData.PartyUuid == Guid.Empty && players[4].PlayerUiData.PartyLabel is null
+        );
+        Check(
+            "the trio shares one colour",
+            players.Take(3).Select(p => p.PlayerUiData.PartyColour).Distinct().Count() == 1
+                && players[0].PlayerUiData.PartyColour != "Transparent"
+        );
+
+        // Two friends whose party shows in their presence, and a third who isn't a friend.
+        var friends = Guid.NewGuid();
+        var mixed = new List<Player>
+        {
+            Someone("Blue", trio, "m1", friends),
+            Someone("Blue", trio, "m1", friends),
+            Someone("Blue", trio, "m1")
+        };
+        RecentMatches.InferParties(mixed);
+        LiveMatch.AddPlayerParties(mixed);
+        Check(
+            "a stranger in your friends' party joins it",
+            mixed.All(p => p.PlayerUiData.PartyUuid == friends && p.PlayerUiData.PartyLabel == "Trio")
+        );
+        Check(
+            "party sizes are named",
+            LiveMatch.PartyLabel(1) is null && LiveMatch.PartyLabel(2) == "Duo" && LiveMatch.PartyLabel(3) == "Trio"
+                && LiveMatch.PartyLabel(5) == "5-stack"
+        );
+    }
+
     private static void PartyLoads()
     {
         const string json =

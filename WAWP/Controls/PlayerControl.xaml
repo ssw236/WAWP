@@ -94,7 +94,7 @@
 				</Border>
 
 				<!-- Players who queued together share a colour, along the left edge of their rows. -->
-				<Border Width="3" HorizontalAlignment="Left" CornerRadius="5,0,0,5" IsHitTestVisible="False"
+				<Border Width="5" HorizontalAlignment="Left" CornerRadius="5,0,0,5" IsHitTestVisible="False"
 				        Background="{Binding PlayerCell.PlayerUiData.PartyColour, ElementName=Self}" />
 
 				<!-- Their agent, or in the lobby their player card. -->
@@ -158,6 +158,20 @@
 						        Background="#24FFFFFF"
 						        Visibility="{Binding PlayerCell.PlayerUiData.IsYou, ElementName=Self, Converter={StaticResource ShownIfTrue}, FallbackValue=Collapsed}">
 							<TextBlock FontSize="11.5" FontWeight="SemiBold" Text="You" />
+						</Border>
+						<!-- Queued together: "Duo", "Trio", "4-stack" or "5-stack", in the party's colour. -->
+						<Border x:Name="Party" Margin="8,1,0,0" Padding="6,1,6,2" VerticalAlignment="Center" CornerRadius="4"
+						        Background="{Binding PlayerCell.PlayerUiData.PartyColour, ElementName=Self}" ToolTip="Queued together">
+							<Border.Style>
+								<Style TargetType="Border">
+									<Style.Triggers>
+										<DataTrigger Binding="{Binding PlayerCell.PlayerUiData.PartyLabel, ElementName=Self}" Value="{x:Null}">
+											<Setter Property="Visibility" Value="Collapsed" />
+										</DataTrigger>
+									</Style.Triggers>
+								</Style>
+							</Border.Style>
+							<TextBlock FontSize="11" FontWeight="Bold" Foreground="#14161D" Text="{Binding PlayerCell.PlayerUiData.PartyLabel, ElementName=Self}" />
 						</Border>
 
 						<!-- Badges: they were in one of your recent matches (green if with you, red if

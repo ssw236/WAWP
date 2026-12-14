@@ -470,6 +470,24 @@ public static class Layout
         encoder.Save(file);
     }
 
+    // Players who queued together show it: "Duo"/"Trio" by their name, in the party's colour,
+    // and nobody else has the mark.
+    private static void CheckPartyMarks(string name, IEnumerable<(Player Player, FrameworkElement Row)> rows)
+    {
+        var wrong = new List<string>();
+        foreach (var (player, row) in rows)
+        {
+            var chip = row.FindName("Party") as FrameworkElement;
+            var label = player?.PlayerUiData?.PartyLabel;
+            var shows = chip is { ActualWidth: > 0 };
+            if (label is not null && !shows)
+                wrong.Add($"{player.IgnData?.PlainName}: {label} not shown");
+            if (label is null && shows)
+                wrong.Add($"{player?.IgnData?.PlainName}: marked but not in a party");
+        }
+        Program.Check($"{name}: who queued together is marked by their names", wrong.Count == 0, string.Join("; ", wrong.Take(3)));
+    }
+
     // Where an element is on screen, in the view's pixels.
     private static Rect On(FrameworkElement view, FrameworkElement e) =>
         e.TransformToAncestor(view).TransformBounds(new Rect(0, 0, e.ActualWidth, e.ActualHeight));
@@ -485,6 +503,8 @@ public static class Layout
             rows.Count == expected && rows.All(c => c.ActualHeight > 0),
             $"{rows.Count} found"
         );
+
+        CheckPartyMarks(name, rows.Where(r => r.ActualHeight > 0).Select(r => (r.PlayerCell, (FrameworkElement)r)));
 
         string[] order = { "Portrait", "NameBlock", "Rank", "Peak", "Act", "Kd", "Last5" };
         var problems = new List<string>();
@@ -605,6 +625,7 @@ public static class Layout
     {
         var rows = Descendants(view).OfType<PickRow>().Where(r => r.ActualHeight > 0).ToList();
         Program.Check($"{name}: all 5 of your team show in agent select", rows.Count == 5, $"{rows.Count} found");
+        CheckPartyMarks(name, rows.Select(r => (r.Player, (FrameworkElement)r)));
         if (rows.Count == 0)
             return;
 
@@ -922,7 +943,7 @@ public static class Layout
         string[] parties =
         {
             "#A78BFA", "#A78BFA", "Transparent", "Transparent", "Transparent",
-            "#F5A623", "#F5A623", "Transparent", "Transparent", "Transparent"
+            "#F5A623", "#F5A623", "#F5A623", "Transparent", "Transparent"
         };
 
         var players = new List<Player>();
@@ -1009,6 +1030,7 @@ public static class Layout
                         BackgroundColour = i == 0 ? "#1C9DB2FF" : "#0DFFFFFF",
                         IsYou = i == 0,
                         PartyColour = parties[i],
+                        PartyLabel = parties[i] == "Transparent" ? null : LiveMatch.PartyLabel(parties.Count(c => c == parties[i])),
                         Puuid = Guid.NewGuid()
                     },
                     RankData = rank,

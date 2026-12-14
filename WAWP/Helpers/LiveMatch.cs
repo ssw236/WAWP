@@ -579,14 +579,23 @@ public class LiveMatch
         var colours = new Dictionary<Guid, string>();
         for (var i = 0; i < parties.Count; i++)
             colours[parties[i].Key] = PartyColours[i % PartyColours.Length];
+        var sizes = parties.ToDictionary(g => g.Key, g => g.Count());
         foreach (var player in withUi)
-            player.PlayerUiData.PartyColour = colours.TryGetValue(
-                player.PlayerUiData.PartyUuid,
-                out var colour
-            )
-                ? colour
-                : "Transparent";
+        {
+            var party = player.PlayerUiData.PartyUuid;
+            player.PlayerUiData.PartyColour = colours.TryGetValue(party, out var colour) ? colour : "Transparent";
+            player.PlayerUiData.PartyLabel = sizes.TryGetValue(party, out var size) ? PartyLabel(size) : null;
+        }
     }
+
+    public static string PartyLabel(int size) =>
+        size switch
+        {
+            < 2 => null,
+            2 => "Duo",
+            3 => "Trio",
+            _ => $"{size}-stack"
+        };
 
     // Your own party, from the party service: it lists every member even when their presence
     // is missing (for example a party member who isn't on your friends list).

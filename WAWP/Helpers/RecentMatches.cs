@@ -623,7 +623,9 @@ public static class RecentMatches
 
     // Presences only show the parties of some players (your friends, for example). Players
     // with no party known who were in the same party in their latest match, a recent one, and
-    // are on the same team again almost certainly queued together. Returns whether any changed.
+    // are on the same team again almost certainly queued together. A party keeps its id from
+    // match to match, so their latest matches needn't be the same one: one of a trio may have
+    // played a match without the others since. Returns whether any changed.
     public static bool InferParties(IReadOnlyList<Player> players)
     {
         var changed = false;
@@ -635,7 +637,7 @@ public static class RecentMatches
                     && p.LatestMatch.PartyId != Guid.Empty
                     && DateTimeOffset.UtcNow - p.LatestMatch.Start < PartyMatchWindow
             )
-            .GroupBy(p => (p.TeamId, p.LatestMatch.MatchId, p.LatestMatch.PartyId))
+            .GroupBy(p => (p.TeamId, p.LatestMatch.PartyId))
             .Where(g => g.Count() > 1);
 
         foreach (var group in groups)
