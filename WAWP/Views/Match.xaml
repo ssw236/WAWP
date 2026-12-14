@@ -236,8 +236,7 @@
 
 					<StackPanel>
 						<DockPanel Margin="4,0,4,8" LastChildFill="False">
-							<TextBlock x:Name="PickTitle" Style="{StaticResource Title}" FontSize="16" Foreground="{StaticResource Accent}"
-							           Text="Your team" />
+							<TextBlock x:Name="PickTitle" Style="{StaticResource Title}" FontSize="16" Foreground="{StaticResource Accent}" Text="{Binding LeftTitle}" />
 							<StackPanel x:Name="PickAverage" DockPanel.Dock="Right" Orientation="Horizontal" Background="Transparent"
 							            ToolTip="{Binding LeftAverage.Tooltip}"
 							            Visibility="{Binding LeftAverage.Name, Converter={StaticResource ShownIfSet}, FallbackValue=Collapsed}">
@@ -257,132 +256,151 @@
 						</ItemsControl>
 					</StackPanel>
 
-					<!-- The side you start on, large and in its colour, and where the enemy team will be. -->
-					<Border x:Name="SidePanel" Grid.Column="1" Margin="16,32,0,8" CornerRadius="14" BorderThickness="1"
-					        TextElement.FontFamily="{StaticResource Ui}">
-						<Border.Style>
-							<Style TargetType="Border">
-								<Setter Property="BorderBrush" Value="{StaticResource GlassEdge}" />
-								<Setter Property="Background" Value="{StaticResource SurfaceSolid}" />
-								<Setter Property="TextElement.Foreground" Value="{StaticResource Text}" />
-								<Style.Triggers>
-									<DataTrigger Binding="{Binding Match.Side}" Value="Attacking">
-										<Setter Property="BorderBrush" Value="#99F2545B" />
-										<Setter Property="TextElement.Foreground" Value="{StaticResource Danger}" />
-										<Setter Property="Background">
-											<Setter.Value>
-												<LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
-													<GradientStop Offset="0" Color="#4DF2545B" />
-													<GradientStop Offset="0.65" Color="#F214161D" />
-												</LinearGradientBrush>
-											</Setter.Value>
-										</Setter>
-									</DataTrigger>
-									<DataTrigger Binding="{Binding Match.Side}" Value="Defending">
-										<Setter Property="BorderBrush" Value="{StaticResource Accent}" />
-										<Setter Property="TextElement.Foreground" Value="{StaticResource Accent}" />
-										<Setter Property="Background">
-											<Setter.Value>
-												<LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
-													<GradientStop Offset="0" Color="#4D6E8BFF" />
-													<GradientStop Offset="0.65" Color="#F214161D" />
-												</LinearGradientBrush>
-											</Setter.Value>
-										</Setter>
-									</DataTrigger>
-								</Style.Triggers>
-							</Style>
-						</Border.Style>
-						<DockPanel Margin="24">
-							<!-- Where the enemy team will be: they aren't known until the match loads. -->
-							<StackPanel x:Name="EnemyWait" DockPanel.Dock="Bottom">
-								<TextBlock Style="{StaticResource Label}" Foreground="{StaticResource Text3}" Text="ENEMY TEAM" />
-								<UniformGrid Margin="0,10,0,0" Rows="1" Columns="5">
-									<UniformGrid.Resources>
-										<Style TargetType="Border">
-											<Setter Property="Height" Value="44" />
-											<Setter Property="Margin" Value="0,0,8,0" />
-											<Setter Property="CornerRadius" Value="8" />
-											<Setter Property="Background" Value="#14FFFFFF" />
-										</Style>
-										<Style TargetType="TextBlock">
-											<Setter Property="HorizontalAlignment" Value="Center" />
-											<Setter Property="VerticalAlignment" Value="Center" />
-											<Setter Property="FontSize" Value="16" />
-											<Setter Property="FontWeight" Value="Bold" />
-											<Setter Property="Foreground" Value="{StaticResource Text3}" />
-											<Setter Property="Text" Value="?" />
-										</Style>
-									</UniformGrid.Resources>
-									<Border><TextBlock /></Border>
-									<Border><TextBlock /></Border>
-									<Border><TextBlock /></Border>
-									<Border><TextBlock /></Border>
-									<Border><TextBlock /></Border>
-								</UniformGrid>
-								<TextBlock Margin="0,10,0,0" TextWrapping="Wrap" Style="{StaticResource Quiet}"
-								           Text="Shows as soon as the match loads." />
-							</StackPanel>
+					<!-- Beside your team: how you start, who's locked in, and where the enemy team will be. -->
+					<Grid x:Name="SidePanel" Grid.Column="1" Margin="16,32,0,8" TextElement.FontFamily="{StaticResource Ui}"
+					      TextElement.Foreground="{StaticResource Text}">
+						<Grid.RowDefinitions>
+							<RowDefinition Height="*" />
+							<RowDefinition Height="Auto" />
+							<RowDefinition Height="Auto" />
+						</Grid.RowDefinitions>
 
-							<!-- You start: Attacking or Defending. -->
-							<StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
-								<ic:Icon x:Name="SideIcon" HorizontalAlignment="Center" FontSize="64">
-									<ic:Icon.Style>
-										<Style TargetType="ic:Icon">
-											<Setter Property="Kind" Value="ShieldHalved" />
-											<Setter Property="Visibility" Value="Collapsed" />
-											<Style.Triggers>
-												<DataTrigger Binding="{Binding Match.Side}" Value="Attacking">
-													<Setter Property="Kind" Value="Bomb" />
-													<Setter Property="Visibility" Value="Visible" />
-												</DataTrigger>
-												<DataTrigger Binding="{Binding Match.Side}" Value="Defending">
-													<Setter Property="Visibility" Value="Visible" />
-												</DataTrigger>
-											</Style.Triggers>
-										</Style>
-									</ic:Icon.Style>
-								</ic:Icon>
-								<TextBlock Margin="0,18,0,0" HorizontalAlignment="Center" FontSize="13" Style="{StaticResource Label}"
-								           Foreground="{StaticResource Text2}" Text="YOU START" />
-								<!-- Shrinks to fit a narrow panel rather than being cut off. -->
-								<Viewbox Margin="0,4,0,0" Stretch="Uniform" StretchDirection="DownOnly">
-									<TextBlock x:Name="SideBig" HorizontalAlignment="Center" FontSize="46" FontWeight="Bold">
-									<TextBlock.Style>
-										<Style TargetType="TextBlock">
-											<Setter Property="Text" Value="{Binding Match.Side}" />
-											<Style.Triggers>
-												<DataTrigger Binding="{Binding Match.Side}" Value="Attacking">
-													<Setter Property="Text" Value="ATTACKING" />
-												</DataTrigger>
-												<DataTrigger Binding="{Binding Match.Side}" Value="Defending">
-													<Setter Property="Text" Value="DEFENDING" />
-												</DataTrigger>
-												<!-- Modes without sides. -->
-												<DataTrigger Binding="{Binding Match.Side}" Value="">
-													<Setter Property="Text" Value="NO SIDES" />
-													<Setter Property="Foreground" Value="{StaticResource Text2}" />
-												</DataTrigger>
-											</Style.Triggers>
-										</Style>
-									</TextBlock.Style>
-								</TextBlock>
-								</Viewbox>
-								<TextBlock x:Name="SideNote" Margin="0,8,0,0" HorizontalAlignment="Center">
-									<TextBlock.Style>
-										<Style TargetType="TextBlock" BasedOn="{StaticResource Quiet}">
-											<Setter Property="Text" Value="Sides swap at half time" />
-											<Style.Triggers>
-												<DataTrigger Binding="{Binding Match.Side}" Value="">
-													<Setter Property="Text" Value="This mode has no attackers or defenders" />
-												</DataTrigger>
-											</Style.Triggers>
-										</Style>
-									</TextBlock.Style>
-								</TextBlock>
+						<!-- The side you start on (or that the mode has none), in its colour. -->
+						<Border x:Name="SideCard" CornerRadius="12" BorderThickness="1" BorderBrush="{StaticResource GlassEdge}"
+						        Background="{StaticResource SurfaceSolid}">
+							<Grid ClipToBounds="True">
+								<!-- A soft glow of the side's colour from the top left. -->
+								<Border CornerRadius="11">
+									<Border.Background>
+										<RadialGradientBrush Center="0,0" GradientOrigin="0,0" RadiusX="1.1" RadiusY="1.1">
+											<GradientStop Offset="0" Color="{Binding Start.Soft, FallbackValue=Transparent}" />
+											<GradientStop Offset="1" Color="Transparent" />
+										</RadialGradientBrush>
+									</Border.Background>
+								</Border>
+								<!-- A line of the side's colour along the top. -->
+								<Border Height="3" VerticalAlignment="Top" Margin="14,0" CornerRadius="0,0,2,2" Background="{Binding Start.Colour}" />
+								<!-- The side's mark, large and faint in the corner. -->
+								<ic:Icon Margin="0,0,18,14" HorizontalAlignment="Right" VerticalAlignment="Bottom" FontSize="150"
+								         Opacity="0.06" Kind="{Binding Start.Icon}" Foreground="{Binding Start.Colour}" />
+
+								<StackPanel Margin="26,22" VerticalAlignment="Center">
+									<StackPanel Orientation="Horizontal">
+										<Border Width="60" Height="60" CornerRadius="14" Background="{Binding Start.Soft}">
+											<ic:Icon x:Name="SideIcon" HorizontalAlignment="Center" VerticalAlignment="Center" FontSize="32"
+											         Kind="{Binding Start.Icon}" Foreground="{Binding Start.Colour}" />
+										</Border>
+										<StackPanel Margin="16,0,0,0" VerticalAlignment="Center">
+											<TextBlock x:Name="SideCaption" FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource Text2}"
+											           Text="{Binding Start.Caption}" />
+											<TextBlock x:Name="SideBig" FontSize="38" FontWeight="Bold" Foreground="{Binding Start.Colour}"
+											           Text="{Binding Start.Headline}" />
+										</StackPanel>
+									</StackPanel>
+
+									<!-- Which side you play in each half. -->
+									<Grid x:Name="Halves" Margin="0,22,0,0"
+									      Visibility="{Binding Start.HasHalves, Converter={StaticResource BooleanToVisibilityConverter}, FallbackValue=Collapsed}">
+										<Grid.ColumnDefinitions>
+											<ColumnDefinition Width="*" />
+											<ColumnDefinition Width="8" />
+											<ColumnDefinition Width="*" />
+										</Grid.ColumnDefinitions>
+										<Border x:Name="FirstHalf" Padding="14,10" CornerRadius="9" BorderThickness="1"
+										        Background="{Binding Start.FirstHalf.Soft}" BorderBrush="{Binding Start.FirstHalf.Colour}">
+											<StackPanel>
+												<TextBlock FontSize="14" FontWeight="Bold" Foreground="{Binding Start.FirstHalf.Colour}"
+												           Text="{Binding Start.FirstHalf.Side}" />
+												<TextBlock Margin="0,2,0,0" FontSize="12" Foreground="{StaticResource Text2}"
+												           Text="{Binding Start.FirstHalf.Rounds}" />
+											</StackPanel>
+										</Border>
+										<Border x:Name="SecondHalf" Grid.Column="2" Padding="14,10" CornerRadius="9" BorderThickness="1"
+										        BorderBrush="{StaticResource GlassEdge}" Background="{Binding Start.SecondHalf.Soft}">
+											<StackPanel>
+												<TextBlock FontSize="14" FontWeight="Bold" Foreground="{Binding Start.SecondHalf.Colour}"
+												           Text="{Binding Start.SecondHalf.Side}" />
+												<TextBlock Margin="0,2,0,0" FontSize="12" Foreground="{StaticResource Text3}"
+												           Text="{Binding Start.SecondHalf.Rounds}" />
+											</StackPanel>
+										</Border>
+									</Grid>
+
+									<!-- Modes without sides say so. -->
+									<TextBlock x:Name="SideNote" Margin="0,18,0,0" TextWrapping="Wrap" FontSize="13"
+									           Foreground="{StaticResource Text2}" Text="{Binding Start.Note}"
+									           Visibility="{Binding Start.Note, Converter={StaticResource ShownIfSet}, FallbackValue=Collapsed}" />
+								</StackPanel>
+							</Grid>
+						</Border>
+
+						<!-- Who's locked in: your team's picks in a row, bright once locked. -->
+						<Border x:Name="LockCard" Grid.Row="1" Margin="0,8,0,0" Padding="20,14" CornerRadius="12" BorderThickness="1"
+						        BorderBrush="{StaticResource GlassEdge}" Background="{StaticResource SurfaceSolid}">
+							<DockPanel>
+								<StackPanel VerticalAlignment="Center">
+									<TextBlock FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource Text2}" Text="LOCKED IN" />
+									<TextBlock x:Name="LockedCount" FontSize="20" FontWeight="Bold" Text="{Binding LockedIn}" />
+								</StackPanel>
+								<ItemsControl x:Name="LockPips" HorizontalAlignment="Right" VerticalAlignment="Center"
+								              ItemsSource="{Binding LeftPlayerList}">
+									<ItemsControl.ItemsPanel>
+										<ItemsPanelTemplate>
+											<StackPanel Orientation="Horizontal" />
+										</ItemsPanelTemplate>
+									</ItemsControl.ItemsPanel>
+									<ItemsControl.ItemTemplate>
+										<DataTemplate>
+											<Border Width="40" Height="40" Margin="6,0,0,0" CornerRadius="8" BorderThickness="1.5"
+											        ToolTip="{Binding Pick.Name}">
+												<Border.Style>
+													<Style TargetType="Border">
+														<Setter Property="Background" Value="#0DFFFFFF" />
+														<Setter Property="BorderBrush" Value="#26FFFFFF" />
+														<Style.Triggers>
+															<DataTrigger Binding="{Binding Pick.Locked}" Value="True">
+																<Setter Property="BorderBrush" Value="{StaticResource Accent}" />
+																<Setter Property="Background" Value="#336E8BFF" />
+															</DataTrigger>
+														</Style.Triggers>
+													</Style>
+												</Border.Style>
+												<Image Margin="1" RenderOptions.BitmapScalingMode="HighQuality"
+												       Source="{Binding Pick.Image, TargetNullValue={x:Null}}">
+													<Image.Style>
+														<Style TargetType="Image">
+															<Setter Property="Opacity" Value="0.4" />
+															<Style.Triggers>
+																<DataTrigger Binding="{Binding Pick.Locked}" Value="True">
+																	<Setter Property="Opacity" Value="1" />
+																</DataTrigger>
+															</Style.Triggers>
+														</Style>
+													</Image.Style>
+												</Image>
+											</Border>
+										</DataTemplate>
+									</ItemsControl.ItemTemplate>
+								</ItemsControl>
+							</DockPanel>
+						</Border>
+
+						<!-- The enemy team isn't known until the match loads. -->
+						<Border x:Name="EnemyWait" Grid.Row="2" Margin="0,8,0,0" Padding="20,14" CornerRadius="12" BorderThickness="1"
+						        BorderBrush="{StaticResource GlassEdge}" Background="{StaticResource SurfaceSolid}"
+						        Visibility="{Binding Start.EnemyTeam, Converter={StaticResource BooleanToVisibilityConverter}, FallbackValue=Collapsed}">
+							<StackPanel Orientation="Horizontal">
+								<Border Width="40" Height="40" CornerRadius="10" Background="#14FFFFFF">
+									<ic:Icon HorizontalAlignment="Center" VerticalAlignment="Center" FontSize="20"
+									         Foreground="{StaticResource Text3}" Kind="HourglassHalf" />
+								</Border>
+								<StackPanel Margin="14,0,0,0" VerticalAlignment="Center">
+									<TextBlock FontSize="14" FontWeight="SemiBold" Text="Enemy team" />
+									<TextBlock FontSize="12" Foreground="{StaticResource Text3}" Text="Shows as soon as the match loads" />
+								</StackPanel>
 							</StackPanel>
-						</DockPanel>
-					</Border>
+						</Border>
+					</Grid>
 				</Grid>
 
 				<!-- In the match: your team's table, then the other team's. -->

@@ -46,6 +46,8 @@ public static class Layout
         foreach (var (width, height) in new[] { (1200, 650), (1536, 754), (1920, 1030) })
             Render(output, $"agent-select-{width}x{height}", width, height, Variant.AgentSelect);
         Render(output, "agent-select-attacking-1536x754", 1536, 754, Variant.AgentSelect, "Attacking");
+        Render(output, "agent-select-tdm-1536x754", 1536, 754, Variant.AgentSelect, "", "hurm", "Team Deathmatch");
+        Render(output, "agent-select-deathmatch-1536x754", 1536, 754, Variant.AgentSelect, "", "deathmatch", "Deathmatch");
         Render(output, "long-mode-name-1200x650", 1200, 650, Variant.LongModeName);
         foreach (var (width, height) in new[] { (1200, 650), (1280, 720), (1536, 754), (1920, 1030) })
             RenderLobby(output, $"lobby-{width}x{height}", width, height, 5);
@@ -323,12 +325,21 @@ public static class Layout
         return null;
     }
 
-    private static void Render(string output, string name, int width, int height, Variant variant, string side = "Defending")
+    private static void Render(
+        string output,
+        string name,
+        int width,
+        int height,
+        Variant variant,
+        string side = "Defending",
+        string queue = "swiftplay",
+        string mode = "Swiftplay"
+    )
     {
-        var view = new Views.Match { DataContext = SampleMatch(variant, side) };
+        var view = new Views.Match { DataContext = SampleMatch(variant, side, queue, mode) };
         var host = LaidOut(view, width, height);
         if (variant == Variant.AgentSelect)
-            CheckPicks(name, view, side);
+            CheckPicks(name, view, side, queue);
         else
             CheckRows(name, view, 10);
         CheckMatch(name, view, variant);
@@ -491,7 +502,7 @@ public static class Layout
     // left, each with the agent they've picked (or that they're still choosing), their name, rank,
     // figures and last 5 side by side and nothing cut off; the side you start on large on the
     // right, in its colour, beside the rows; everything inside the window.
-    private static void CheckPicks(string name, FrameworkElement view, string side)
+    private static void CheckPicks(string name, FrameworkElement view, string side, string queue)
     {
         var rows = Descendants(view).OfType<PickRow>().Where(r => r.ActualHeight > 0).ToList();
         Program.Check($"{name}: all 5 of your team show in agent select", rows.Count == 5, $"{rows.Count} found");
@@ -547,10 +558,21 @@ public static class Layout
         var place = On(view, panel);
         var words = On(view, big);
         var colour = (big.Foreground as SolidColorBrush)?.Color;
-        var expected = ((SolidColorBrush)Application.Current.Resources[side == "Attacking" ? "Danger" : "Accent"]).Color;
+        var expected = side switch
+        {
+            "Attacking" => ((SolidColorBrush)Application.Current.Resources["Danger"]).Color,
+            "Defending" => ((SolidColorBrush)Application.Current.Resources["Accent"]).Color,
+            _ => (Color)ColorConverter.ConvertFromString("#C9CFDD")
+        };
+        var headline = side switch
+        {
+            "Attacking" => "Attack",
+            "Defending" => "Defense",
+            _ => queue == "deathmatch" ? "Free for all" : "No sides"
+        };
         Program.Check(
             $"{name}: your starting side shows large, in its colour, beside your team",
-            big.Text == side.ToUpperInvariant()
+            big.Text == headline
                 && words.Height >= 28
                 && colour == expected
                 && place.Left >= rows.Max(r => On(view, r).Right) - Slack
@@ -559,6 +581,42 @@ public static class Layout
                 && Inside(place, words)
                 && NaturalWidth(big) <= big.ActualWidth + 1,
             $"\"{big.Text}\" {words.Height:0}px tall"
+        );
+
+        // Spike modes show which side you play in each half; others say why there are none.
+        var halves = view.FindName("Halves") as FrameworkElement;
+        var note = view.FindName("SideNote") as TextBlock;
+        var first = Descendants((DependencyObject)view.FindName("FirstHalf")).OfType<TextBlock>().Select(t => t.Text).ToList();
+        if (side is "Attacking" or "Defending")
+            Program.Check(
+                $"{name}: the halves show the side you start on, then the other",
+                halves is { ActualWidth: > 0 } && note is { ActualWidth: < 1 }
+                    && first.SequenceEqual(new[] { side, "Rounds 1–4" }),
+                string.Join(", ", first)
+            );
+        else
+            Program.Check(
+                $"{name}: no halves in a mode without sides, and a line saying so",
+                halves is { ActualWidth: < 1 } && note is { ActualWidth: > 0 }
+                    && Inside(place, On(view, note)),
+                note?.Text
+            );
+
+        // Who's locked in, with the five picks; where the enemy team will be, unless it's every
+        // player for themselves.
+        var pips = Descendants((DependencyObject)view.FindName("LockPips")).OfType<Image>().Count(i => i.ActualWidth > 0);
+        Program.Check(
+            $"{name}: the lock-in card counts who's locked in and shows all five, with the four picked agents",
+            view.FindName("LockedCount") is TextBlock { Text: "3 of 5", ActualWidth: > 0 }
+                && view.FindName("LockPips") is ItemsControl { Items.Count: 5 } && pips == 4,
+            $"{(view.FindName("LockedCount") as TextBlock)?.Text}, {pips} picks"
+        );
+        var enemy = view.FindName("EnemyWait") as FrameworkElement;
+        Program.Check(
+            queue == "deathmatch"
+                ? $"{name}: no enemy team card when it's every player for themselves"
+                : $"{name}: the enemy team card says it shows when the match loads",
+            queue == "deathmatch" ? enemy is { ActualHeight: < 1 } : enemy is { ActualHeight: > 0 } && Inside(place, On(view, enemy))
         );
     }
 
@@ -649,7 +707,7 @@ public static class Layout
             );
             var expectedMode = variant switch
             {
-                Variant.AgentSelect => "Swiftplay",
+                Variant.AgentSelect => ((MatchViewModel)view.DataContext).Match.GameMode,
                 Variant.LongModeName => "Team Deathmatch",
                 _ => "Competitive"
             };
@@ -665,7 +723,9 @@ public static class Layout
         if (variant == Variant.AgentSelect)
             Program.Check(
                 $"{name}: your starting side shows in the banner too",
-                side is { ActualWidth: > 0 } && view.FindName("SideName") is TextBlock { Text: "Defending" or "Attacking" }
+                ((MatchViewModel)view.DataContext).Match.Side is ""
+                    ? side is { ActualWidth: < 1 }
+                    : side is { ActualWidth: > 0 } && view.FindName("SideName") is TextBlock { Text: "Defending" or "Attacking" }
             );
         else
             Program.Check($"{name}: no starting side once the match is on", side is { ActualWidth: < 1 });
@@ -687,7 +747,12 @@ public static class Layout
         );
     }
 
-    private static MatchViewModel SampleMatch(Variant variant, string side = "Defending")
+    private static MatchViewModel SampleMatch(
+        Variant variant,
+        string side = "Defending",
+        string queue = "swiftplay",
+        string mode = "Swiftplay"
+    )
     {
         var title = variant switch
         {
@@ -711,6 +776,9 @@ public static class Layout
         return new MatchViewModel
         {
             IsAgentSelect = variant == Variant.AgentSelect,
+            Start = variant == Variant.AgentSelect ? StartInfo.For(side, queue, mode) : null,
+            LockedIn = variant == Variant.AgentSelect ? $"{left.Count(p => p.Pick?.Locked == true)} of {left.Count}" : null,
+            LeftTitle = variant == Variant.AgentSelect && queue == "deathmatch" ? "Players" : "Your team",
             LeftPlayerList = left,
             RightPlayerList = right,
             LeftAverage = PlayerHints.AverageRank(left.Select(p => p.RankData.Tiers[0])),
@@ -720,7 +788,7 @@ public static class Layout
             {
                 GameMode = variant switch
                 {
-                    Variant.AgentSelect => "Swiftplay",
+                    Variant.AgentSelect => mode,
                     Variant.LongModeName => "Team Deathmatch",
                     _ => "Competitive"
                 },

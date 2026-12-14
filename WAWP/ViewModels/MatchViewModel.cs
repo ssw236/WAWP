@@ -67,6 +67,17 @@ public partial class MatchViewModel : ObservableObject
     [ObservableProperty]
     private bool _isAgentSelect;
 
+    // In agent select: the side your team starts on, for the card beside your team.
+    [ObservableProperty]
+    private StartInfo _start;
+
+    // In agent select: how many of your team have locked in an agent, e.g. "3 of 5".
+    [ObservableProperty]
+    private string _lockedIn;
+
+    private void CountLockedIn() =>
+        LockedIn = $"{LeftPlayerList.Count(p => p.Pick?.Locked == true)} of {LeftPlayerList.Count}";
+
     // How many agent-select checks have run, so the picks are read every other one (6 seconds).
     private int _pickChecks;
 
@@ -79,6 +90,7 @@ public partial class MatchViewModel : ObservableObject
         foreach (var player in LeftPlayerList)
             if (player.PlayerUiData is { } ui && picks.TryGetValue(ui.Puuid, out var pick))
                 player.Pick = pick;
+        CountLockedIn();
     }
 
     // Above each player's last 5 matches in their card, e.g. "LAST 5 RANKED".
@@ -344,6 +356,8 @@ public partial class MatchViewModel : ObservableObject
                 if (LiveMatch.InAgentSelect)
                     Tray.NotifyAgentSelect(LiveMatch.Matchid, Match?.Map, Match?.GameMode);
 
+                Start = StartInfo.For(Match?.Side, _queueId, Match?.GameMode);
+                CountLockedIn();
                 IsAgentSelect = LiveMatch.InAgentSelect;
                 _recentTitle = "LAST 5 " + ModeLabel(_queueId, Match?.GameMode);
                 UpdateStats();
