@@ -93,6 +93,9 @@ public static class ValApi
         }
     }
 
+    // Where the tall map pictures are kept, by map.
+    public static string TallMapsFolder => Constants.LocalAppDataPath + "\\ValAPI\\mapsimg\\tall";
+
     private static Task GetUrlsAsync()
     {
         var language = ValApiLanguages.GetValueOrDefault(Settings.Default.Language, "en-US");
@@ -209,6 +212,7 @@ public static class ValApi
                 Dictionary<string, ValMap> mapsDictionary = new();
                 if (!Directory.Exists(Constants.LocalAppDataPath + "\\ValAPI\\mapsimg"))
                     Directory.CreateDirectory(Constants.LocalAppDataPath + "\\ValAPI\\mapsimg");
+                Directory.CreateDirectory(TallMapsFolder);
                 if (mapsResponse.Data?.Data != null)
                     foreach (var map in mapsResponse.Data.Data)
                     {
@@ -224,6 +228,14 @@ public static class ValApi
                             .ConfigureAwait(false);
                         if (response != null)
                             await File.WriteAllBytesAsync(fileName, response).ConfigureAwait(false);
+                        if (map.ListViewIconTall is null)
+                            continue;
+                        var tall = await MediaClient
+                            .DownloadDataAsync(new RestRequest(map.ListViewIconTall))
+                            .ConfigureAwait(false);
+                        if (tall != null)
+                            await File.WriteAllBytesAsync(Path.Combine(TallMapsFolder, $"{map.Uuid}.png"), tall)
+                                .ConfigureAwait(false);
                     }
 
                 await File.WriteAllTextAsync(
@@ -526,7 +538,8 @@ public static class ValApi
                 return;
             }
 
-            if (_allInfo.Any(url => !File.Exists(url.Filepath)))
+            // Also once for copies from before the tall map pictures were kept.
+            if (_allInfo.Any(url => !File.Exists(url.Filepath)) || !Directory.Exists(TallMapsFolder))
                 await UpdateFilesAsync().ConfigureAwait(false);
         }
         catch (Exception)

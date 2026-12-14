@@ -96,6 +96,10 @@ public class VapiMaps
     [JsonPropertyName("listViewIcon")]
     public Uri ListViewIcon { get; set; }
 
+    // The map as a tall picture, for the card beside your team in agent select.
+    [JsonPropertyName("listViewIconTall")]
+    public Uri ListViewIconTall { get; set; }
+
     [JsonPropertyName("splash")]
     public Uri Splash { get; set; }
 

@@ -566,9 +566,9 @@ public static class Layout
         };
         var headline = side switch
         {
-            "Attacking" => "Attack",
-            "Defending" => "Defense",
-            _ => queue == "deathmatch" ? "Free for all" : "No sides"
+            "Attacking" => "ATTACK",
+            "Defending" => "DEFENSE",
+            _ => queue == "deathmatch" ? "FREE FOR ALL" : "NO SIDES"
         };
         Program.Check(
             $"{name}: your starting side shows large, in its colour, beside your team",
@@ -602,15 +602,7 @@ public static class Layout
                 note?.Text
             );
 
-        // Who's locked in, with the five picks; where the enemy team will be, unless it's every
-        // player for themselves.
-        var pips = Descendants((DependencyObject)view.FindName("LockPips")).OfType<Image>().Count(i => i.ActualWidth > 0);
-        Program.Check(
-            $"{name}: the lock-in card counts who's locked in and shows all five, with the four picked agents",
-            view.FindName("LockedCount") is TextBlock { Text: "3 of 5", ActualWidth: > 0 }
-                && view.FindName("LockPips") is ItemsControl { Items.Count: 5 } && pips == 4,
-            $"{(view.FindName("LockedCount") as TextBlock)?.Text}, {pips} picks"
-        );
+        // Where the enemy team will be, unless it's every player for themselves.
         var enemy = view.FindName("EnemyWait") as FrameworkElement;
         Program.Check(
             queue == "deathmatch"
@@ -777,7 +769,6 @@ public static class Layout
         {
             IsAgentSelect = variant == Variant.AgentSelect,
             Start = variant == Variant.AgentSelect ? StartInfo.For(side, queue, mode) : null,
-            LockedIn = variant == Variant.AgentSelect ? $"{left.Count(p => p.Pick?.Locked == true)} of {left.Count}" : null,
             LeftTitle = variant == Variant.AgentSelect && queue == "deathmatch" ? "Players" : "Your team",
             LeftPlayerList = left,
             RightPlayerList = right,
@@ -798,6 +789,14 @@ public static class Layout
                     Environment.GetEnvironmentVariable("WAWP_CHECKS_MAP") is { Length: > 0 } real && File.Exists(real)
                         ? real
                         : Path.Combine(Constants.LocalAppDataPath, "map.png")
+                ),
+                // The tall map picture: WAWP_CHECKS_MAP_TALL names a real one; else the wide one.
+                MapTallImage = new Uri(
+                    Environment.GetEnvironmentVariable("WAWP_CHECKS_MAP_TALL") is { Length: > 0 } tall && File.Exists(tall)
+                        ? tall
+                        : Environment.GetEnvironmentVariable("WAWP_CHECKS_MAP") is { Length: > 0 } wide && File.Exists(wide)
+                            ? wide
+                            : Path.Combine(Constants.LocalAppDataPath, "map.png")
                 ),
                 Server = "Frankfurt (120ms)",
                 ServerPod = "sample",

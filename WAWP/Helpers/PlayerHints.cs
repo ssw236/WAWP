@@ -123,17 +123,19 @@ public sealed record BadgeLegend(bool WithYou, bool AgainstYou, bool SideUnknown
     public bool Any => WithYou || AgainstYou || SideUnknown || Smurf;
 }
 
-// What agent select says about how your team starts, for the card beside your team. Kind is
-// "Attacking" or "Defending" (spike modes), "None" (team modes without sides, like Team
-// Deathmatch) or "Solo" (Deathmatch, every player for themselves). Colours are hex, the second
-// half's for the side you swap to. Halves are null when the mode has no sides.
+// What agent select says about how your team starts, for the map card beside your team. Kind
+// is "Attacking" or "Defending" (spike modes), "None" (team modes without sides, like Team
+// Deathmatch) or "Solo" (Deathmatch, every player for themselves). Colour is the side's, Shade
+// the dark tint the map fades into, Edge the card's border. Halves are null when the mode has no
+// sides; Note says why instead.
 public sealed record StartInfo(
     string Kind,
     string Caption,
     string Headline,
     string Icon,
     string Colour,
-    string Soft,
+    string Shade,
+    string Edge,
     string Note,
     Half FirstHalf,
     Half SecondHalf,
@@ -149,10 +151,10 @@ public sealed record StartInfo(
     public static StartInfo For(string side, string queueId, string mode)
     {
         if (queueId == "deathmatch")
-            return new StartInfo("Solo", "THIS MODE", "Free for all", "Crosshairs", Grey, "#1FC9CFDD",
+            return new StartInfo("Solo", "THIS MODE", "FREE FOR ALL", "Crosshairs", Grey, "#14161D", "#33FFFFFF",
                 "Every other player is against you.", null, null, false);
         if (side is not ("Attacking" or "Defending"))
-            return new StartInfo("None", "THIS MODE", "No sides", "Crosshairs", Grey, "#1FC9CFDD",
+            return new StartInfo("None", "THIS MODE", "NO SIDES", "Crosshairs", Grey, "#14161D", "#33FFFFFF",
                 $"There's no attacking or defending in {(string.IsNullOrEmpty(mode) ? "this mode" : mode)}.",
                 null, null, true);
 
@@ -163,13 +165,14 @@ public sealed record StartInfo(
         return new StartInfo(
             side,
             "YOU START ON",
-            attacking ? "Attack" : "Defense",
+            attacking ? "ATTACK" : "DEFENSE",
             attacking ? "Bomb" : "ShieldHalved",
             attacking ? Red : Blue,
-            attacking ? "#26F2545B" : "#266E8BFF",
+            attacking ? "#2A1216" : "#121A33",
+            attacking ? "#99F2545B" : "#996E8BFF",
             null,
-            new Half(side, first, attacking ? Red : Blue, attacking ? "#26F2545B" : "#266E8BFF"),
-            new Half(attacking ? "Defending" : "Attacking", second, attacking ? Blue : Red, "#0DFFFFFF"),
+            new Half(side, first, attacking ? Red : Blue),
+            new Half(attacking ? "Defending" : "Attacking", second, attacking ? Blue : Red),
             true
         );
     }
@@ -186,4 +189,4 @@ public sealed record StartInfo(
 }
 
 // One half of a match: the side your team plays and when.
-public sealed record Half(string Side, string Rounds, string Colour, string Soft);
+public sealed record Half(string Side, string Rounds, string Colour);

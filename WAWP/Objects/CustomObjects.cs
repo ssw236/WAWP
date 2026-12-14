@@ -363,6 +363,10 @@ public partial class MatchDetails
     [ObservableProperty]
     private Uri _mapImage;
 
+    // The map as a tall picture, for agent select; the wide one where there's none.
+    [ObservableProperty]
+    private Uri _mapTallImage;
+
     // Where the match is hosted with your ping to it, e.g. "Chicago (69ms)", and its GamePodID.
     [ObservableProperty]
     private string _server;

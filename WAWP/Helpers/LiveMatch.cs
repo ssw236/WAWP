@@ -1549,6 +1549,8 @@ public class LiveMatch
                 MatchInfo.MapImage = new Uri(
                     Constants.LocalAppDataPath + $"\\ValAPI\\mapsimg\\{map.UUID}.png"
                 );
+                var tall = Path.Combine(ValApi.TallMapsFolder, $"{map.UUID}.png");
+                MatchInfo.MapTallImage = File.Exists(tall) ? new Uri(tall) : MatchInfo.MapImage;
             }
             else
             {
