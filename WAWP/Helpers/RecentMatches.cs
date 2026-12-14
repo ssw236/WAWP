@@ -576,6 +576,130 @@ public static class RecentMatches
 
     private const int MaxPlayedBeforeDetails = 6;
 
+    // Matches fetched per refresh to look for parties (most are loaded already for the last 5).
+    private const int MaxPartyDetails = 8;
+
+    // Riot shows nobody's party during a match except yours and your friends', so, as the
+    // Tracker Network's overlay does, parties are found in match history: teammates who were in
+    // the same party in a match both of their recent histories list (their last HistoryPage)
+    // very likely queued together again. Only matches two or more teammates share are looked
+    // at, newest first. Returns whether any player was put in a party.
+    public static async Task<bool> FindPartiesAsync(IReadOnlyList<Player> players)
+    {
+        try
+        {
+            var histories = new Dictionary<Guid, List<string>>();
+            foreach (var player in players.Where(p => p?.PlayerUiData is not null))
+            {
+                var history = await GetHistoryAsync(player.PlayerUiData.Puuid).ConfigureAwait(false);
+                if (history is not null)
+                    histories[player.PlayerUiData.Puuid] = history.Select(e => e.MatchId).ToList();
+            }
+
+            var parties = new Dictionary<string, Dictionary<Guid, Guid>>();
+            var fetchesLeft = MaxPartyDetails;
+            foreach (var matchId in SharedMatches(players, histories))
+            {
+                var summary = CachedSummary(matchId);
+                if (summary is null)
+                {
+                    if (fetchesLeft <= 0 || RateLimit.Active)
+                        continue;
+                    fetchesLeft--;
+                    summary = await GetSummaryAsync(matchId).ConfigureAwait(false);
+                }
+                if (summary is not null)
+                    parties[matchId] = summary.Players.ToDictionary(p => p.Key, p => p.Value.PartyId);
+            }
+            return LinkParties(players, histories, parties);
+        }
+        catch (Exception e)
+        {
+            Constants.Log.Error("RecentMatches.FindPartiesAsync failed: {e}", e);
+            return false;
+        }
+    }
+
+    // The matches that two or more players on the same team both list, newest first.
+    public static List<string> SharedMatches(
+        IReadOnlyList<Player> players,
+        IReadOnlyDictionary<Guid, List<string>> histories
+    )
+    {
+        var newest = new Dictionary<string, int>();
+        foreach (var team in players.Where(p => p?.PlayerUiData is not null).GroupBy(p => p.TeamId))
+        {
+            var seen = new Dictionary<string, (int Count, int Index)>();
+            foreach (var player in team)
+            {
+                if (!histories.TryGetValue(player.PlayerUiData.Puuid, out var history))
+                    continue;
+                for (var i = 0; i < history.Count; i++)
+                {
+                    var had = seen.GetValueOrDefault(history[i], (Count: 0, Index: int.MaxValue));
+                    seen[history[i]] = (had.Count + 1, Math.Min(had.Index, i));
+                }
+            }
+            foreach (var (id, (count, index)) in seen)
+                if (count > 1)
+                    newest[id] = Math.Min(newest.GetValueOrDefault(id, int.MaxValue), index);
+        }
+        return newest.OrderBy(m => m.Value).Select(m => m.Key).ToList();
+    }
+
+    // Puts teammates who were in the same party in any of the given matches (match id to each
+    // player's party in it) in one party now. A player whose party is already known (from your
+    // party or a friend's presence) keeps it, and the others join it. Returns whether any changed.
+    public static bool LinkParties(
+        IReadOnlyList<Player> players,
+        IReadOnlyDictionary<Guid, List<string>> histories,
+        IReadOnlyDictionary<string, Dictionary<Guid, Guid>> parties
+    )
+    {
+        var changed = false;
+        foreach (var team in players.Where(p => p?.PlayerUiData is not null).GroupBy(p => p.TeamId))
+        {
+            var members = team.ToList();
+            var root = members.ToDictionary(p => p.PlayerUiData.Puuid, p => p.PlayerUiData.Puuid);
+            var evidence = new Dictionary<Guid, Guid>();
+            Guid Find(Guid id) => root[id] == id ? id : root[id] = Find(root[id]);
+
+            foreach (var (matchId, partyOf) in parties)
+            {
+                var together = members
+                    .Where(
+                        p =>
+                            histories.TryGetValue(p.PlayerUiData.Puuid, out var h)
+                            && h.Contains(matchId)
+                            && partyOf.TryGetValue(p.PlayerUiData.Puuid, out var party)
+                            && party != Guid.Empty
+                    )
+                    .GroupBy(p => partyOf[p.PlayerUiData.Puuid])
+                    .Where(g => g.Count() > 1);
+                foreach (var group in together)
+                {
+                    var first = group.First().PlayerUiData.Puuid;
+                    foreach (var other in group.Skip(1))
+                        root[Find(other.PlayerUiData.Puuid)] = Find(first);
+                    foreach (var player in group)
+                        evidence.TryAdd(player.PlayerUiData.Puuid, group.Key);
+                }
+            }
+
+            foreach (var party in members.GroupBy(p => Find(p.PlayerUiData.Puuid)).Where(g => g.Count() > 1))
+            {
+                var known = party.Select(p => p.PlayerUiData.PartyUuid).FirstOrDefault(id => id != Guid.Empty);
+                var partyId = known != Guid.Empty ? known : evidence.GetValueOrDefault(party.Key, party.Key);
+                foreach (var player in party.Where(p => p.PlayerUiData.PartyUuid == Guid.Empty))
+                {
+                    player.PlayerUiData.PartyUuid = partyId;
+                    changed = true;
+                }
+            }
+        }
+        return changed;
+    }
+
     private static List<HistoryEntry> CachedHistory(Guid puuid) =>
         Histories.TryGetValue(puuid, out var entry)
         && entry.Fetch.IsValueCreated

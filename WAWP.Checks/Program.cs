@@ -434,6 +434,51 @@ public static class Program
             "a stranger in your friends' party joins it",
             mixed.All(p => p.PlayerUiData.PartyUuid == friends && p.PlayerUiData.PartyLabel == "Trio")
         );
+        // Further back: parties found in any match teammates share in their last 20, as
+        // Tracker's overlay finds them in the last 25.
+        Player Plain(string team) =>
+            new() { TeamId = team, PlayerUiData = new PlayerUIData { Puuid = Guid.NewGuid() } };
+        var a = Plain("Blue");
+        var b = Plain("Blue");
+        var c = Plain("Blue");
+        var d = Plain("Blue");
+        var e = Plain("Red");
+        var lineup = new List<Player> { a, b, c, d, e };
+        Guid Id(Player p) => p.PlayerUiData.Puuid;
+        var histories = new Dictionary<Guid, List<string>>
+        {
+            [Id(a)] = new() { "a1", "a2", "old", "x" },
+            [Id(b)] = new() { "b1", "old", "b2" },
+            [Id(c)] = new() { "c1", "x" },
+            [Id(d)] = new() { "d1" },
+            [Id(e)] = new() { "old", "e1" }
+        };
+        var duo = Guid.NewGuid();
+        var parties = new Dictionary<string, Dictionary<Guid, Guid>>
+        {
+            // a and b in one party some matches ago (e was in it, on the other team now)
+            ["old"] = new() { [Id(a)] = duo, [Id(b)] = duo, [Id(e)] = duo },
+            // a and c played the same match, each in their own party
+            ["x"] = new() { [Id(a)] = Guid.NewGuid(), [Id(c)] = Guid.NewGuid() }
+        };
+        Check(
+            "only matches two teammates both played are looked at, newest first",
+            RecentMatches.SharedMatches(lineup, histories).SequenceEqual(new[] { "old", "x" }),
+            string.Join(", ", RecentMatches.SharedMatches(lineup, histories))
+        );
+        RecentMatches.LinkParties(lineup, histories, parties);
+        LiveMatch.AddPlayerParties(lineup);
+        Check(
+            "teammates in one party a few matches ago are marked as queued together",
+            Id(a) != Id(b) && a.PlayerUiData.PartyUuid == duo && b.PlayerUiData.PartyUuid == duo
+                && a.PlayerUiData.PartyLabel == "Duo"
+        );
+        Check(
+            "teammates who were in the same match but different parties aren't",
+            c.PlayerUiData.PartyLabel is null && d.PlayerUiData.PartyLabel is null
+        );
+        Check("a former partner on the other team isn't", e.PlayerUiData.PartyLabel is null);
+
         Check(
             "party sizes are named",
             LiveMatch.PartyLabel(1) is null && LiveMatch.PartyLabel(2) == "Duo" && LiveMatch.PartyLabel(3) == "Trio"

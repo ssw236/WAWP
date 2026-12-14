@@ -584,6 +584,9 @@ public partial class MatchViewModel : ObservableObject
         }
 
         await LoadRecentStatsAsync(players).ConfigureAwait(false);
+        // Parties in their recent matches: after the last 5, whose matches it can reuse.
+        if (await RecentMatches.FindPartiesAsync(players).ConfigureAwait(false) && LiveMatch.Matchid == _statsMatchId)
+            LiveMatch.AddPlayerParties(players);
         await UpdatePlayedBeforeAsync(players).ConfigureAwait(false);
         if (LiveMatch.Matchid == _statsMatchId)
             BadgeLegend = PlayerHints.Legend(players);
