@@ -126,8 +126,7 @@ public sealed record BadgeLegend(bool WithYou, bool AgainstYou, bool SideUnknown
 // What agent select says about how your team starts, for the map card beside your team. Kind
 // is "Attacking" or "Defending" (spike modes), "None" (team modes without sides, like Team
 // Deathmatch) or "Solo" (Deathmatch, every player for themselves). Colour is the side's, Shade
-// the dark tint the map fades into, Edge the card's border. Halves are null when the mode has no
-// sides; Note says why instead.
+// the dark tint the map fades into, Edge the card's border. Note says why a mode has no sides.
 public sealed record StartInfo(
     string Kind,
     string Caption,
@@ -137,8 +136,6 @@ public sealed record StartInfo(
     string Shade,
     string Edge,
     string Note,
-    Half FirstHalf,
-    Half SecondHalf,
     bool EnemyTeam
 )
 {
@@ -146,47 +143,27 @@ public sealed record StartInfo(
     private const string Blue = "#6E8BFF";
     private const string Grey = "#C9CFDD";
 
-    public bool HasHalves => FirstHalf is not null;
-
     public static StartInfo For(string side, string queueId, string mode)
     {
         if (queueId == "deathmatch")
             return new StartInfo("Solo", "THIS MODE", "FREE FOR ALL", "Crosshairs", Grey, "#14161D", "#33FFFFFF",
-                "Every other player is against you.", null, null, false);
+                "Every other player is against you.", false);
         if (side is not ("Attacking" or "Defending"))
             return new StartInfo("None", "THIS MODE", "NO SIDES", "Crosshairs", Grey, "#14161D", "#33FFFFFF",
-                $"There's no attacking or defending in {(string.IsNullOrEmpty(mode) ? "this mode" : mode)}.",
-                null, null, true);
+                $"There's no attacking or defending in {(string.IsNullOrEmpty(mode) ? "this mode" : mode)}.", true);
 
         var attacking = side == "Attacking";
-        var (first, second) = SwapAfter(queueId) is { } rounds
-            ? ($"Rounds 1–{rounds}", $"Round {rounds + 1} on")
-            : ("First half", "Second half");
         return new StartInfo(
             side,
-            "YOU START ON",
-            attacking ? "ATTACK" : "DEFENSE",
+            "YOU START",
+            attacking ? "ATTACKING" : "DEFENDING",
             attacking ? "Bomb" : "ShieldHalved",
             attacking ? Red : Blue,
             attacking ? "#2A1216" : "#121A33",
             attacking ? "#99F2545B" : "#996E8BFF",
             null,
-            new Half(side, first, attacking ? Red : Blue),
-            new Half(attacking ? "Defending" : "Attacking", second, attacking ? Blue : Red),
             true
         );
     }
 
-    // The last round before the teams swap sides, where it's known for the mode.
-    private static int? SwapAfter(string queueId) =>
-        queueId switch
-        {
-            "competitive" or "unrated" or "premier" or "newmap" => 12,
-            "swiftplay" => 4,
-            "spikerush" => 3,
-            _ => null
-        };
 }
-
-// One half of a match: the side your team plays and when.
-public sealed record Half(string Side, string Rounds, string Colour);

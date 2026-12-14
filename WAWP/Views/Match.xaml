@@ -257,8 +257,7 @@
 					</StackPanel>
 
 					<!-- Beside your team: one tall card with the map's art, fading at the bottom into the
-					     colour of the side you start on, with that side, which side you play each half,
-					     and where the enemy team will be. -->
+					     colour of the side you start on, with that side and where the enemy team will be. -->
 					<Border x:Name="SidePanel" Grid.Column="1" Margin="16,32,0,8" CornerRadius="14" BorderThickness="1"
 					        BorderBrush="{Binding Start.Edge, FallbackValue=Transparent}" Background="{StaticResource SurfaceSolid}"
 					        TextElement.FontFamily="{StaticResource Ui}" TextElement.Foreground="{StaticResource Text}">
@@ -299,28 +298,6 @@
 										<TextBlock x:Name="SideBig" FontSize="54" FontWeight="Bold" Foreground="{Binding Start.Colour}"
 										           Text="{Binding Start.Headline}" />
 									</Viewbox>
-								</Grid>
-
-								<!-- Which side you play each half: a two-part bar with the rounds under it. -->
-								<Grid x:Name="Halves" Margin="0,20,0,0"
-								      Visibility="{Binding Start.HasHalves, Converter={StaticResource BooleanToVisibilityConverter}, FallbackValue=Collapsed}">
-									<Grid.ColumnDefinitions>
-										<ColumnDefinition Width="*" />
-										<ColumnDefinition Width="6" />
-										<ColumnDefinition Width="*" />
-									</Grid.ColumnDefinitions>
-									<StackPanel x:Name="FirstHalf">
-										<Border Height="6" CornerRadius="3" Background="{Binding Start.FirstHalf.Colour}" />
-										<TextBlock Margin="0,9,0,0" FontSize="14" FontWeight="Bold" Foreground="{Binding Start.FirstHalf.Colour}"
-										           Text="{Binding Start.FirstHalf.Side}" />
-										<TextBlock FontSize="12" Foreground="{StaticResource Text2}" Text="{Binding Start.FirstHalf.Rounds}" />
-									</StackPanel>
-									<StackPanel x:Name="SecondHalf" Grid.Column="2" Opacity="0.6">
-										<Border Height="6" CornerRadius="3" Background="{Binding Start.SecondHalf.Colour}" />
-										<TextBlock Margin="0,9,0,0" FontSize="14" FontWeight="Bold" Foreground="{Binding Start.SecondHalf.Colour}"
-										           Text="{Binding Start.SecondHalf.Side}" />
-										<TextBlock FontSize="12" Foreground="{StaticResource Text2}" Text="{Binding Start.SecondHalf.Rounds}" />
-									</StackPanel>
 								</Grid>
 
 								<!-- Modes without sides say so. -->

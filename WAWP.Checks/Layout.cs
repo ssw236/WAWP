@@ -566,8 +566,8 @@ public static class Layout
         };
         var headline = side switch
         {
-            "Attacking" => "ATTACK",
-            "Defending" => "DEFENSE",
+            "Attacking" => "ATTACKING",
+            "Defending" => "DEFENDING",
             _ => queue == "deathmatch" ? "FREE FOR ALL" : "NO SIDES"
         };
         Program.Check(
@@ -583,22 +583,19 @@ public static class Layout
             $"\"{big.Text}\" {words.Height:0}px tall"
         );
 
-        // Spike modes show which side you play in each half; others say why there are none.
-        var halves = view.FindName("Halves") as FrameworkElement;
+        // No rounds or halves: just the side. Modes without sides say why there are none.
         var note = view.FindName("SideNote") as TextBlock;
-        var first = Descendants((DependencyObject)view.FindName("FirstHalf")).OfType<TextBlock>().Select(t => t.Text).ToList();
+        Program.Check(
+            $"{name}: no halves or rounds shown",
+            view.FindName("Halves") is null
+                && !Descendants(panel).OfType<TextBlock>().Any(t => t.Text.Contains("Round", StringComparison.Ordinal))
+        );
         if (side is "Attacking" or "Defending")
-            Program.Check(
-                $"{name}: the halves show the side you start on, then the other",
-                halves is { ActualWidth: > 0 } && note is { ActualWidth: < 1 }
-                    && first.SequenceEqual(new[] { side, "Rounds 1–4" }),
-                string.Join(", ", first)
-            );
+            Program.Check($"{name}: no note in a mode with sides", note is { ActualWidth: < 1 });
         else
             Program.Check(
-                $"{name}: no halves in a mode without sides, and a line saying so",
-                halves is { ActualWidth: < 1 } && note is { ActualWidth: > 0 }
-                    && Inside(place, On(view, note)),
+                $"{name}: a line says the mode has no sides",
+                note is { ActualWidth: > 0 } && Inside(place, On(view, note)),
                 note?.Text
             );
 
