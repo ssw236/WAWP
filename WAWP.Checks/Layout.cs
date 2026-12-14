@@ -672,8 +672,8 @@ public static class Layout
             );
         }
 
-        // Banner: the mode and server shrink to fit rather than running into the buttons, and
-        // the map's name sits inside the banner under them.
+        // Banner, one line: the map's name, then the mode, server and side as chips, all on one
+        // line in the middle of the banner, shrinking to fit rather than running into the buttons.
         var info = (Viewbox)view.FindName("MatchInfo");
         var actions = (FrameworkElement)view.FindName("Actions");
         var described = info?.Child as FrameworkElement;
@@ -686,13 +686,19 @@ public static class Layout
             var banner = (FrameworkElement)view.FindName("Banner");
             var page = banner is { ActualHeight: > 0 } ? On(view, banner).Height / banner.ActualHeight : 1;
             var scale = described.ActualHeight > 0 ? d.Height / described.ActualHeight / page : 0;
-            var mapName = view.FindName("MapName") as FrameworkElement;
+            var parts = new[] { "MapName", "ModeChip", "ServerChip", "Side" }
+                .Select(p => view.FindName(p) as FrameworkElement)
+                .Where(e => e is { ActualWidth: > 0 })
+                .Select(e => On(view, e))
+                .ToList();
+            var b = banner is null ? Rect.Empty : On(view, banner);
+            var oneLine = parts.Count >= 3
+                && parts.Zip(parts.Skip(1)).All(pair => pair.First.Right <= pair.Second.Left + Slack)
+                && parts.All(r => Math.Abs((r.Top + r.Bottom) / 2 - (b.Top + b.Bottom) / 2) <= 4 * page);
             Program.Check(
-                $"{name}: the mode and server fit in the banner beside the buttons, with the map's name under them",
-                d.Width > 0 && d.Left >= 0 && d.Right <= On(view, actions).Left + Slack && scale >= 0.7
-                    && banner is not null && mapName is { ActualWidth: > 0 }
-                    && On(view, mapName).Top >= d.Bottom - 6 * page && On(view, mapName).Bottom <= On(view, banner).Bottom + Slack,
-                $"shown at {scale:P0}"
+                $"{name}: the map, mode and server sit on one line across the middle of the banner, clear of the buttons",
+                d.Width > 0 && d.Left >= 0 && d.Right <= On(view, actions).Left + Slack && scale >= 0.7 && oneLine,
+                $"shown at {scale:P0}, {parts.Count} parts"
             );
             var expectedMode = variant switch
             {
