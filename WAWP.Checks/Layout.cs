@@ -56,6 +56,40 @@ public static class Layout
         RenderSettings(output, "settings-1536x754", 1536, 754);
         RenderSettings(output, "settings-1200x650", 1200, 650);
         RenderDetails(output, "match-details");
+        RenderMapGallery(output);
+    }
+
+    // Agent select on every map: WAWP_CHECKS_MAP_GALLERY names a folder of the maps' tall pictures,
+    // named by map ID as WAWP keeps them; their names and wide pictures come from the game data in
+    // WAWP_CHECKS_GAME_DATA. Sides alternate so both show.
+    private static void RenderMapGallery(string output)
+    {
+        var folder = Environment.GetEnvironmentVariable("WAWP_CHECKS_MAP_GALLERY");
+        var data = Environment.GetEnvironmentVariable("WAWP_CHECKS_GAME_DATA");
+        if (string.IsNullOrEmpty(folder) || !Directory.Exists(folder) || string.IsNullOrEmpty(data))
+            return;
+        var names = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        using (var maps = System.Text.Json.JsonDocument.Parse(File.ReadAllText(Path.Combine(data, "maps.json"))))
+            foreach (var map in maps.RootElement.EnumerateObject())
+                if (map.Value.TryGetProperty("UUID", out var id) && map.Value.TryGetProperty("Name", out var n))
+                    names[id.ToString()] = n.GetString();
+        var i = 0;
+        foreach (var tall in Directory.GetFiles(folder, "*.png").OrderBy(p => p))
+        {
+            var id = Path.GetFileNameWithoutExtension(tall);
+            if (!names.TryGetValue(id, out var name))
+                continue;
+            var wide = Path.Combine(data, "mapsimg", id + ".png");
+            Render(output, $"map-{name.Replace(' ', '-').ToLowerInvariant()}", 1536, 754, Variant.AgentSelect,
+                i++ % 2 == 0 ? "Attacking" : "Defending",
+                tweak: vm =>
+                {
+                    vm.Match.Map = name;
+                    vm.Match.MapTallImage = new Uri(tall);
+                    if (File.Exists(wide))
+                        vm.Match.MapImage = new Uri(wide);
+                });
+        }
     }
 
     // A name's #tag lights up with it when hovered: its style follows the hover of the link it's
@@ -333,10 +367,13 @@ public static class Layout
         Variant variant,
         string side = "Defending",
         string queue = "swiftplay",
-        string mode = "Swiftplay"
+        string mode = "Swiftplay",
+        Action<MatchViewModel> tweak = null
     )
     {
-        var view = new Views.Match { DataContext = SampleMatch(variant, side, queue, mode) };
+        var model = SampleMatch(variant, side, queue, mode);
+        tweak?.Invoke(model);
+        var view = new Views.Match { DataContext = model };
         var host = LaidOut(view, width, height);
         if (variant == Variant.AgentSelect)
             CheckPicks(name, view, side, queue);
@@ -710,7 +747,7 @@ public static class Layout
                 view.FindName(element) is TextBlock { ActualWidth: > 0 } block && block.Text == text;
             Program.Check(
                 $"{name}: the banner names the map, mode and server",
-                Says("MapName", "Haven") && Says("ModeName", expectedMode) && Says("ServerName", "Frankfurt (120ms)")
+                Says("MapName", ((MatchViewModel)view.DataContext).Match.Map) && Says("ModeName", expectedMode) && Says("ServerName", "Frankfurt (120ms)")
             );
         }
 

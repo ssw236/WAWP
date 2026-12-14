@@ -89,15 +89,15 @@
 					        Background="{StaticResource GlassSheen}" />
 
 					<DockPanel Margin="12,0,12,0" VerticalAlignment="Center">
-						<Button x:Name="GoHome" Style="{StaticResource IconButton}" ToolTip="Back to the lobby"
+						<Button x:Name="GoHome" Style="{StaticResource IconButton}" Width="44" Height="44" FontSize="19" ToolTip="Back to the lobby"
 						        Command="{Binding DataContext.NavigateHomeCommand, RelativeSource={RelativeSource AncestorType=Window}}">
 							<ic:Icon Kind="ArrowLeft" />
 						</Button>
 
 						<!-- What WAWP is doing, and its buttons, on a dark strip so they read over any map. -->
-						<Border DockPanel.Dock="Right" Padding="3,0" VerticalAlignment="Center" CornerRadius="8"
+						<Border DockPanel.Dock="Right" Padding="4,0" VerticalAlignment="Center" CornerRadius="10"
 						        Background="#8C0A0B10" BorderBrush="{StaticResource Line}" BorderThickness="1">
-							<StackPanel x:Name="Actions" Height="36" Orientation="Horizontal">
+							<StackPanel x:Name="Actions" Height="50" Orientation="Horizontal">
 								<!-- While Riot is limiting requests: which kind waits, and for how long. -->
 								<Border x:Name="RateLimit" Background="#26F5A623"
 								        ToolTip="Riot is limiting how often WAWP can ask for this. What didn't load will load by itself once the wait ends.">
@@ -119,17 +119,17 @@
 								</Border>
 								<controls:UpdateChip />
 								<!-- Loads the match again now; the number counts down to the next automatic load. -->
-								<Button Width="Auto" Padding="10,0" Style="{StaticResource IconButton}"
+								<Button Width="Auto" Height="44" Padding="10,0" FontSize="19" Style="{StaticResource IconButton}"
 								        ToolTip="{x:Static p:Resources.RefreshMatch}"
 								        IsEnabled="{Binding Path=Overlay.IsBusy, Converter={StaticResource InverseBooleanConverter}}"
 								        Command="{Binding GetMatchInfoCommand}">
 									<StackPanel Margin="10,0" Orientation="Horizontal">
 										<ic:Icon VerticalAlignment="Center" Kind="Rotate" />
 										<TextBlock x:Name="Countdown" MinWidth="30" Margin="8,0,0,0" FontFamily="{StaticResource Ui}"
-										           FontSize="13" VerticalAlignment="Center" Text="{Binding RefreshTime}" />
+										           FontSize="15.5" FontWeight="SemiBold" VerticalAlignment="Center" Text="{Binding RefreshTime}" />
 									</StackPanel>
 								</Button>
-								<ToggleButton Style="{StaticResource IconToggle}" ToolTip="Pause automatic refreshing">
+								<ToggleButton Style="{StaticResource IconToggle}" Width="44" Height="44" FontSize="19" ToolTip="Pause automatic refreshing">
 									<i:Interaction.Triggers>
 										<i:EventTrigger EventName="Checked">
 											<i:InvokeCommandAction Command="{Binding Path=StopPassiveLoadAsyncCommand}" />
@@ -140,7 +140,7 @@
 									</i:Interaction.Triggers>
 									<ic:Icon Kind="Pause" />
 								</ToggleButton>
-								<Button Style="{StaticResource IconButton}" ToolTip="{x:Static p:Resources.SettingsTitle}"
+								<Button Style="{StaticResource IconButton}" Width="44" Height="44" FontSize="19" ToolTip="{x:Static p:Resources.SettingsTitle}"
 								        Command="{Binding DataContext.NavigateSettingsCommand, RelativeSource={RelativeSource AncestorType=Window}}">
 									<ic:Icon Kind="Gear" />
 								</Button>
