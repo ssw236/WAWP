@@ -8,7 +8,8 @@ namespace WAWP.Helpers;
 // out as wide as the window, so in a window of an ordinary size everything shows at its real
 // size and the name column takes up what's spare. Only in a window narrower than Narrowest does
 // it shrink as one, and only in one wider than Widest does it grow, so the columns never spread
-// too far apart on a big screen. The Viewbox still shrinks it to fit the window's height.
+// too far apart on a big screen. In a ScrollViewer the page scrolls rather than shrinking to fit
+// the window's height, and it's laid out to the width beside the scroll bar.
 public static class BoardFit
 {
     // The least the tables' columns and the players' names need side by side.
@@ -40,13 +41,20 @@ public static class BoardFit
         box.SizeChanged += (_, _) => Fit(box);
         if (box.Parent is FrameworkElement parent)
             parent.SizeChanged += (_, _) => Fit(box);
+        if (box.Parent is ScrollViewer scroller)
+            scroller.ScrollChanged += (_, e) =>
+            {
+                if (e.ViewportWidthChange != 0)
+                    Fit(box);
+            };
     }
 
     private static void Fit(Viewbox box)
     {
         if (box.Child is not FrameworkElement page || box.Parent is not FrameworkElement parent || parent.ActualWidth <= 0)
             return;
-        var available = parent.ActualWidth - box.Margin.Left - box.Margin.Right;
+        var outer = parent is ScrollViewer { ViewportWidth: > 0 } scroller ? scroller.ViewportWidth : parent.ActualWidth;
+        var available = outer - box.Margin.Left - box.Margin.Right;
         var width = LayoutWidth(available);
         if (Math.Abs(page.Width - width) > 0.5)
             page.Width = width;

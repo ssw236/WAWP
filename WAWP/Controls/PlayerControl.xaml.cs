@@ -52,15 +52,26 @@ public partial class PlayerControl : UserControl
         e.Handled = true;
     }
 
-    // A click anywhere else on the row opens their last 5 matches in detail. The name opens their
-    // profile and the skins their skins instead.
+    // A click anywhere else on the row opens more about them under it, or closes it again. The
+    // name opens their profile and the skins their skins instead.
     private void RowClicked(object sender, MouseButtonEventArgs e)
     {
         if (e.Handled || PlayerCell?.PlayerUiData is null || RecentMatchesPanel.OnLink(e.OriginalSource))
             return;
-        popup.Child = new RecentMatchesPanel(PlayerCell);
-        popup.IsOpen = true;
+        Expanded = !Expanded;
         e.Handled = true;
+    }
+
+    // Whether the strip with more about them is open under the row.
+    public bool Expanded
+    {
+        get => DetailsPanel.Visibility == Visibility.Visible;
+        set
+        {
+            if (value)
+                DetailsPanel.Refresh();
+            DetailsPanel.Visibility = value ? Visibility.Visible : Visibility.Collapsed;
+        }
     }
 
     private void ClosePopupEventHandlerMethod(object sender, RoutedEventArgs e)

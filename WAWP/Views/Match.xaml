@@ -57,6 +57,10 @@
 			</Image.CacheMode>
 		</Image>
 
+		<!-- The page scrolls when it's taller than the window, rather than shrinking its text:
+		     the rows are sized to read, and a player's details open under their row. -->
+		<ScrollViewer x:Name="Scroller" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
+		              Focusable="False">
 		<!-- The whole page is laid out to the window's width and scaled as one when the window is
 		     narrower than that allows (Helpers/BoardFit), so the banner and the tables' columns
 		     always line up. -->
@@ -385,6 +389,7 @@
 				</StackPanel>
 			</StackPanel>
 		</Viewbox>
+		</ScrollViewer>
 
 		<controls:OverlayControl Style="{StaticResource VisibleAnimation}"
 		                         Overlay="{Binding Overlay}"

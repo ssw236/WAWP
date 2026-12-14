@@ -57,6 +57,61 @@ public static class Layout
         RenderSettings(output, "settings-1200x650", 1200, 650);
         RenderDetails(output, "match-details");
         RenderMapGallery(output);
+        RenderOpen(output, "match-details-open-1536x1000", 1536, 1000);
+    }
+
+    // Clicking a player opens more about them under their row: a summary (the RR their last 5
+    // gave in all, the agents they played, their past acts, why they have badges) beside their
+    // last 5 as cards, side by side and inside the strip, with nothing cut off.
+    private static void RenderOpen(string output, string name, int width, int height)
+    {
+        var view = new Views.Match { DataContext = SampleMatch(Variant.InMatch) };
+        var host = LaidOut(view, width, height);
+        var row = Descendants(view).OfType<PlayerControl>().First(r => r.ActualHeight > 0);
+        row.Expanded = true;
+        host.UpdateLayout();
+        Dispatcher.CurrentDispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
+        host.UpdateLayout();
+        Save(output, name, host, width, height);
+
+        var details = (PlayerDetails)row.FindName("DetailsPanel");
+        var strip = On(view, details);
+        var rowBox = On(view, (FrameworkElement)row.FindName("Row"));
+        Program.Check(
+            $"{name}: a click opens their details right under their row",
+            details is { ActualHeight: > 100 } && strip.Top >= rowBox.Bottom - Slack && strip.Top <= rowBox.Bottom + 4
+        );
+        var cards = Descendants((DependencyObject)details.FindName("MatchCards")).OfType<ContentPresenter>()
+            .Select(c => On(view, c)).ToList();
+        Program.Check(
+            $"{name}: their last 5 show as cards side by side, inside the strip",
+            cards.Count == 5
+                && cards.Zip(cards.Skip(1)).All(p => p.First.Right <= p.Second.Left + Slack)
+                && cards.All(c => Inside(strip, c)),
+            $"{cards.Count} cards"
+        );
+        var summary = (FrameworkElement)details.FindName("Summary");
+        Program.Check(
+            $"{name}: the summary sits left of the cards",
+            summary is { ActualWidth: > 0 } && cards.Count > 0 && On(view, summary).Right <= cards[0].Left + Slack
+        );
+        Program.Check(
+            $"{name}: the summary shows the RR their last 5 gave in all, and the agents they played",
+            details.FindName("RrTotalText") is TextBlock { Text: "+24 RR", ActualWidth: > 0 }
+                && details.MostPlayed is { Count: > 0 }
+                && Descendants((DependencyObject)details.FindName("MostPlayedList")).OfType<Image>().Count(i => i.ActualWidth > 0) == details.MostPlayed.Count,
+            (details.FindName("RrTotalText") as TextBlock)?.Text
+        );
+        var cut = Descendants(details)
+            .OfType<TextBlock>()
+            .Where(t => t.ActualWidth > 0 && t.TextTrimming == TextTrimming.None && t.TextWrapping == TextWrapping.NoWrap
+                && NaturalWidth(t) > t.ActualWidth + 1)
+            .Select(t => t.Text)
+            .ToList();
+        Program.Check($"{name}: nothing in the details is cut off", cut.Count == 0, string.Join(", ", cut.Take(4)));
+        row.Expanded = false;
+        host.UpdateLayout();
+        Program.Check($"{name}: a second click closes them", details.ActualHeight < 1 || !details.IsVisible && details.Visibility != Visibility.Visible);
     }
 
     // Agent select on every map: WAWP_CHECKS_MAP_GALLERY names a folder of the maps' tall pictures,
@@ -425,7 +480,7 @@ public static class Layout
             $"{rows.Count} found"
         );
 
-        string[] order = { "Portrait", "NameBlock", "Rank", "Peak", "Past", "Act", "Kd", "Last5", "Skins" };
+        string[] order = { "Portrait", "NameBlock", "Rank", "Peak", "Act", "Kd", "Last5", "Skins" };
         var problems = new List<string>();
         foreach (var row in rows)
         {
@@ -458,8 +513,8 @@ public static class Layout
             var nameLine = (FrameworkElement)nameBlock.Children[0];
             if (nameLine.ActualWidth > nameBlock.ActualWidth + Slack)
                 problems.Add($"{who}: name and badges are cut off");
-            var matches = Descendants(parts[7]).OfType<ItemsControl>().First();
-            if (matches.ActualWidth > parts[7].ActualWidth + Slack)
+            var matches = Descendants(parts[6]).OfType<ItemsControl>().First();
+            if (matches.ActualWidth > parts[6].ActualWidth + Slack)
                 problems.Add($"{who}: last 5 matches are cut off");
             var shown = row.PlayerCell.RecentStats?.Matches.Count ?? 0;
             var tiles = Descendants(matches).OfType<TextBlock>().Count(t => t.ActualWidth > 0);
@@ -490,7 +545,7 @@ public static class Layout
                 misaligned.Add("a table has no header or no rows");
                 continue;
             }
-            foreach (var (label, part) in new[] { ("Current", "Rank"), ("Past acts", "Past"), ("K/D", "Kd"), ("Act", "Act") })
+            foreach (var (label, part) in new[] { ("Current", "Rank"), ("K/D", "Kd"), ("Act", "Act") })
             {
                 var text = header.Children.OfType<TextBlock>().FirstOrDefault(t => t.Text == label);
                 var column = On(view, (FrameworkElement)first.FindName(part));
@@ -516,19 +571,20 @@ public static class Layout
 
         var boardBox = (FrameworkElement)view.FindName("Board");
         var box = boardBox is null ? Rect.Empty : On(view, boardBox);
+        // The page scrolls when it's taller than the window, so only its width has to fit.
         Program.Check(
-            $"{name}: the table fits the window",
-            boardBox is not null && box.Left >= 0 && box.Top >= 0 && box.Right <= view.ActualWidth + Slack && box.Bottom <= view.ActualHeight + Slack,
+            $"{name}: the table fits the window's width",
+            boardBox is not null && box.Left >= 0 && box.Top >= 0 && box.Right <= view.ActualWidth + Slack,
             boardBox is null ? "not found" : $"{box.Width:0}x{box.Height:0}px in {view.ActualWidth:0}x{view.ActualHeight:0}"
         );
 
         // In an ordinary window the page isn't shrunk: it's laid out as wide as the window (see
-        // WAWP/Helpers/BoardFit.cs), so the text shows at its real size. A match's two tables may
-        // be shrunk a little to fit a short window's height.
+        // WAWP/Helpers/BoardFit.cs), so the text shows at its real size, and scrolls if it's tall.
         if (boardBox is Viewbox { Child: FrameworkElement page } && page.ActualWidth > 0 && view.ActualWidth >= 1280)
         {
             var scale = box.Width / page.ActualWidth;
-            var least = rows.Count > 5 && view.ActualHeight < 800 ? 0.85 : 0.97;
+            // A tall page scrolls, and its scroll bar can take a little off the narrowest page.
+            const double least = 0.95;
             Program.Check($"{name}: the text isn't shrunk to fit", scale >= least, $"shown at {scale:P0}");
         }
     }
@@ -696,7 +752,7 @@ public static class Layout
                 .Max(c => On(view, c).Bottom);
             Program.Check(
                 $"{name}: the line explaining the badges shows under the players, readable",
-                l.Top >= lowest - Slack && l.Bottom <= view.ActualHeight + Slack && l.Height >= 11,
+                l.Top >= lowest - Slack && l.Height >= 11,
                 $"{l.Height:0}px tall, top {l.Top:0} vs players' bottom {lowest:0}, view {view.ActualHeight:0}"
             );
             var labels = Descendants(legend).OfType<TextBlock>().Where(t => t.ActualWidth > 0).Select(t => t.Text).ToList();

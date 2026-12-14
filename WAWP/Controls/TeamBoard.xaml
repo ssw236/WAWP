@@ -21,7 +21,7 @@
 	</UserControl.Style>
 	<Border Padding="6,0,6,6" Style="{StaticResource Glass}">
 		<StackPanel>
-			<DockPanel Height="36" Margin="12,1,12,0">
+			<DockPanel Height="42" Margin="12,1,12,0">
 				<!-- The team's average rank. Hidden when nobody on it is ranked. -->
 				<StackPanel x:Name="AverageRank" DockPanel.Dock="Right" Orientation="Horizontal" Background="Transparent"
 				            ToolTip="{Binding Average.Tooltip, ElementName=Self}">
@@ -34,24 +34,23 @@
 							</Style.Triggers>
 						</Style>
 					</StackPanel.Style>
-					<TextBlock Style="{StaticResource Label}" FontSize="12" Text="Average" />
-					<Image Width="20" Height="20" Margin="9,0,6,0" VerticalAlignment="Center"
+					<TextBlock Style="{StaticResource Label}" FontSize="13" Text="Average" />
+					<Image Width="24" Height="24" Margin="9,0,6,0" VerticalAlignment="Center"
 					       RenderOptions.BitmapScalingMode="HighQuality"
 					       Source="{Binding Average.Image, ElementName=Self}" />
-					<TextBlock Style="{StaticResource Body}" FontSize="13.5" FontWeight="SemiBold"
+					<TextBlock Style="{StaticResource Body}" FontSize="15" FontWeight="SemiBold"
 					           Text="{Binding Average.Name, ElementName=Self}" />
 				</StackPanel>
-				<TextBlock x:Name="TitleText" Style="{StaticResource Body}" FontSize="15" FontWeight="SemiBold"
+				<TextBlock x:Name="TitleText" Style="{StaticResource Body}" FontSize="17" FontWeight="Bold"
 				           Foreground="{Binding Accent, ElementName=Self}" Text="{Binding Title, ElementName=Self}" />
 			</DockPanel>
 			<Border BorderBrush="{StaticResource Line}" BorderThickness="0,1,0,0">
-				<Grid x:Name="Header" Height="26">
+				<Grid x:Name="Header" Height="30" TextElement.FontSize="12.5">
 					<Grid.ColumnDefinitions>
 						<ColumnDefinition Width="{StaticResource Col.Agent}" />
 						<ColumnDefinition Width="*" />
 						<ColumnDefinition Width="{StaticResource Col.Rank}" />
 						<ColumnDefinition Width="{StaticResource Col.Peak}" />
-						<ColumnDefinition Width="{StaticResource Col.Past}" />
 						<ColumnDefinition Width="{StaticResource Col.Act}" />
 						<ColumnDefinition Width="{StaticResource Col.Stat}" />
 						<ColumnDefinition Width="{StaticResource Col.Stat}" />
@@ -59,24 +58,22 @@
 						<ColumnDefinition Width="{StaticResource Col.Last5}" />
 						<ColumnDefinition Width="{StaticResource Col.Skins}" />
 					</Grid.ColumnDefinitions>
-					<TextBlock Grid.ColumnSpan="2" Margin="16,0,0,0" Style="{StaticResource Label}" Text="Player" />
-					<TextBlock Grid.Column="2" Style="{StaticResource Label}" Text="Current" />
-					<TextBlock Grid.Column="3" Style="{StaticResource Label}" Text="Peak"
+					<TextBlock Grid.ColumnSpan="2" Margin="16,0,0,0" Style="{StaticResource Label}" FontSize="12.5" Text="Player" />
+					<TextBlock Grid.Column="2" Style="{StaticResource Label}" FontSize="12.5" Text="Current" />
+					<TextBlock Grid.Column="3" Style="{StaticResource Label}" FontSize="12.5" Text="Peak"
 					           ToolTip="The highest rank they have reached" />
-					<TextBlock Grid.Column="4" Style="{StaticResource Label}" Text="Past acts"
-					           ToolTip="Their rank in the three acts before this one, newest first" />
-					<TextBlock Grid.Column="5" Style="{StaticResource Label}" HorizontalAlignment="Center" Text="Act"
+					<TextBlock Grid.Column="4" Style="{StaticResource Label}" FontSize="12.5" HorizontalAlignment="Center" Text="Act"
 					           ToolTip="Ranked wins and losses this act, and the share won" />
-					<TextBlock Grid.Column="6" Style="{StaticResource Label}" HorizontalAlignment="Center" Text="K/D"
+					<TextBlock Grid.Column="5" Style="{StaticResource Label}" FontSize="12.5" HorizontalAlignment="Center" Text="K/D"
 					           ToolTip="Kills per death over their last 5 matches" />
-					<TextBlock Grid.Column="7" Style="{StaticResource Label}" HorizontalAlignment="Center" Text="HS %"
+					<TextBlock Grid.Column="6" Style="{StaticResource Label}" FontSize="12.5" HorizontalAlignment="Center" Text="HS %"
 					           ToolTip="Headshots over their last 5 matches" />
-					<TextBlock Grid.Column="8" Style="{StaticResource Label}" HorizontalAlignment="Center" Text="ACS"
+					<TextBlock Grid.Column="7" Style="{StaticResource Label}" FontSize="12.5" HorizontalAlignment="Center" Text="ACS"
 					           ToolTip="Average combat score over their last 5 matches" />
-					<TextBlock x:Name="Last5Title" Grid.Column="9" Style="{StaticResource Label}"
+					<TextBlock x:Name="Last5Title" Grid.Column="8" Style="{StaticResource Label}" FontSize="12.5"
 					           Text="{Binding Players[0].RecentStats.Title, ElementName=Self, Converter={StaticResource SentenceCase}, FallbackValue='Last 5 matches', TargetNullValue='Last 5 matches'}"
 					           ToolTip="Newest first. Green is a win, red a loss, with the RR it gave in ranked. Hover a match for its details." />
-					<TextBlock Grid.Column="10" Style="{StaticResource Label}" HorizontalAlignment="Center" Margin="0,0,8,0"
+					<TextBlock Grid.Column="9" Style="{StaticResource Label}" FontSize="12.5" HorizontalAlignment="Center" Margin="0,0,8,0"
 					           Text="Skins" ToolTip="Their Vandal and Phantom. Click to see the rest." />
 				</Grid>
 			</Border>

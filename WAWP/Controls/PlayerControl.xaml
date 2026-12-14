@@ -20,7 +20,7 @@
 		<BooleanToVisibilityConverter x:Key="ShownIfTrue" />
 		<!-- A number in one of the table's columns. -->
 		<Style x:Key="Figure" TargetType="TextBlock">
-			<Setter Property="FontSize" Value="15" />
+			<Setter Property="FontSize" Value="17.5" />
 			<Setter Property="FontWeight" Value="Bold" />
 			<Setter Property="HorizontalAlignment" Value="Center" />
 			<Setter Property="VerticalAlignment" Value="Center" />
@@ -37,9 +37,9 @@
 		</Style>
 		<!-- A round badge after the name. -->
 		<Style x:Key="Badge" TargetType="Border">
-			<Setter Property="Width" Value="17" />
-			<Setter Property="Height" Value="17" />
-			<Setter Property="CornerRadius" Value="8.5" />
+			<Setter Property="Width" Value="19" />
+			<Setter Property="Height" Value="19" />
+			<Setter Property="CornerRadius" Value="9.5" />
 			<Setter Property="Margin" Value="7,0,0,0" />
 			<Setter Property="VerticalAlignment" Value="Center" />
 		</Style>
@@ -53,11 +53,12 @@
 	</UserControl.Resources>
 
 	<Grid>
+		<StackPanel>
 		<Border
 			x:Name="Row"
-			Height="46"
+			Height="58"
 			Cursor="Hand"
-			ToolTip="Click for their last 5 matches"
+			ToolTip="Click for more about them: their last 5 in detail, RR, agents and past acts"
 			ToolTipService.InitialShowDelay="900"
 			MouseLeftButtonUp="RowClicked"
 			Visibility="{Binding PlayerCell.Active, ElementName=Self}"
@@ -71,7 +72,6 @@
 					<ColumnDefinition Width="*" />
 					<ColumnDefinition Width="{StaticResource Col.Rank}" />
 					<ColumnDefinition Width="{StaticResource Col.Peak}" />
-					<ColumnDefinition Width="{StaticResource Col.Past}" />
 					<ColumnDefinition Width="{StaticResource Col.Act}" />
 					<ColumnDefinition Width="{StaticResource Col.Stat}" />
 					<ColumnDefinition Width="{StaticResource Col.Stat}" />
@@ -81,7 +81,7 @@
 				</Grid.ColumnDefinitions>
 
 				<!-- Lights the row up under the mouse, to follow it across the table. -->
-				<Border Grid.ColumnSpan="11" CornerRadius="5" IsHitTestVisible="False">
+				<Border Grid.ColumnSpan="10" CornerRadius="5" IsHitTestVisible="False">
 					<Border.Style>
 						<Style TargetType="Border">
 							<Setter Property="Background" Value="Transparent" />
@@ -96,13 +96,13 @@
 
 				<!-- Players who queued together share a colour: it tints their rows and marks
 				     their left edge. -->
-				<Border x:Name="Party" Grid.ColumnSpan="11" CornerRadius="5" Opacity="0.15" IsHitTestVisible="False"
+				<Border x:Name="Party" Grid.ColumnSpan="10" CornerRadius="5" Opacity="0.15" IsHitTestVisible="False"
 				        Background="{Binding PlayerCell.PlayerUiData.PartyColour, ElementName=Self}" />
 				<Border Width="3" HorizontalAlignment="Left" CornerRadius="5,0,0,5" IsHitTestVisible="False"
 				        Background="{Binding PlayerCell.PlayerUiData.PartyColour, ElementName=Self}" />
 
 				<!-- Their agent, or in the lobby their player card. -->
-				<Border x:Name="Portrait" Width="34" Height="34" Margin="13,0,0,0" HorizontalAlignment="Left"
+				<Border x:Name="Portrait" Width="44" Height="44" Margin="13,0,0,0" HorizontalAlignment="Left"
 				        CornerRadius="5" Background="#33000000">
 					<Border CornerRadius="4">
 						<Border.Background>
@@ -115,7 +115,7 @@
 				<!-- Name, "You" and badges, then agent and level underneath. -->
 				<StackPanel x:Name="NameBlock" Grid.Column="1" Margin="0,0,10,0" VerticalAlignment="Center">
 					<StackPanel Orientation="Horizontal">
-						<TextBlock x:Name="LinkedName" MaxWidth="230" FontSize="14.5" FontWeight="SemiBold"
+						<TextBlock x:Name="LinkedName" MaxWidth="230" FontSize="16" FontWeight="SemiBold"
 						           TextTrimming="CharacterEllipsis"
 						           ToolTip="{x:Static p:Resources.TrackerToolTip}">
 							<TextBlock.Style>
@@ -136,7 +136,7 @@
 							</Hyperlink>
 						</TextBlock>
 						<!-- No link: they hide their name, or it didn't load. -->
-						<TextBlock x:Name="PlainName" MaxWidth="230" FontSize="14.5" TextTrimming="CharacterEllipsis">
+						<TextBlock x:Name="PlainName" MaxWidth="230" FontSize="16" TextTrimming="CharacterEllipsis">
 							<TextBlock.Style>
 								<Style TargetType="TextBlock">
 									<Setter Property="Visibility" Value="Collapsed" />
@@ -161,7 +161,7 @@
 						<Border x:Name="You" Margin="8,1,0,0" Padding="5,0,5,1" VerticalAlignment="Center" CornerRadius="3"
 						        Background="#24FFFFFF"
 						        Visibility="{Binding PlayerCell.PlayerUiData.IsYou, ElementName=Self, Converter={StaticResource ShownIfTrue}, FallbackValue=Collapsed}">
-							<TextBlock FontSize="10.5" FontWeight="SemiBold" Text="You" />
+							<TextBlock FontSize="11.5" FontWeight="SemiBold" Text="You" />
 						</Border>
 
 						<!-- Badges: they were in one of your recent matches (green if with you, red if
@@ -195,7 +195,7 @@
 							</Border>
 						</StackPanel>
 					</StackPanel>
-					<StackPanel Margin="0,1,0,0" Orientation="Horizontal" TextElement.FontSize="11.5"
+					<StackPanel Margin="0,2,0,0" Orientation="Horizontal" TextElement.FontSize="12.5"
 					            TextElement.Foreground="{StaticResource Text2}">
 						<TextBlock Margin="0,0,8,0" Text="{Binding PlayerCell.IdentityData.Name, ElementName=Self}"
 						           Visibility="{Binding PlayerCell.IdentityData.Name, ElementName=Self, Converter={StaticResource ShownIfSet}}" />
@@ -209,12 +209,12 @@
 				<!-- Rank this act, with their RR under it. -->
 				<StackPanel x:Name="Rank" Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center"
 				            Background="Transparent">
-					<Image Width="30" Height="30" RenderOptions.BitmapScalingMode="HighQuality"
-					       Source="{Binding PlayerCell.RankData.RankImages[0], ElementName=Self}" />
+					<Image Width="38" Height="38" RenderOptions.BitmapScalingMode="HighQuality"
+						       Source="{Binding PlayerCell.RankData.RankImages[0], ElementName=Self}" />
 					<StackPanel Margin="10,0,0,0" VerticalAlignment="Center">
-						<TextBlock FontSize="13.5" FontWeight="SemiBold"
+						<TextBlock FontSize="15.5" FontWeight="Bold"
 						           Text="{Binding PlayerCell.RankData.RankNames[0], ElementName=Self, Converter={StaticResource TitleCase}}" />
-						<TextBlock FontSize="11.5" Foreground="{StaticResource Text2}">
+						<TextBlock FontSize="12.5" Foreground="{StaticResource Text2}">
 							<TextBlock.Style>
 								<Style TargetType="TextBlock">
 									<Style.Triggers>
@@ -234,75 +234,35 @@
 				<StackPanel x:Name="Peak" Grid.Column="3" Orientation="Horizontal" VerticalAlignment="Center"
 				            Background="Transparent"
 				            ToolTip="{Binding PlayerCell.RankData.PeakTooltip, ElementName=Self}">
-					<Image Width="26" Height="26" RenderOptions.BitmapScalingMode="HighQuality"
+					<Image Width="30" Height="30" RenderOptions.BitmapScalingMode="HighQuality"
 					       Source="{Binding PlayerCell.RankData.PeakImage, ElementName=Self}" />
-					<TextBlock Margin="9,0,0,0" VerticalAlignment="Center" FontSize="13"
+					<TextBlock Margin="9,0,0,0" VerticalAlignment="Center" FontSize="14"
 					           Foreground="{StaticResource Text2}"
 					           Text="{Binding PlayerCell.RankData.PeakName, ElementName=Self, Converter={StaticResource TitleCase}}" />
 				</StackPanel>
 
-				<!-- Ranks in the three acts before this one, newest first. -->
-				<StackPanel x:Name="Past" Grid.Column="4" Orientation="Horizontal" VerticalAlignment="Center">
-					<Image Source="{Binding PlayerCell.RankData.RankImages[1], ElementName=Self}"
-					       ToolTip="{Binding PlayerCell.RankData.RankNames[1], ElementName=Self, Converter={StaticResource TitleCase}}">
-						<Image.Style>
-							<Style TargetType="Image" BasedOn="{StaticResource PastRank}">
-								<Style.Triggers>
-									<DataTrigger Binding="{Binding PlayerCell.RankData.Tiers[1], ElementName=Self}" Value="0">
-										<Setter Property="Opacity" Value="0.3" />
-									</DataTrigger>
-								</Style.Triggers>
-							</Style>
-						</Image.Style>
-					</Image>
-					<Image Source="{Binding PlayerCell.RankData.RankImages[2], ElementName=Self}"
-					       ToolTip="{Binding PlayerCell.RankData.RankNames[2], ElementName=Self, Converter={StaticResource TitleCase}}">
-						<Image.Style>
-							<Style TargetType="Image" BasedOn="{StaticResource PastRank}">
-								<Style.Triggers>
-									<DataTrigger Binding="{Binding PlayerCell.RankData.Tiers[2], ElementName=Self}" Value="0">
-										<Setter Property="Opacity" Value="0.3" />
-									</DataTrigger>
-								</Style.Triggers>
-							</Style>
-						</Image.Style>
-					</Image>
-					<Image Source="{Binding PlayerCell.RankData.RankImages[3], ElementName=Self}"
-					       ToolTip="{Binding PlayerCell.RankData.RankNames[3], ElementName=Self, Converter={StaticResource TitleCase}}">
-						<Image.Style>
-							<Style TargetType="Image" BasedOn="{StaticResource PastRank}">
-								<Style.Triggers>
-									<DataTrigger Binding="{Binding PlayerCell.RankData.Tiers[3], ElementName=Self}" Value="0">
-										<Setter Property="Opacity" Value="0.3" />
-									</DataTrigger>
-								</Style.Triggers>
-							</Style>
-						</Image.Style>
-					</Image>
-				</StackPanel>
-
 				<!-- Ranked wins and losses this act, with the share won underneath. -->
-				<StackPanel x:Name="Act" Grid.Column="5" HorizontalAlignment="Center" VerticalAlignment="Center"
+				<StackPanel x:Name="Act" Grid.Column="4" HorizontalAlignment="Center" VerticalAlignment="Center"
 				            Background="Transparent"
 				            ToolTip="{Binding PlayerCell.RankData.WinRateTooltip, ElementName=Self}">
 					<TextBlock Style="{StaticResource Figure}"
 					           Text="{Binding PlayerCell.RankData.ActRecord, ElementName=Self, TargetNullValue=–, FallbackValue=–}" />
-					<TextBlock HorizontalAlignment="Center" FontSize="11" Foreground="{StaticResource Text2}"
+					<TextBlock HorizontalAlignment="Center" FontSize="12" Foreground="{StaticResource Text2}"
 					           Text="{Binding PlayerCell.RankData.WinRate, ElementName=Self}"
 					           Visibility="{Binding PlayerCell.RankData.WinRate, ElementName=Self, Converter={StaticResource ShownIfSet}, FallbackValue=Collapsed}" />
 				</StackPanel>
 				<!-- K/D, headshots and combat score over their last 5. -->
-				<TextBlock x:Name="Kd" Grid.Column="6" Style="{StaticResource Figure}"
+				<TextBlock x:Name="Kd" Grid.Column="5" Style="{StaticResource Figure}"
 				           Text="{Binding PlayerCell.RecentStats.Kd, ElementName=Self, FallbackValue=–}" />
-				<TextBlock Grid.Column="7" Style="{StaticResource Figure}"
+				<TextBlock Grid.Column="6" Style="{StaticResource Figure}"
 				           Text="{Binding PlayerCell.RecentStats.Headshots, ElementName=Self, FallbackValue=–}" />
-				<TextBlock Grid.Column="8" Style="{StaticResource Figure}"
+				<TextBlock Grid.Column="7" Style="{StaticResource Figure}"
 				           Text="{Binding PlayerCell.RecentStats.Acs, ElementName=Self, FallbackValue=–}" />
 
 				<!-- Their last 5 matches in the mode being played, newest first: green for a win, red
 				     for a loss, with the RR it gave if ranked. Hover one for the map, score, agent
 				     and their K/D/A. -->
-				<Grid x:Name="Last5" Grid.Column="9" VerticalAlignment="Center">
+				<Grid x:Name="Last5" Grid.Column="8" VerticalAlignment="Center">
 					<ItemsControl ItemsSource="{Binding PlayerCell.RecentStats.Matches, ElementName=Self}">
 						<ItemsControl.ItemsPanel>
 							<ItemsPanelTemplate>
@@ -312,14 +272,14 @@
 						<ItemsControl.ItemTemplate>
 							<DataTemplate>
 								<!-- The agent they played, then the RR it gave, on the result's colour. -->
-								<Border Width="50" Height="26" Margin="0,0,4,0" Padding="2" CornerRadius="6"
+								<Border Width="56" Height="32" Margin="0,0,4,0" Padding="2" CornerRadius="7"
 								        Background="{Binding ResultColour}" ToolTip="{Binding Tooltip}">
 									<Grid>
-										<Border Width="22" HorizontalAlignment="Left" CornerRadius="4" Background="#40000000">
+										<Border Width="28" HorizontalAlignment="Left" CornerRadius="5" Background="#40000000">
 											<Image Source="{Binding AgentImage}" RenderOptions.BitmapScalingMode="HighQuality" />
 										</Border>
-										<TextBlock Margin="22,0,0,0" HorizontalAlignment="Center" VerticalAlignment="Center"
-										           FontSize="11.5" FontWeight="Bold" Foreground="{StaticResource OnColour}"
+										<TextBlock Margin="28,0,0,0" HorizontalAlignment="Center" VerticalAlignment="Center"
+										           FontSize="13" FontWeight="Bold" Foreground="{StaticResource OnColour}"
 										           Text="{Binding Label}" />
 									</Grid>
 								</Border>
@@ -330,8 +290,8 @@
 					<StackPanel x:Name="Last5Loading" Orientation="Horizontal" IsHitTestVisible="False">
 						<StackPanel.Resources>
 							<Style TargetType="Border">
-								<Setter Property="Width" Value="50" />
-								<Setter Property="Height" Value="26" />
+								<Setter Property="Width" Value="56" />
+								<Setter Property="Height" Value="32" />
 								<Setter Property="Margin" Value="0,0,4,0" />
 								<Setter Property="CornerRadius" Value="5" />
 								<Setter Property="Background" Value="{StaticResource Raised}" />
@@ -382,7 +342,7 @@
 				</Grid>
 
 				<!-- Their Vandal and Phantom; click for the rest of their skins. -->
-				<Border x:Name="Skins" Grid.Column="10" Height="36" Margin="0,0,8,0" CornerRadius="5"
+				<Border x:Name="Skins" Grid.Column="9" Height="44" Margin="0,0,8,0" CornerRadius="5"
 				        Cursor="Hand" MouseLeftButtonUp="ButtonUpHandler">
 					<Border.Style>
 						<Style TargetType="Border">
@@ -395,16 +355,20 @@
 						</Style>
 					</Border.Style>
 					<StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
-						<Image Width="44" Height="21" Margin="2,0" RenderOptions.BitmapScalingMode="HighQuality"
+						<Image Width="52" Height="25" Margin="2,0" RenderOptions.BitmapScalingMode="HighQuality"
 						       Source="{Binding PlayerCell.SkinData.VandalImage, ElementName=Self}"
 						       ToolTip="{Binding PlayerCell.SkinData.VandalName, ElementName=Self}" />
-						<Image Width="44" Height="21" Margin="2,0" RenderOptions.BitmapScalingMode="HighQuality"
+						<Image Width="52" Height="25" Margin="2,0" RenderOptions.BitmapScalingMode="HighQuality"
 						       Source="{Binding PlayerCell.SkinData.PhantomImage, ElementName=Self}"
 						       ToolTip="{Binding PlayerCell.SkinData.PhantomName, ElementName=Self}" />
 					</StackPanel>
 				</Border>
 			</Grid>
 		</Border>
+
+		<!-- More about them, opened by clicking the row. -->
+		<ic:PlayerDetails x:Name="DetailsPanel" Visibility="Collapsed" Player="{Binding PlayerCell, ElementName=Self}" />
+		</StackPanel>
 
 		<Popup x:Name="popup" VerticalAlignment="Stretch" HorizontalAlignment="Stretch"
 		       MaxHeight="{Binding ActualHeight, RelativeSource={RelativeSource AncestorType={x:Type Window}, Mode=FindAncestor}}"
