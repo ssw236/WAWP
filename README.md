@@ -10,7 +10,7 @@
   <img alt="License" src="https://img.shields.io/github/license/ssw236/WAWP?color=6E8BFF">
 </p>
 
-![A match in WAWP: both teams with their ranks, peaks, act records, stats and last five games](Screenshots/match.png)
+![Live 8–5 scoreboard with both teams and the total rounds played](Screenshots/match.png)
 
 ## What it shows
 
@@ -28,9 +28,17 @@ With VALORANT closed, click any of your last five synced matches to open its ful
 
 It works in every game mode, refreshes by itself, and is translated into 15+ languages.
 
-| Lobby | Agent select: your team's picks and your starting side | Settings |
-|:---:|:---:|:---:|
-| ![Your party in the lobby, as cards like the game's lineup](Screenshots/lobby.png) | ![Agent select: your team with their picked agents, and the side you start on](Screenshots/agent-select.png) | ![Settings](Screenshots/settings.png) |
+## Screenshots
+
+These screens use sample matches. Select an image to view it at full size.
+
+| Lobby | Agent select |
+|:---:|:---:|
+| ![Party cards with peak ranks and acts](Screenshots/lobby.png) | ![Live picks, map and countdown on Haven](Screenshots/agent-select.png) |
+| **Recent matches** | **Saved scoreboard** |
+| ![Five recent matches available offline](Screenshots/offline.png) | ![Scoreboard with Riot IDs, ranks and round results](Screenshots/offline-scoreboard.png) |
+| **Player details** | **Settings** |
+| ![Expanded player row with recent games and weapon skins](Screenshots/player-details.png) | ![Windows startup, notifications and update preferences](Screenshots/settings.png) |
 
 ## Install
 
