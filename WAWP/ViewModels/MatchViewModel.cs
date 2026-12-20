@@ -744,6 +744,7 @@ public partial class MatchViewModel : ObservableObject
                         player.SmurfHint = SmurfHintFor(player, stats, yourParty);
                         if (stats.Complete)
                             _shownStats[player.PlayerUiData.Puuid] = stats;
+                        _ = RecentMatches.SaveMineAsync(player);
                     })
                 )
                 .ConfigureAwait(false);

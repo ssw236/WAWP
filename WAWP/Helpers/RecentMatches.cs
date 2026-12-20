@@ -103,6 +103,45 @@ public static class RecentMatches
         }
     }
 
+    // Reuse the history and summaries loaded for the lobby or match. Only fill gaps for
+    // the signed-in player's five most recent games, regardless of the current queue.
+    public static async Task SaveMineAsync(Player player)
+    {
+        var id = player.PlayerUiData?.Puuid ?? Guid.Empty;
+        if (id == Guid.Empty || id != Constants.Ppuuid) return;
+        try
+        {
+            var history = CachedHistory(id)?.Take(Count).ToList();
+            if (history is not { Count: > 0 }) return;
+            var fetched = DateTimeOffset.UtcNow;
+            var games = new List<SavedGame>();
+            foreach (var entry in history)
+            {
+                if (id != Constants.Ppuuid) return;
+                var game = await GetSummaryAsync(entry.MatchId).ConfigureAwait(false);
+                if (game == null || !game.Players.TryGetValue(id, out var me)) continue;
+                var stats = Build(id, new[] { game });
+                AddRr(stats, player.MatchHistoryData?.RrByMatch);
+                var row = stats.Matches[0];
+                var map = game.MapId != null && _maps.TryGetValue(game.MapId, out var found) ? found.UUID : Guid.Empty;
+                var mode = entry.QueueId switch
+                {
+                    "competitive" => "Ranked", "ggteam" => "Escalation", "hurm" => "Team Deathmatch",
+                    "spikerush" => "Spike Rush", "newmap" => "New Map", "onefa" => "Replication",
+                    null or "" => "Custom", var queue => CultureInfo.InvariantCulture.TextInfo.ToTitleCase(queue)
+                };
+                games.Add(new SavedGame(game.Start, mode, map, row.Map, me.Agent, row.AgentName,
+                    row.Result, row.Score, row.Kda, row.Acs, row.Headshots, row.Rr));
+            }
+            if (games.Count == history.Count || OfflineHistory.Read() == null)
+                OfflineHistory.Save(id, games.OrderByDescending(g => g.Played).ToList(), fetched);
+        }
+        catch (Exception ex)
+        {
+            Constants.Log.Warning("Could not save recent games: {Message}", ex.Message);
+        }
+    }
+
     // A player's latest finished match in any mode, for telling who queued together and for
     // their account level when they hide it in game. Null if it couldn't be loaded.
     public static async Task<LatestMatchInfo> GetLatestAsync(Guid puuid)
@@ -376,7 +415,7 @@ public static class RecentMatches
     // that size, and shared by every card instead of each loading the full image.
     private static readonly ConcurrentDictionary<Guid, ImageSource> AgentIcons = new();
 
-    private static ImageSource AgentIcon(Guid agent)
+    internal static ImageSource AgentIcon(Guid agent)
     {
         if (AgentIcons.TryGetValue(agent, out var icon))
             return icon;

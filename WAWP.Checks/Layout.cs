@@ -53,6 +53,7 @@ public static class Layout
             RenderLobby(output, $"lobby-{width}x{height}", width, height, 5);
         RenderLobby(output, "lobby-two-1536x754", 1536, 754, 2);
         RenderLobby(output, "lobby-waiting-1536x754", 1536, 754, 0);
+        RenderOffline(output);
         RenderSettings(output, "settings-1536x754", 1536, 754);
         RenderSettings(output, "settings-1200x650", 1200, 650);
         RenderDetails(output, "match-details");
@@ -212,6 +213,64 @@ public static class Layout
 
     // The lobby: your party as a table, each with their last 5 ranked matches as in a match, or
     // what WAWP is waiting for when there's no party to show.
+    private static void RenderOffline(string output)
+    {
+        var prior = Constants.Ppuuid;
+        var root = Constants.LocalAppDataPath;
+        var file = Path.Combine(root, "recent-games.json");
+        try
+        {
+            var id = Constants.Ppuuid = Guid.NewGuid();
+            var names = new[] { "Haven", "Ascent", "Bind", "Lotus", "Pearl" };
+            var art = Path.Combine(root, "ValAPI", "mapsimg");
+            Directory.CreateDirectory(art);
+            var data = Environment.GetEnvironmentVariable("WAWP_CHECKS_GAME_DATA");
+            var maps = data != null && File.Exists(Path.Combine(data, "maps.json"))
+                ? System.Text.Json.JsonSerializer.Deserialize<Dictionary<string, ValMap>>(File.ReadAllText(Path.Combine(data, "maps.json")))
+                : new Dictionary<string, ValMap>();
+            for (var i = 0; i < names.Length; i++)
+            {
+                var map = maps.Values.FirstOrDefault(m => m.Name == names[i]);
+                var source = map == null ? null : Path.Combine(data, "mapsimg", $"{map.UUID}.png");
+                File.Copy(File.Exists(source) ? source : Path.Combine(root, "map.png"), Path.Combine(art, $"{SampleFiles.AgentId(i)}.png"), true);
+            }
+            var games = names.Select((map, i) => new SavedGame(DateTimeOffset.Now.AddHours(-i - 1),
+                i == 2 ? "Swiftplay" : "Ranked", SampleFiles.AgentId(i), map, SampleFiles.AgentId(i),
+                SampleFiles.AgentNames[i], i % 2 == 0 ? "Win" : "Loss", i == 2 ? "5-2" : i % 2 == 0 ? "13-9" : "7-13",
+                "19/14/7", "226", "24%", i == 2 ? null : i % 2 == 0 ? "+18" : "-15")).ToList();
+            OfflineHistory.Save(id, games, DateTimeOffset.UtcNow);
+            Constants.Ppuuid = Guid.NewGuid();
+            Program.Check("another signed-in account cannot see saved games", OfflineHistory.Read() == null);
+            Constants.Ppuuid = Guid.Empty;
+            var saved = OfflineHistory.Read();
+            Program.Check("offline matches survive restart", saved?.Games.SequenceEqual(games) == true);
+            var view = new Views.Home { DataContext = new HomeViewModel { ValorantOk = false, SavedGames = saved } };
+            var host = LaidOut(view, 1200, 650);
+            Program.Check("offline lobby shows five matches instead of waiting",
+                view.FindName("SavedRows") is ItemsControl { Items.Count: 5, ActualHeight: > 0 }
+                && view.FindName("Waiting") is FrameworkElement { ActualHeight: 0 }
+                && Descendants(view).OfType<TextBlock>().Count(t => t.Text == "19/14/7" && t.ActualWidth > 0) == 5);
+            Save(output, "offline", host, 1200, 650);
+            var gallery = new HomeViewModel { ValorantOk = false, Maps = names.Select((map, i) =>
+                new ValMap { Name = map, UUID = SampleFiles.AgentId(i) }).ToList() };
+            gallery.Preview = gallery.Maps[0];
+            var first = gallery.MapArt;
+            gallery.BrowseMapCommand.Execute("next");
+            Program.Check("offline gallery switches maps", first != null && gallery.MapArt != null && first != gallery.MapArt);
+            gallery.BrowseMapCommand.Execute("previous");
+            Program.Check("previous map returns to start", gallery.MapArt == first);
+            var fallback = new Views.Home { DataContext = gallery };
+            Save(output, "offline-gallery", LaidOut(fallback, 1200, 650), 1200, 650);
+            File.WriteAllText(file, "{");
+            Program.Check("damaged match history falls back safely", OfflineHistory.Read() == null);
+        }
+        finally
+        {
+            Constants.Ppuuid = prior;
+            File.Delete(file);
+        }
+    }
+
     private static void RenderLobby(string output, string name, int width, int height, int partySize)
     {
         var players = SamplePlayers("LAST 5 RANKED", showRr: true).Take(partySize).ToList();

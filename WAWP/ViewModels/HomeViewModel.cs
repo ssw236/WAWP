@@ -73,6 +73,48 @@ public partial class HomeViewModel : ObservableObject
     [ObservableProperty]
     private bool? _matchOk;
 
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasSavedGames))]
+    private OfflineHistory _savedGames;
+    public bool HasSavedGames => SavedGames != null;
+
+    [ObservableProperty]
+    private List<ValMap> _maps;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(MapArt))]
+    private ValMap _preview;
+
+    public Uri MapArt => Preview == null ? null : OfflineHistory.Artwork(Preview.UUID);
+
+    [RelayCommand]
+    private void BrowseMap(string direction)
+    {
+        if (Maps is not { Count: > 0 }) return;
+        var step = direction == "next" ? 1 : -1;
+        Preview = Maps[(Maps.IndexOf(Preview) + step + Maps.Count) % Maps.Count];
+    }
+
+    private void LoadOffline()
+    {
+        var latest = OfflineHistory.Read();
+        if (latest?.Saved != SavedGames?.Saved) SavedGames = latest;
+        if (SavedGames != null || Maps is { Count: > 0 }) return;
+        try
+        {
+            var path = System.IO.Path.Combine(Constants.LocalAppDataPath, "ValAPI", "maps.json");
+            if (!System.IO.File.Exists(path)) return;
+            var maps = System.Text.Json.JsonSerializer.Deserialize<Dictionary<string, ValMap>>(System.IO.File.ReadAllText(path));
+            Maps = maps?.Values.Where(m => m != null && OfflineHistory.Artwork(m.UUID) != null)
+                .DistinctBy(m => m.UUID).OrderBy(m => m.Name).ToList();
+            Preview = Maps?.FirstOrDefault();
+        }
+        catch (Exception ex)
+        {
+            Constants.Log.Warning("Map gallery unavailable: {Message}", ex.Message);
+        }
+    }
+
     public HomeViewModel()
     {
         _countTimer = new DispatcherTimer();
@@ -101,7 +143,7 @@ public partial class HomeViewModel : ObservableObject
         ValorantOk switch
         {
             null => "",
-            false => "Start the game and WAWP picks it up by itself.",
+            false => "Open VALORANT once with WAWP to save your recent games for offline viewing.",
             true when AccountOk == false => "WAWP signs in through the running game. Open Settings to try again.",
             _ => "Players show here as soon as agent select starts."
         };
@@ -173,14 +215,24 @@ public partial class HomeViewModel : ObservableObject
 
     private const int HiddenCheckSeconds = 20;
 
+    // Riot Client can keep its lockfile after the game closes.
+    private static bool GameRunning()
+    {
+        var processes = System.Diagnostics.Process.GetProcessesByName("VALORANT-Win64-Shipping");
+        foreach (var process in processes) process.Dispose();
+        return processes.Length > 0;
+    }
+
     // Checks, in order, that the game is running, that WAWP is signed in through it (signing in
     // if it isn't), and whether there's a match: if so the match view opens, and otherwise the
     // party is shown, looked up again every few checks.
     [RelayCommand]
     private async Task UpdateChecksAsync(bool forcePartyUpdate)
     {
-        if (!await Checks.CheckLocalAsync().ConfigureAwait(false))
+        if (!GameRunning() || !await Checks.CheckLocalAsync().ConfigureAwait(false))
         {
+            _cycle = 0;
+            LoadOffline();
             ValorantOk = false;
             AccountOk = false;
             MatchOk = false;
@@ -188,6 +240,9 @@ public partial class HomeViewModel : ObservableObject
             PlayerList = null;
             return;
         }
+        SavedGames = null;
+        Preview = null;
+        Maps = null;
         ValorantOk = true;
 
         // Asked of the game each time, so switching accounts in it shows the new account.
@@ -243,6 +298,7 @@ public partial class HomeViewModel : ObservableObject
                 // Shown at once with what's loaded already, so the cards don't change size.
                 foreach (var player in players)
                     ShowRankedStats(player);
+                if (ValorantOk != true) return;
                 PlayerList = players;
                 _ = LoadRankedStatsAsync(players);
             }
@@ -303,6 +359,7 @@ public partial class HomeViewModel : ObservableObject
                             else if (_rankedStats.ContainsKey(puuid))
                                 return;
                             player.RecentStats = stats;
+                            _ = RecentMatches.SaveMineAsync(player);
                         })
                 )
                 .ConfigureAwait(false);
