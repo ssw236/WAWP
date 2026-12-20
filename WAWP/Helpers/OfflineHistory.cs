@@ -30,7 +30,7 @@ public sealed record SavedGame(DateTimeOffset Played, string Mode, Guid MapId, s
     [JsonIgnore] public string Date => Played.ToLocalTime().ToString("MMM d · h:mm tt");
     [JsonIgnore] public string Colour => Result switch { "Win" => "#2FD0A0", "Loss" => "#FF727B", _ => "#B6BDCF" };
     [JsonIgnore] public ImageSource Portrait => RecentMatches.AgentIcon(AgentId);
-    [JsonIgnore] public Uri Artwork => OfflineHistory.Artwork(MapId);
+    [JsonIgnore] public Uri Artwork => ValApi.MapArtwork(MapId);
 }
 
 public sealed record RoundMark(int Number, char Result)
@@ -65,12 +65,6 @@ public sealed record OfflineHistory(string Owner, DateTimeOffset Saved, List<Sav
 
     [JsonIgnore] public string Summary =>
         $"{Games.Count(g => g.Result == "Win")}W  {Games.Count(g => g.Result == "Loss")}L    ·    Saved {Saved.ToLocalTime():MMM d, h:mm tt}";
-
-    public static Uri Artwork(Guid id)
-    {
-        var path = Path.Combine(Constants.LocalAppDataPath, "ValAPI", "mapsimg", $"{id}.png");
-        return File.Exists(path) ? new Uri(path) : null;
-    }
 
     public static OfflineHistory Read()
     {

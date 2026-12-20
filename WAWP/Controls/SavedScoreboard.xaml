@@ -78,7 +78,7 @@
     <Viewbox Margin="14,12" VerticalAlignment="Top" MaxWidth="2200">
         <StackPanel Width="1380">
             <Grid Height="76">
-                <Border CornerRadius="12"><Border.Background><ImageBrush ImageSource="{Binding SelectedGame.Artwork}" Stretch="UniformToFill"/></Border.Background></Border>
+                <Border CornerRadius="12"><Border.Background><ImageBrush RenderOptions.BitmapScalingMode="HighQuality" ImageSource="{Binding SelectedGame.Artwork}" Stretch="UniformToFill"/></Border.Background></Border>
                 <Border CornerRadius="12" Background="#C0111320"/>
                 <DockPanel Margin="18,0">
                     <Button Style="{StaticResource IconButton}" ToolTip="Back to recent matches (Esc)" Command="{Binding CloseGameCommand}" VerticalAlignment="Center">

@@ -375,9 +375,8 @@ public class LiveMatch
             if (info.Map == map.Name && info.MapTallImage is not null)
                 return true;
             info.Map = map.Name;
-            info.MapImage = new Uri(Constants.LocalAppDataPath + $"\\ValAPI\\mapsimg\\{map.UUID}.png");
-            var tall = Path.Combine(ValApi.TallMapsFolder, $"{map.UUID}.png");
-            info.MapTallImage = File.Exists(tall) ? new Uri(tall) : info.MapImage;
+            info.MapImage = ValApi.MapArtwork(map.UUID);
+            info.MapTallImage = info.MapImage;
             return true;
         }
         catch (Exception e)

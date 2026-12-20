@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Buffers.Binary;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -95,6 +96,38 @@ public static class ValApi
 
     // Where the tall map pictures are kept, by map.
     public static string TallMapsFolder => Constants.LocalAppDataPath + "\\ValAPI\\mapsimg\\tall";
+
+    // Most maps put the large art in tall/, but some training maps reverse the two.
+    // Read only the PNG headers so choosing an image doesn't decode both 4K textures.
+    public static Uri MapArtwork(Guid id, string dataFolder = null)
+    {
+        var folder = Path.Combine(dataFolder ?? Path.Combine(Constants.LocalAppDataPath, "ValAPI"), "mapsimg");
+        var wide = Path.Combine(folder, $"{id}.png");
+        var tall = Path.Combine(folder, "tall", $"{id}.png");
+        var a = Pixels(wide);
+        var b = Pixels(tall);
+        return a == 0 && b == 0 ? null : new Uri(b > a ? tall : wide);
+    }
+
+    private static long Pixels(string path)
+    {
+        if (!File.Exists(path)) return 0;
+        try
+        {
+            using var file = File.OpenRead(path);
+            Span<byte> header = stackalloc byte[24];
+            file.ReadExactly(header);
+            if (BinaryPrimitives.ReadUInt64BigEndian(header) != 0x89504E470D0A1A0AUL
+                || !header[12..16].SequenceEqual("IHDR"u8)) return 0;
+            var width = BinaryPrimitives.ReadInt32BigEndian(header[16..]);
+            var height = BinaryPrimitives.ReadInt32BigEndian(header[20..]);
+            return width > 0 && height > 0 ? (long)width * height : 0;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return 0;
+        }
+    }
 
     private static Task GetUrlsAsync()
     {

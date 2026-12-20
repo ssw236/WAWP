@@ -199,7 +199,7 @@
                                     <StackPanel>
                                         <Grid Height="146">
                                             <Border CornerRadius="14,14,0,0">
-                                                <Border.Background><ImageBrush ImageSource="{Binding Artwork}" Stretch="UniformToFill" /></Border.Background>
+                                                <Border.Background><ImageBrush RenderOptions.BitmapScalingMode="HighQuality" ImageSource="{Binding Artwork}" Stretch="UniformToFill" /></Border.Background>
                                             </Border>
                                             <Border CornerRadius="14,14,0,0">
                                                 <Border.Background>
@@ -258,7 +258,7 @@
 					</Border.Style>
 					<Grid>
                         <Border CornerRadius="12">
-                            <Border.Background><ImageBrush ImageSource="{Binding MapArt}" Stretch="UniformToFill"/></Border.Background>
+                            <Border.Background><ImageBrush RenderOptions.BitmapScalingMode="HighQuality" ImageSource="{Binding MapArt}" Stretch="UniformToFill"/></Border.Background>
                         </Border>
                         <Border CornerRadius="12">
                             <Border.Background>
@@ -274,20 +274,6 @@
                             <TextBlock Margin="0,18,0,0" Style="{StaticResource Title}" FontSize="28" Text="{Binding StatusTitle}" />
                             <TextBlock Width="415" Margin="0,10,0,0" Style="{StaticResource Quiet}" FontSize="18" TextWrapping="Wrap" Text="{Binding StatusDetail}" />
                         </StackPanel>
-                        <Border CornerRadius="12" Background="#ED10131B" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="28" Padding="6">
-                            <Border.Style>
-                                <Style TargetType="Border">
-                                    <Style.Triggers>
-                                        <DataTrigger Binding="{Binding Preview}" Value="{x:Null}"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger>
-                                    </Style.Triggers>
-                                </Style>
-                            </Border.Style>
-                            <StackPanel Orientation="Horizontal">
-                                <Button Style="{StaticResource IconButton}" ToolTip="Previous map" Command="{Binding BrowseMapCommand}" CommandParameter="previous"><TextBlock FontSize="26" Text="‹"/></Button>
-                                <TextBlock Text="{Binding Preview.Name}" Style="{StaticResource Title}" MinWidth="150" TextAlignment="Center" VerticalAlignment="Center" Margin="12,0" FontSize="20"/>
-                                <Button Style="{StaticResource IconButton}" ToolTip="Next map" Command="{Binding BrowseMapCommand}" CommandParameter="next"><TextBlock FontSize="26" Text="›"/></Button>
-                            </StackPanel>
-                        </Border>
                     </Grid>
 				</Border>
 			</StackPanel>

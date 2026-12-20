@@ -88,39 +88,25 @@ public partial class HomeViewModel : ObservableObject
     public bool HasSavedGames => SavedGames != null;
 
     [ObservableProperty]
-    private List<ValMap> _maps;
-
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(MapArt))]
-    private ValMap _preview;
-
-    public Uri MapArt => Preview == null ? null : OfflineHistory.Artwork(Preview.UUID);
-
-    [RelayCommand]
-    private void BrowseMap(string direction)
-    {
-        if (Maps is not { Count: > 0 }) return;
-        var step = direction == "next" ? 1 : -1;
-        Preview = Maps[(Maps.IndexOf(Preview) + step + Maps.Count) % Maps.Count];
-    }
+    private Uri _mapArt;
 
     private void LoadOffline()
     {
         var latest = OfflineHistory.Read();
         if (latest?.Saved != SavedGames?.Saved) SavedGames = latest;
-        if (SavedGames != null || Maps is { Count: > 0 }) return;
+        if (SavedGames != null || MapArt != null) return;
         try
         {
             var path = System.IO.Path.Combine(Constants.LocalAppDataPath, "ValAPI", "maps.json");
             if (!System.IO.File.Exists(path)) return;
             var maps = System.Text.Json.JsonSerializer.Deserialize<Dictionary<string, ValMap>>(System.IO.File.ReadAllText(path));
-            Maps = maps?.Values.Where(m => m != null && OfflineHistory.Artwork(m.UUID) != null)
-                .DistinctBy(m => m.UUID).OrderBy(m => m.Name).ToList();
-            Preview = Maps?.FirstOrDefault();
+            // One static background until the first sync, with no map picker.
+            MapArt = maps?.Values.Where(m => m != null).OrderBy(m => m.Name)
+                .Select(m => ValApi.MapArtwork(m.UUID)).FirstOrDefault(art => art != null);
         }
         catch (Exception ex)
         {
-            Constants.Log.Warning("Map gallery unavailable: {Message}", ex.Message);
+            Constants.Log.Warning("Map background unavailable: {Message}", ex.Message);
         }
     }
 
@@ -251,8 +237,7 @@ public partial class HomeViewModel : ObservableObject
         }
         SelectedGame = null;
         SavedGames = null;
-        Preview = null;
-        Maps = null;
+        MapArt = null;
         ValorantOk = true;
 
         // Asked of the game each time, so switching accounts in it shows the new account.

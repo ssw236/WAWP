@@ -231,7 +231,7 @@ public static class Layout
             for (var i = 0; i < names.Length; i++)
             {
                 var map = maps.Values.FirstOrDefault(m => m.Name == names[i]);
-                var source = map == null ? null : Path.Combine(data, "mapsimg", $"{map.UUID}.png");
+                var source = map == null ? null : ValApi.MapArtwork(map.UUID, data)?.LocalPath;
                 File.Copy(File.Exists(source) ? source : Path.Combine(root, "map.png"), Path.Combine(art, $"{SampleFiles.AgentId(i)}.png"), true);
             }
             var games = names.Select((map, i) => new SavedGame(DateTimeOffset.Now.AddHours(-i - 1),
@@ -295,16 +295,31 @@ public static class Layout
             vm.CloseGameCommand.Execute(null);
             host.UpdateLayout();
             Program.Check("back returns to saved matches", vm.SelectedGame == null && tile.ActualWidth > 0);
-            var gallery = new HomeViewModel { ValorantOk = false, Maps = names.Select((map, i) =>
-                new ValMap { Name = map, UUID = SampleFiles.AgentId(i) }).ToList() };
-            gallery.Preview = gallery.Maps[0];
-            var first = gallery.MapArt;
-            gallery.BrowseMapCommand.Execute("next");
-            Program.Check("offline gallery switches maps", first != null && gallery.MapArt != null && first != gallery.MapArt);
-            gallery.BrowseMapCommand.Execute("previous");
-            Program.Check("previous map returns to start", gallery.MapArt == first);
-            var fallback = new Views.Home { DataContext = gallery };
-            Save(output, "offline-gallery", LaidOut(fallback, 1200, 650), 1200, 650);
+            var testId = Guid.NewGuid();
+            var main = Path.Combine(art, $"{testId}.png");
+            Directory.CreateDirectory(ValApi.TallMapsFolder);
+            var tall = Path.Combine(ValApi.TallMapsFolder, $"{testId}.png");
+            try
+            {
+                File.Copy(Path.Combine(root, "gun.png"), main);
+                File.Copy(Path.Combine(root, "map.png"), tall);
+                Program.Check("larger tall map replaces the thumbnail", ValApi.MapArtwork(testId) == new Uri(tall));
+                File.Copy(Path.Combine(root, "map.png"), main, true);
+                File.Copy(Path.Combine(root, "gun.png"), tall, true);
+                Program.Check("larger wide map stays in use", ValApi.MapArtwork(testId) == new Uri(main));
+                File.WriteAllText(main, "partial");
+                Program.Check("incomplete map falls back to the other image", ValApi.MapArtwork(testId) == new Uri(tall));
+            }
+            finally
+            {
+                File.Delete(main);
+                File.Delete(tall);
+            }
+            var fallback = new Views.Home { DataContext = new HomeViewModel { ValorantOk = false, MapArt = games[0].Artwork } };
+            var waiting = LaidOut(fallback, 1200, 650);
+            Program.Check("waiting screen has no map controls",
+                !Descendants((FrameworkElement)fallback.FindName("Waiting")).OfType<Button>().Any());
+            Save(output, "offline-waiting", waiting, 1200, 650);
             File.WriteAllText(file, "{");
             Program.Check("damaged match history falls back safely", OfflineHistory.Read() == null);
         }
