@@ -22,11 +22,38 @@ public partial class Settings : UserControl
     public Settings()
     {
         InitializeComponent();
+        SetStartup(null);
         CurrentVersion.Text = $"WAWP {Updater.Current}";
         // The list fills when it's opened; until then the box names the language in use.
         LanguageCombo.Tag = Thread.CurrentThread.CurrentUICulture is { IsNeutralCulture: false, Parent: { Name.Length: > 0 } parent }
             ? parent.NativeName
             : Thread.CurrentThread.CurrentUICulture.NativeName;
+    }
+
+    private void ChangeStartup(object sender, RoutedEventArgs e) => SetStartup(StartWithWindows.IsChecked);
+
+    private void SetStartup(bool? enabled)
+    {
+        const string path = @"Software\Microsoft\Windows\CurrentVersion\Run";
+        try
+        {
+            using var key = enabled == true
+                ? Microsoft.Win32.Registry.CurrentUser.CreateSubKey(path)
+                : Microsoft.Win32.Registry.CurrentUser.OpenSubKey(path, writable: enabled == false);
+            var command = $"\"{Environment.ProcessPath}\"";
+            if (enabled == true)
+                key.SetValue("WAWP", command);
+            else if (enabled == false)
+                key?.DeleteValue("WAWP", false);
+            StartWithWindows.IsChecked = string.Equals(key?.GetValue("WAWP") as string, command, StringComparison.OrdinalIgnoreCase);
+        }
+        catch (Exception ex) when (ex is UnauthorizedAccessException or System.IO.IOException or System.Security.SecurityException)
+        {
+            StartWithWindows.IsChecked = enabled == false;
+            StartWithWindows.IsEnabled = false;
+            StartWithWindows.ToolTip = "Windows blocked access to startup settings.";
+            Constants.Log.Warning(ex, "Could not access Windows startup settings");
+        }
     }
 
     // The switches: saved as soon as they change.

@@ -166,14 +166,17 @@
 				</StackPanel>
 
 				<!-- Peak, then the three acts before this one. -->
-				<Grid Margin="0,14,0,0" Height="20">
+				<Grid Margin="0,6,0,0" Height="32">
 					<StackPanel x:Name="Peak" HorizontalAlignment="Left" Orientation="Horizontal" Background="Transparent"
 					            ToolTip="{Binding Player.RankData.PeakTooltip, ElementName=Self}">
 						<TextBlock Margin="0,0,6,0" VerticalAlignment="Center" Style="{StaticResource Caption}" Text="PEAK" />
 						<Image Width="18" Height="18" RenderOptions.BitmapScalingMode="HighQuality"
 						       Source="{Binding Player.RankData.PeakImage, ElementName=Self}" />
-						<TextBlock Margin="5,0,0,0" VerticalAlignment="Center" FontSize="12" Foreground="{StaticResource Text2}"
+						<StackPanel VerticalAlignment="Center">
+                            <TextBlock Margin="5,0,0,0" VerticalAlignment="Center" FontSize="12" Foreground="{StaticResource Text2}"
 						           Text="{Binding Player.RankData.PeakName, ElementName=Self, Converter={StaticResource TitleCase}}" />
+                        <TextBlock Margin="5,0,0,0" VerticalAlignment="Center" FontSize="10.5" Foreground="{StaticResource Text3}" Text="{Binding Player.RankData.PeakAct, ElementName=Self}" />
+                        </StackPanel>
 					</StackPanel>
 					<StackPanel x:Name="Past" HorizontalAlignment="Right" Orientation="Horizontal" ToolTip="Past acts, newest first">
 						<Image Source="{Binding Player.RankData.RankImages[1], ElementName=Self}">

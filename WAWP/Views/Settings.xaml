@@ -138,6 +138,15 @@
 				<Border Style="{StaticResource Card}">
 					<StackPanel>
 						<DockPanel Style="{StaticResource Row}">
+							<CheckBox x:Name="StartWithWindows" DockPanel.Dock="Right" VerticalAlignment="Center"
+							          Style="{StaticResource Switch}" Click="ChangeStartup" />
+							<StackPanel>
+								<TextBlock Style="{StaticResource Name}" Text="Start with Windows" />
+								<TextBlock Style="{StaticResource About}" Text="Open WAWP when you sign in." />
+							</StackPanel>
+						</DockPanel>
+						<Border Style="{StaticResource Divider}" />
+						<DockPanel Style="{StaticResource Row}">
 							<ComboBox Name="LanguageCombo" DockPanel.Dock="Right" VerticalAlignment="Center" Tag="Choose…"
 							          DropDownOpened="LanguageList_OnDropDownOpenedAsync"
 							          SelectionChanged="ListBox_SelectedAsync" />

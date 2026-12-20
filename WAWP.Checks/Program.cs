@@ -31,11 +31,18 @@ public static class Program
         StartingSide();
         Section("Ranks and hints");
         RanksAndHints();
+        Check("act label", LiveMatch.ActLabel("EPISODE 8: ACT III", default) == "E8 A3"
+            && LiveMatch.ActLabel("Season 26 // Act 4", default) == "S26 A4");
+        Check("agent select clock", MatchViewModel.FormatPickTime(60001) == "1:01"
+            && MatchViewModel.FormatPickTime(-100) == "0:00"
+            && MatchViewModel.FormatPickTime(null) == "—");
         Section("Names and trackers");
         NamesAndTrackers();
         PartyLoads();
         Section("Parties");
         Parties();
+        Section("Following the match");
+        FollowingTheMatch();
         Section("Teams and tiles");
         TeamOrder();
         Section("Updating itself");
@@ -381,6 +388,57 @@ public static class Program
     // Riot's party answer, as RestSharp reads it, with matchmaking details Riot has changed.
     // Who queued together. Presences only show your friends' parties; the rest are worked out
     // from each player's latest match, whose party id carries over from match to match.
+    // Agent select is followed live; a match being played is only watched, through the Riot
+    // client on this PC, for going back to the menus.
+    private static void FollowingTheMatch()
+    {
+        Check(
+            "where the game is, from the Riot client's own state",
+            LiveMatch.StateOf("PREGAME") == LiveMatch.GameState.AgentSelect
+                && LiveMatch.StateOf("INGAME") == LiveMatch.GameState.InGame
+                && LiveMatch.StateOf("MENUS") == LiveMatch.GameState.Menus
+                && LiveMatch.StateOf("menus") == LiveMatch.GameState.Menus
+                && LiveMatch.StateOf(null) == LiveMatch.GameState.Unknown
+                && LiveMatch.StateOf("") == LiveMatch.GameState.Unknown
+        );
+
+        // The map list is the game data's (WAWP_CHECKS_GAME_DATA is its ValAPI folder).
+        var gameData = Environment.GetEnvironmentVariable("WAWP_CHECKS_GAME_DATA");
+        if (string.IsNullOrEmpty(gameData) || !File.Exists(Path.Combine(gameData, "maps.json")))
+        {
+            Console.WriteLine("SKIP  the map from agent select (no game data here)");
+            return;
+        }
+        var samples = Constants.LocalAppDataPath;
+        Constants.LocalAppDataPath = Path.GetDirectoryName(Path.TrimEndingDirectorySeparator(gameData));
+        try
+        {
+            AgentSelectMap();
+        }
+        finally
+        {
+            Constants.LocalAppDataPath = samples;
+        }
+    }
+
+    private static void AgentSelectMap()
+    {
+        var info = new MatchDetails();
+        var shown = LiveMatch.ShowMapAsync(info, "/Game/Maps/Ascent/Ascent").GetAwaiter().GetResult();
+        Check(
+            "agent select's map path shows the map's name and picture",
+            shown && info.Map == "Ascent" && info.MapImage is not null && info.MapTallImage is not null,
+            info.Map
+        );
+        var before = info.Map;
+        Check(
+            "an unknown or missing map path leaves the map as it was",
+            !LiveMatch.ShowMapAsync(info, "/Game/Maps/Nowhere/Nowhere").GetAwaiter().GetResult()
+                && !LiveMatch.ShowMapAsync(info, null).GetAwaiter().GetResult()
+                && info.Map == before
+        );
+    }
+
     private static void Parties()
     {
         var now = DateTimeOffset.UtcNow;
@@ -560,6 +618,14 @@ public static class Program
                 && !RateLimit.Holds("https://127.0.0.1:1234/chat/v4/presences")
         );
         Check("the match view says RR history waits", RateLimit.Waiting == "RR history", RateLimit.Waiting ?? "nothing named");
+        Check(
+            "agent select and the match are each one kind of request",
+            RateLimit.Kind("https://glz-na-1.na.a.pvp.net/pregame/v1/matches/" + Guid.NewGuid()) == "pregame"
+                && RateLimit.Kind("https://glz-na-1.na.a.pvp.net/pregame/v1/players/" + Guid.NewGuid()) == "pregame"
+                && RateLimit.Kind("https://glz-na-1.na.a.pvp.net/core-game/v1/players/x") == "core-game"
+                && RateLimit.Kind("https://glz-na-1.na.a.pvp.net/parties/v1/parties/x") is null
+                && RateLimit.Kind("https://127.0.0.1:1234/chat/v4/presences") is null
+        );
         Check("the pause lasts a minute when Riot doesn't say", RateLimit.SecondsLeft is > 55 and <= 60, $"{RateLimit.SecondsLeft}s");
 
         Constants.Region = "na";
@@ -575,5 +641,16 @@ public static class Program
         RateLimit.Note(Refusal(retryAfter: 30), rank);
         Check("ranks wait as long as Riot asks", RateLimit.Holds(rank) && !RateLimit.Holds(matchHistory));
         Check("with two kinds waiting, the match view names neither", RateLimit.Waiting is null, RateLimit.Waiting);
+
+        // Agent select is read every 2 seconds: if Riot refuses one, none is sent until it may be.
+        var picks = "https://glz-na-1.na.a.pvp.net/pregame/v1/matches/" + Guid.NewGuid();
+        RateLimit.Note(Refusal(retryAfter: 20), picks);
+        Check(
+            "agent select scans pause while Riot limits them",
+            RateLimit.Holds(picks)
+                && RateLimit.Holds("https://glz-na-1.na.a.pvp.net/pregame/v1/players/" + Guid.NewGuid())
+                && !RateLimit.Holds("https://glz-na-1.na.a.pvp.net/core-game/v1/players/x")
+        );
+        Check("the match view names it", RateLimit.Describe("pregame") == "agent select");
     }
 }

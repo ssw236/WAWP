@@ -246,9 +246,12 @@
 				            ToolTip="{Binding PlayerCell.RankData.PeakTooltip, ElementName=Self}">
 					<Image Width="30" Height="30" RenderOptions.BitmapScalingMode="HighQuality"
 					       Source="{Binding PlayerCell.RankData.PeakImage, ElementName=Self}" />
+                    <StackPanel VerticalAlignment="Center">
 					<TextBlock Margin="9,0,0,0" VerticalAlignment="Center" FontSize="14"
 					           Foreground="{StaticResource Text2}"
 					           Text="{Binding PlayerCell.RankData.PeakName, ElementName=Self, Converter={StaticResource TitleCase}}" />
+                        <TextBlock Margin="9,1,0,0" FontSize="11" Foreground="{StaticResource Text3}" Text="{Binding PlayerCell.RankData.PeakAct, ElementName=Self}" />
+                    </StackPanel>
 				</StackPanel>
 
 				<!-- Ranked wins and losses this act, with the share won underneath. -->

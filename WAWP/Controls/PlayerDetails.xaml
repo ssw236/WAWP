@@ -159,7 +159,7 @@
 			</Grid>
 
 			<!-- Their Vandal and Phantom; click for the rest of their skins. -->
-			<StackPanel x:Name="SkinsSection" Grid.Column="2" VerticalAlignment="Center">
+			<StackPanel x:Name="SkinsSection" Grid.Column="2" VerticalAlignment="Top">
 				<StackPanel.Style>
 					<Style TargetType="StackPanel">
 						<Style.Triggers>
@@ -169,7 +169,7 @@
 						</Style.Triggers>
 					</Style>
 				</StackPanel.Style>
-				<Border x:Name="SkinsBox" Padding="8,4" CornerRadius="7" Cursor="Hand"
+				<Border x:Name="SkinsBox" Padding="10,6" CornerRadius="7" Cursor="Hand"
 				        ToolTip="Click to see all their skins" MouseLeftButtonUp="SkinsUp">
 					<Border.Style>
 						<Style TargetType="Border">
@@ -182,9 +182,11 @@
 						</Style>
 					</Border.Style>
 					<StackPanel>
-						<Image Width="84" Height="30" RenderOptions.BitmapScalingMode="HighQuality"
+						<TextBlock Text="WEAPONS  ›" Style="{StaticResource Caption}" HorizontalAlignment="Center" Margin="0,0,0,4" />
+                        <Image Width="108" Height="27" RenderOptions.BitmapScalingMode="HighQuality"
 						       Source="{Binding Player.SkinData.VandalImage, ElementName=Self}" ToolTip="{Binding Player.SkinData.VandalName, ElementName=Self}" />
-						<Image Width="84" Height="30" Margin="0,4,0,0" RenderOptions.BitmapScalingMode="HighQuality"
+						<Border Height="1" Background="{StaticResource GlassEdge}" Margin="0,3" />
+                        <Image Width="108" Height="27" RenderOptions.BitmapScalingMode="HighQuality"
 						       Source="{Binding Player.SkinData.PhantomImage, ElementName=Self}" ToolTip="{Binding Player.SkinData.PhantomName, ElementName=Self}" />
 					</StackPanel>
 				</Border>

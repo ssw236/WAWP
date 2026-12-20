@@ -87,12 +87,17 @@
 
 				<!-- The agent they've picked. -->
 				<Border x:Name="Agent" Width="76" Height="76" CornerRadius="10" BorderThickness="2"
-				        Background="#33000000" ToolTip="{Binding Player.Pick.State, ElementName=Self}">
+				        RenderTransformOrigin="0.5,0.5" Tag="{Binding Player.Pick, ElementName=Self, NotifyOnTargetUpdated=True}"
+				        TargetUpdated="PickChanged" ToolTip="{Binding Player.Pick.State, ElementName=Self}">
 					<Border.Style>
 						<Style TargetType="Border">
-							<Setter Property="BorderBrush" Value="#33FFFFFF" />
+							<Setter Property="Background" Value="#33000000" />
+                            <Setter Property="BorderBrush" Value="#33FFFFFF" />
 							<Style.Triggers>
-								<DataTrigger Binding="{Binding Player.Pick.Locked, ElementName=Self}" Value="True">
+								<DataTrigger Binding="{Binding Player.Pick.Locked, ElementName=Self}" Value="False">
+                                    <Setter Property="BorderBrush" Value="#FFDB83" />
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding Player.Pick.Locked, ElementName=Self}" Value="True">
 									<Setter Property="BorderBrush" Value="{StaticResource Accent}" />
 									<Setter Property="Background" Value="#4D3D5AFE" />
 								</DataTrigger>
@@ -104,7 +109,7 @@
 						       Source="{Binding Player.Pick.Image, ElementName=Self, TargetNullValue={x:Null}}">
 							<Image.Style>
 								<Style TargetType="Image">
-									<Setter Property="Opacity" Value="0.5" />
+									<Setter Property="Opacity" Value="0.78" />
 									<Style.Triggers>
 										<DataTrigger Binding="{Binding Player.Pick.Locked, ElementName=Self}" Value="True">
 											<Setter Property="Opacity" Value="1" />
@@ -186,8 +191,11 @@
 								<Style.Triggers>
 									<DataTrigger Binding="{Binding Player.Pick.Locked, ElementName=Self}" Value="True">
 										<Setter Property="Foreground" Value="{StaticResource Accent}" />
-									</DataTrigger>
-									<DataTrigger Binding="{Binding Player.Pick, ElementName=Self}" Value="{x:Null}">
+                                    </DataTrigger>
+                                    <DataTrigger Binding="{Binding Player.Pick.Locked, ElementName=Self}" Value="False">
+                                        <Setter Property="Foreground" Value="#FFDB83" />
+                                    </DataTrigger>
+                                    <DataTrigger Binding="{Binding Player.Pick, ElementName=Self}" Value="{x:Null}">
 										<Setter Property="Text" Value="Choosing an agent…" />
 										<Setter Property="FontWeight" Value="Normal" />
 										<Setter Property="Foreground" Value="{StaticResource Text3}" />
@@ -280,6 +288,7 @@
 						       Source="{Binding Player.RankData.PeakImage, ElementName=Self}" />
 						<TextBlock Margin="5,0,0,0" VerticalAlignment="Center" FontSize="11.5" Foreground="{StaticResource Text2}"
 						           Text="{Binding Player.RankData.PeakName, ElementName=Self, Converter={StaticResource TitleCase}}" />
+                        <TextBlock Margin="5,0,0,0" VerticalAlignment="Center" FontSize="10.5" Foreground="{StaticResource Text3}" Text="{Binding Player.RankData.PeakAct, ElementName=Self}" />
 					</StackPanel>
 				</StackPanel>
 

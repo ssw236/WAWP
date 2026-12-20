@@ -5,7 +5,7 @@
 	xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
 	xmlns:controls="clr-namespace:WAWP.Controls"
 	xmlns:ic="clr-namespace:WAWP.Controls"
-	x:Name="Self" HorizontalAlignment="Stretch"
+	x:Name="Self" Width="980" Height="560" HorizontalAlignment="Stretch"
 	mc:Ignorable="d" Background="Transparent"
 	d:DesignHeight="450" d:DesignWidth="800" d:DataContext="{d:DesignData SkinData}">
 	<Border Background="{StaticResource SurfaceSolid}" BorderBrush="{StaticResource GlassEdge}" BorderThickness="1" CornerRadius="14" Margin="10" Padding="10">
@@ -32,10 +32,10 @@
 				<RowDefinition />
 			</Grid.RowDefinitions>
 
-			<TextBlock Grid.Column="3" Grid.ColumnSpan="2" Grid.Row="0"
+			<TextBlock Grid.Column="3" Grid.ColumnSpan="3" Grid.Row="0"
 				Text="{Binding Username, ElementName=Self}" TextTrimming="CharacterEllipsis"
-				FontFamily="{StaticResource Ui}" FontSize="24" FontWeight="SemiBold" Foreground="{StaticResource Text}" HorizontalAlignment="Center"
-				VerticalAlignment="Center" Margin="10" />
+				FontFamily="{StaticResource Ui}" FontSize="21" FontWeight="SemiBold" Foreground="{StaticResource Text}" HorizontalAlignment="Center"
+				VerticalAlignment="Center" Margin="48,10" />
 
 			<Button Grid.Row="0" Grid.Column="5" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="6"
 			        Click="CloseBtnClick" Style="{StaticResource IconButton}" ToolTip="Close">

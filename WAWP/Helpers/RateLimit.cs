@@ -15,18 +15,23 @@ public static class RateLimit
     // Until when each kind of request waits, by Kind.
     private static readonly ConcurrentDictionary<string, DateTime> Paused = new();
 
-    // The kind of a request to Riot's player data servers: its path, with player and match IDs
-    // left out, e.g. "mmr/v1/players/*/competitiveupdates". Null for any other request; those
-    // are never held.
+    // The kind of a request to Riot's servers. For player data: its path, with player and match
+    // IDs left out, e.g. "mmr/v1/players/*/competitiveupdates". For agent select and the match
+    // being played: the whole service, "pregame" or "core-game", which is watched every few
+    // seconds. Null for any other request; those are never held.
     public static string Kind(string url)
     {
-        if (
-            url is null
-            || !url.StartsWith("https://pd.", StringComparison.OrdinalIgnoreCase)
-            || !Uri.TryCreate(url, UriKind.Absolute, out var uri)
-        )
+        if (url is null || !Uri.TryCreate(url, UriKind.Absolute, out var uri) || uri.Scheme != Uri.UriSchemeHttps)
             return null;
-        return Ids.Replace(uri.AbsolutePath.Trim('/'), "*").ToLowerInvariant();
+        var path = uri.AbsolutePath.Trim('/');
+        if (uri.Host.StartsWith("pd.", StringComparison.OrdinalIgnoreCase))
+            return Ids.Replace(path, "*").ToLowerInvariant();
+        if (uri.Host.StartsWith("glz-", StringComparison.OrdinalIgnoreCase))
+        {
+            var service = path.Split('/')[0].ToLowerInvariant();
+            return service is "pregame" or "core-game" ? service : null;
+        }
+        return null;
     }
 
     private static readonly Regex Ids =
@@ -57,6 +62,8 @@ public static class RateLimit
         kind switch
         {
             null => "requests",
+            "pregame" => "agent select",
+            "core-game" => "the match",
             _ when kind.EndsWith("/competitiveupdates") => "RR history",
             _ when kind.StartsWith("mmr/v1/players") => "ranks",
             _ when kind.StartsWith("mmr/v1/leaderboards") => "leaderboards",

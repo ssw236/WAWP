@@ -287,6 +287,7 @@ public partial class RankData
     public int PeakTier { get; set; }
     public Uri PeakImage { get; set; }
     public string PeakName { get; set; }
+    public string PeakAct { get; set; }
 
     // Ranked wins and games in the current act.
     public int ActWins { get; set; }
@@ -300,7 +301,7 @@ public partial class RankData
     // Wins and losses, e.g. "38-35".
     public string ActRecord => ActGames > 0 ? $"{ActWins}-{ActGames - ActWins}" : null;
 
-    public string PeakTooltip => PeakName is null ? null : $"Peak rank: {PeakName}";
+    public string PeakTooltip => PeakName is null ? null : $"Peak rank: {PeakName}" + (PeakAct is null ? "" : $" · {PeakAct}");
 
     public string WinRateTooltip =>
         ActGames > 0

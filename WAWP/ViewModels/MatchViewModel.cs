@@ -71,18 +71,40 @@ public partial class MatchViewModel : ObservableObject
     [ObservableProperty]
     private StartInfo _start;
 
-    // How many agent-select checks have run, so the picks are read every other one (6 seconds).
-    private int _pickChecks;
+    // Agent select is followed live: who's picking what, and the map, every few seconds.
+    private const int AgentSelectSeconds = 2;
+    private long _nextScan;
 
-    // Brings your team's agent picks up to date.
-    private async Task UpdatePicksAsync()
+    [ObservableProperty]
+    private string _pickTime = "—";
+
+    private long? _pickDeadline;
+
+    public static string FormatPickTime(long? milliseconds)
     {
-        var picks = await LiveMatch.GetAgentPicksAsync().ConfigureAwait(false);
-        if (picks is null)
-            return;
+        if (milliseconds is null)
+            return "—";
+        var seconds = (long)Math.Ceiling(Math.Max(0, milliseconds.Value) / 1000d);
+        return $"{seconds / 60}:{seconds % 60:00}";
+    }
+
+    private void UpdatePickTime() => PickTime = FormatPickTime(_pickDeadline - Environment.TickCount64);
+
+    // Brings your team's agent picks and the map up to date. False if agent select couldn't be read.
+    private async Task<bool> UpdatePicksAsync()
+    {
+        var match = Match;
+        var scan = await LiveMatch.ScanAgentSelectAsync();
+        if (scan is null || match != Match || !IsAgentSelect || _loading)
+            return false;
+        _pickDeadline = scan.Deadline ?? _pickDeadline;
+        UpdatePickTime();
         foreach (var player in LeftPlayerList)
-            if (player.PlayerUiData is { } ui && picks.TryGetValue(ui.Puuid, out var pick))
+            if (player.PlayerUiData is { } ui && scan.Picks.TryGetValue(ui.Puuid, out var pick))
                 player.Pick = pick;
+        if (Match is not null)
+            await LiveMatch.ShowMapAsync(Match, scan.MapPath).ConfigureAwait(false);
+        return true;
     }
 
     // Above each player's last 5 matches in their card, e.g. "LAST 5 RANKED".
@@ -134,7 +156,10 @@ public partial class MatchViewModel : ObservableObject
 
     private async void UpdateTimersAsync(object sender, EventArgs e)
     {
-        RefreshTime = CountdownTime + "s";
+        if (IsAgentSelect) UpdatePickTime();
+        RefreshTime = LiveMatch.InAgentSelect && !_waitingAfterDodge && !_loading ? "Live"
+            : InGameShown() ? "In game"
+            : CountdownTime + "s";
         var notice = !RateLimit.Active
             ? null
             : RateLimit.Waiting is { } what
@@ -142,28 +167,78 @@ public partial class MatchViewModel : ObservableObject
                 : $"Riot rate limit: retrying in {RateLimit.SecondsLeft}s";
         if (notice != RateLimitNotice)
             RateLimitNotice = notice;
+        if (LiveMatch.InAgentSelect && ((IsAgentSelect && LeftPlayerList.Count > 0) || (_waitingAfterDodge && CountdownTime > 0)))
+        {
+            if (_waitingAfterDodge) CountdownTime--;
+            var now = Environment.TickCount64;
+            if (now >= _nextScan && !_checkingAgentSelect && !_loading)
+            {
+                _nextScan = now + AgentSelectSeconds * 1000;
+                await CheckAgentSelectAsync();
+            }
+            return;
+        }
         if (CountdownTime <= 0)
         {
             CountdownTime = _resettime;
-            // Agent select is watched every few seconds below. A match that's shown only needs
-            // checking that it's still on: nothing about it changes while it's played.
+            // Agent select is watched live above. A match that's shown only needs watching for
+            // its end: nothing about it changes while it's played.
             if (_waitingAfterDodge || CurrentPlayers().Count == 0 || EnemiesMissing())
                 await GetMatchInfoAsync().ConfigureAwait(false);
             else if (!LiveMatch.InAgentSelect)
-                await CheckStillSameMatchAsync().ConfigureAwait(false);
-        }
-        else if (LiveMatch.InAgentSelect && CountdownTime % 3 == 0)
-        {
-            await CheckAgentSelectAsync();
+                await WatchForEndAsync().ConfigureAwait(false);
         }
 
         CountdownTime--;
     }
 
-    // How often a match that's being played is checked for having ended: a single small request.
-    // Nothing shown changes while it's played, so this is only to go back to the lobby after.
-    private const int MatchCheckSeconds = 120;
+    // How often a match that's being played is watched for its end. It's asked of the Riot client
+    // on this PC, not Riot's servers: nothing is loaded again while the match is played. Only if
+    // the client can't say is Riot asked, every MatchCheckSeconds.
+    private const int MatchCheckSeconds = 15;
+    private const int RiotCheckEvery = 8;
     private int _goneChecks;
+    private int _menuChecks;
+    private int _unknownChecks;
+
+    private bool InGameShown() =>
+        !LiveMatch.InAgentSelect && !_waitingAfterDodge && !_loading && CurrentPlayers().Count > 0 && !EnemiesMissing();
+
+    // The match ends (played out, or remade after the first round) when the game goes back to
+    // the menus: twice in a row, so a moment between rounds can't end it. A new agent select
+    // loads. What failed to load, say while Riot was limiting requests, is tried again.
+    private async Task WatchForEndAsync()
+    {
+        if (_loading)
+            return;
+        var state = await LiveMatch.GetLocalGameStateAsync().ConfigureAwait(false);
+        _menuChecks = state == LiveMatch.GameState.Menus ? _menuChecks + 1 : 0;
+        switch (state)
+        {
+            case LiveMatch.GameState.InGame:
+                _unknownChecks = 0;
+                if (!RateLimit.Active && CurrentPlayers().Any(p => p.RankData?.Refused == true))
+                    await GetMatchInfoAsync().ConfigureAwait(false);
+                else if (!RateLimit.Active && CurrentPlayers().Any(p => p.RecentStats is not { Complete: true }))
+                    UpdateStats();
+                break;
+            case LiveMatch.GameState.Menus when _menuChecks >= 2:
+                Constants.Log.Information("The match is over; back to the lobby");
+                GoHome();
+                break;
+            case LiveMatch.GameState.Menus:
+                CountdownTime = 5;
+                break;
+            case LiveMatch.GameState.AgentSelect:
+                Constants.Log.Information("A new agent select started; loading it");
+                await GetMatchInfoAsync().ConfigureAwait(false);
+                break;
+            default:
+                if (++_unknownChecks % RiotCheckEvery == 0)
+                    await CheckStillSameMatchAsync().ConfigureAwait(false);
+                break;
+        }
+    }
 
     // In the first seconds of the loading screen Riot can list only your own team, or nobody.
     // Until both teams show, the match is loaded again every few seconds, for up to two minutes.
@@ -214,6 +289,8 @@ public partial class MatchViewModel : ObservableObject
     {
         CountTimer?.Stop();
         _goneChecks = 0;
+        _menuChecks = 0;
+        _unknownChecks = 0;
         _enemyRetries = 0;
         // The match is over: ranks and RR have changed since they were loaded.
         Login.ForgetPlayerData();
@@ -242,7 +319,14 @@ public partial class MatchViewModel : ObservableObject
         _checkingAgentSelect = true;
         try
         {
-            var change = await LiveMatch.CheckAgentSelectAsync();
+            // While the Riot client on this PC says agent select is on and it can be read, it
+            // hasn't ended: Riot's servers are only asked what happened when it looks over.
+            var local = await LiveMatch.GetLocalGameStateAsync();
+            var scanned = IsAgentSelect && local == LiveMatch.GameState.AgentSelect && await UpdatePicksAsync();
+            var change = scanned ? LiveMatch.AgentSelectChange.None : await LiveMatch.CheckAgentSelectAsync();
+            // The Riot client couldn't say, but Riot's servers say it's still on.
+            if (IsAgentSelect && change == LiveMatch.AgentSelectChange.None && !scanned && local != LiveMatch.GameState.AgentSelect)
+                await UpdatePicksAsync();
             // Between agent select and the match there can be a moment with neither, so a
             // dodge only counts once agent select has been gone for two checks in a row.
             _endedChecks = change == LiveMatch.AgentSelectChange.Ended ? _endedChecks + 1 : 0;
@@ -257,9 +341,6 @@ public partial class MatchViewModel : ObservableObject
                     Constants.Log.Information("A new agent select started; loading it");
                     CountdownTime = _resettime;
                     await GetMatchInfoAsync();
-                    break;
-                case LiveMatch.AgentSelectChange.None when ++_pickChecks % 2 == 0:
-                    await UpdatePicksAsync();
                     break;
                 case LiveMatch.AgentSelectChange.Ended when _endedChecks >= 2 && !_waitingAfterDodge:
                     Constants.Log.Information("Agent select ended without a match (dodged)");
@@ -349,6 +430,9 @@ public partial class MatchViewModel : ObservableObject
                     Tray.NotifyAgentSelect(LiveMatch.Matchid, Match?.Map, Match?.GameMode);
 
                 Start = StartInfo.For(Match?.Side, _queueId, Match?.GameMode);
+                _nextScan = 0;
+                _pickDeadline = newLiveMatch.InitialPickDeadline;
+                UpdatePickTime();
                 IsAgentSelect = LiveMatch.InAgentSelect;
                 _recentTitle = "LAST 5 " + ModeLabel(_queueId, Match?.GameMode);
                 UpdateStats();

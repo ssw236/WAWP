@@ -659,6 +659,7 @@ public static class Layout
             $"{heights.Min():0}px tall"
         );
 
+        Program.Check($"{name}: live countdown visible", view.FindName("PickClock") is TextBlock { Text: "1:12", ActualHeight: > 0 });
         string Pick(PickRow row) => (row.FindName("PickText") as TextBlock)?.Text;
         Program.Check(
             $"{name}: each row says the agent picked and whether it's locked in",
@@ -857,8 +858,9 @@ public static class Layout
         else
             Program.Check($"{name}: no rate limit notice when Riot isn't limiting", notice is { ActualWidth: < 1 });
         Program.Check(
-            $"{name}: the refresh countdown shows",
-            view.FindName("Countdown") is TextBlock { ActualWidth: > 0, Text: "90s" }
+            $"{name}: the refresh button says whether it's live or in game",
+            view.FindName("Countdown") is TextBlock { ActualWidth: > 0, Text: "Live" or "In game" } countdown
+                && NaturalWidth(countdown) <= countdown.ActualWidth + Slack
         );
     }
 
@@ -890,6 +892,7 @@ public static class Layout
         }
         return new MatchViewModel
         {
+            PickTime = "1:12",
             IsAgentSelect = variant == Variant.AgentSelect,
             Start = variant == Variant.AgentSelect ? StartInfo.For(side, queue, mode) : null,
             LeftTitle = variant == Variant.AgentSelect && queue == "deathmatch" ? "Players" : "Your team",
@@ -925,7 +928,8 @@ public static class Layout
                 ServerPod = "sample",
                 Side = variant == Variant.AgentSelect ? side : ""
             },
-            RefreshTime = "90s",
+            // What the refresh button says: agent select is followed live; a match isn't reloaded.
+            RefreshTime = variant == Variant.AgentSelect ? "Live" : "In game",
             // The longest notice: one kind of request waits.
             RateLimitNotice = variant == Variant.InMatch ? "Riot limit on match history: 42s" : null
         };
@@ -958,6 +962,7 @@ public static class Layout
                 RankNames = previous.Select(LiveMatch.RankName).ToArray(),
                 Tiers = previous,
                 PeakTier = peak,
+                PeakAct = peak > 0 ? "S26 A3" : null,
                 PeakImage = peak > 0 ? LiveMatch.RankImage(peak) : null,
                 PeakName = peak > 0 ? LiveMatch.RankName(peak) : null,
                 ActWins = tier == 0 ? 0 : 10 + i,

@@ -97,15 +97,17 @@ public class LiveMatch
     // Whether agent select has ended and the match itself (from the loading screen on) exists.
     public static async Task<bool> HasMatchStartedAsync()
     {
-        var client = new RestClient(
-            $"https://glz-{Constants.Shard}-1.{Constants.Region}.a.pvp.net/core-game/v1/players/{Constants.Ppuuid}"
-        );
+        var url = $"https://glz-{Constants.Shard}-1.{Constants.Region}.a.pvp.net/core-game/v1/players/{Constants.Ppuuid}";
+        if (RateLimit.Holds(url))
+            return false;
+        var client = new RestClient(url);
         var request = new RestRequest();
         request.AddHeader("X-Riot-Entitlements-JWT", Constants.EntitlementToken);
         request.AddHeader("Authorization", $"Bearer {Constants.AccessToken}");
         request.AddHeader("X-Riot-ClientPlatform", Constants.Platform);
         request.AddHeader("X-Riot-ClientVersion", Constants.Version);
         var response = await client.ExecuteGetAsync(request).ConfigureAwait(false);
+        RateLimit.Note(response, url);
         return response.IsSuccessful;
     }
 
@@ -123,15 +125,19 @@ public class LiveMatch
         if (await HasMatchStartedAsync().ConfigureAwait(false))
             return AgentSelectChange.Started;
 
-        var client = new RestClient(
-            $"https://glz-{Constants.Shard}-1.{Constants.Region}.a.pvp.net/pregame/v1/players/{Constants.Ppuuid}"
-        );
+        // While Riot limits agent select requests, nothing is asked: nothing can be said.
+        var url = $"https://glz-{Constants.Shard}-1.{Constants.Region}.a.pvp.net/pregame/v1/players/{Constants.Ppuuid}";
+        if (RateLimit.Holds(url))
+            return AgentSelectChange.None;
+        var client = new RestClient(url);
         var request = new RestRequest();
         request.AddHeader("X-Riot-Entitlements-JWT", Constants.EntitlementToken);
         request.AddHeader("Authorization", $"Bearer {Constants.AccessToken}");
         request.AddHeader("X-Riot-ClientPlatform", Constants.Platform);
         request.AddHeader("X-Riot-ClientVersion", Constants.Version);
         var response = await client.ExecuteGetAsync<MatchIDResponse>(request).ConfigureAwait(false);
+        if (RateLimit.Note(response, url))
+            return AgentSelectChange.None;
         if (response.IsSuccessful && response.Data is not null)
             return response.Data.MatchId == Matchid
                 ? AgentSelectChange.None
@@ -189,12 +195,15 @@ public class LiveMatch
                 return MatchCheck.Unknown;
             foreach (var (stage, path) in new[] { ("core", "core-game"), ("pre", "pregame") })
             {
-                var client = new RestClient(
-                    $"https://glz-{Constants.Shard}-1.{Constants.Region}.a.pvp.net/{path}/v1/players/{Constants.Ppuuid}"
-                );
+                var url = $"https://glz-{Constants.Shard}-1.{Constants.Region}.a.pvp.net/{path}/v1/players/{Constants.Ppuuid}";
+                if (RateLimit.Holds(url))
+                    return MatchCheck.Unknown;
+                var client = new RestClient(url);
                 var request = new RestRequest();
                 AddAuthToRequest(request);
                 var response = await client.ExecuteGetAsync<MatchIDResponse>(request).ConfigureAwait(false);
+                if (RateLimit.Note(response, url))
+                    return MatchCheck.Unknown;
                 if (response.IsSuccessful && response.Data is not null)
                     return response.Data.MatchId == Matchid && stage == Stage ? MatchCheck.Same : MatchCheck.Changed;
                 if (response.StatusCode != System.Net.HttpStatusCode.NotFound)
@@ -236,10 +245,10 @@ public class LiveMatch
 
     private static async Task<LiveMatchResponse> GetLiveMatchDetailsAsync()
     {
-        RestClient client =
-            new(
-                $"https://glz-{Constants.Shard}-1.{Constants.Region}.a.pvp.net/core-game/v1/matches/{Matchid}"
-            );
+        var url = $"https://glz-{Constants.Shard}-1.{Constants.Region}.a.pvp.net/core-game/v1/matches/{Matchid}";
+        if (RateLimit.Holds(url))
+            return null;
+        RestClient client = new(url);
         RestRequest request = new();
         request.AddHeader("X-Riot-Entitlements-JWT", Constants.EntitlementToken);
         request.AddHeader("Authorization", $"Bearer {Constants.AccessToken}");
@@ -248,6 +257,8 @@ public class LiveMatch
         var response = await client
             .ExecuteGetAsync<LiveMatchResponse>(request)
             .ConfigureAwait(false);
+        if (RateLimit.Note(response, url))
+            return null;
         if (response.IsSuccessful)
             return response.Data;
         Constants.Log.Error(
@@ -259,10 +270,10 @@ public class LiveMatch
 
     private static async Task<PreMatchResponse> GetPreMatchDetailsAsync()
     {
-        RestClient client =
-            new(
-                $"https://glz-{Constants.Shard}-1.{Constants.Region}.a.pvp.net/pregame/v1/matches/{Matchid}"
-            );
+        var url = $"https://glz-{Constants.Shard}-1.{Constants.Region}.a.pvp.net/pregame/v1/matches/{Matchid}";
+        if (RateLimit.Holds(url))
+            return null;
+        using RestClient client = new(url);
         RestRequest request = new();
         request.AddHeader("X-Riot-Entitlements-JWT", Constants.EntitlementToken);
         request.AddHeader("Authorization", $"Bearer {Constants.AccessToken}");
@@ -271,6 +282,8 @@ public class LiveMatch
         var response = await client
             .ExecuteGetAsync<PreMatchResponse>(request)
             .ConfigureAwait(false);
+        if (RateLimit.Note(response, url))
+            return null;
         if (response.IsSuccessful)
             return response.Data;
         Constants.Log.Error(
@@ -314,9 +327,9 @@ public class LiveMatch
         );
     }
 
-    // Your team's agent picks in the agent select that's on, by player: one small request, so the
-    // picks can follow along while agent select lasts. Null if they couldn't be read.
-    public static async Task<Dictionary<Guid, AgentPick>> GetAgentPicksAsync()
+    // Your team's agent picks in the agent select that's on, by player, and its map: one small
+    // request, so agent select can be followed live while it lasts. Null if it couldn't be read.
+    public static async Task<AgentSelectScan> ScanAgentSelectAsync()
     {
         if (Stage != "pre")
             return null;
@@ -326,8 +339,94 @@ public class LiveMatch
         var picks = new Dictionary<Guid, AgentPick>();
         foreach (var player in match.AllyTeam.Players)
             picks[player.Subject] = await PickOfAsync(player).ConfigureAwait(false);
-        return picks;
+        return new AgentSelectScan(picks, match.MapId, PickDeadline(match));
     }
+
+    public sealed record AgentSelectScan(Dictionary<Guid, AgentPick> Picks, string MapPath, long? Deadline);
+
+    public long? InitialPickDeadline { get; private set; }
+
+    private static long? PickDeadline(PreMatchResponse match)
+    {
+        var ns = match.PhaseTimeRemainingNs > 0 ? match.PhaseTimeRemainingNs : match.StepTimeRemainingNs;
+        return ns > 0 ? Environment.TickCount64 + ns / 1_000_000 : null;
+    }
+
+    // The map agent select or the match was loaded with, e.g. "/Game/Maps/Ascent/Ascent".
+    private string _mapPath;
+
+    // Shows a map from its path, as agent select, the match and presences give it. False if
+    // there's none or it isn't a known map.
+    public static async Task<bool> ShowMapAsync(MatchDetails info, string mapPath)
+    {
+        if (info is null || string.IsNullOrEmpty(mapPath))
+            return false;
+        try
+        {
+            var maps = new Dictionary<string, ValMap>(
+                JsonSerializer.Deserialize<Dictionary<string, ValMap>>(
+                    await File.ReadAllTextAsync(Constants.LocalAppDataPath + "\\ValAPI\\maps.json")
+                        .ConfigureAwait(false)
+                ) ?? new Dictionary<string, ValMap>(),
+                StringComparer.OrdinalIgnoreCase
+            );
+            if (!maps.TryGetValue(mapPath, out var map))
+                return false;
+            if (info.Map == map.Name && info.MapTallImage is not null)
+                return true;
+            info.Map = map.Name;
+            info.MapImage = new Uri(Constants.LocalAppDataPath + $"\\ValAPI\\mapsimg\\{map.UUID}.png");
+            var tall = Path.Combine(ValApi.TallMapsFolder, $"{map.UUID}.png");
+            info.MapTallImage = File.Exists(tall) ? new Uri(tall) : info.MapImage;
+            return true;
+        }
+        catch (Exception e)
+        {
+            Constants.Log.Warning("ShowMapAsync failed: {Message}", e.Message);
+            return false;
+        }
+    }
+
+    public enum GameState
+    {
+        Unknown, // the Riot client couldn't be asked, or didn't say
+        Menus, // in the menus or the queue: no match
+        AgentSelect,
+        InGame
+    }
+
+    // Where you are in the game, from the Riot client running on this PC: it asks Riot's
+    // servers nothing, so a match can be watched for its end as often as needed.
+    public static async Task<GameState> GetLocalGameStateAsync()
+    {
+        try
+        {
+            var presences = await GetPresencesAsync().ConfigureAwait(false);
+            var mine = presences?.Presences?.FirstOrDefault(
+                p => p.Puuid == Constants.Ppuuid && p.Product == "valorant"
+            );
+            if (mine is null || string.IsNullOrEmpty(mine.Private))
+                return GameState.Unknown;
+            var content = JsonSerializer.Deserialize<PresencesPrivate>(
+                Encoding.UTF8.GetString(Convert.FromBase64String(mine.Private))
+            );
+            return StateOf(content?.EffectiveSessionLoopState);
+        }
+        catch (Exception e)
+        {
+            Constants.Log.Warning("GetLocalGameStateAsync failed: {Message}", e.Message);
+            return GameState.Unknown;
+        }
+    }
+
+    public static GameState StateOf(string sessionLoopState) =>
+        sessionLoopState?.ToUpperInvariant() switch
+        {
+            "INGAME" => GameState.InGame,
+            "PREGAME" => GameState.AgentSelect,
+            "MENUS" => GameState.Menus,
+            _ => GameState.Unknown
+        };
 
     private async Task<Player> GetPrePlayerInfo(
         RiotPrePlayer riotPlayer,
@@ -501,10 +600,14 @@ public class LiveMatch
                 preMatch.Mode,
                 preMatch.QueueId
             );
+            _mapPath = preMatch.MapId;
+            InitialPickDeadline = PickDeadline(preMatch);
             await GetPrePlayers(playerTasks, matchIdInfo, seasonData, presencesResponse);
         }
         else
         {
+            LiveMatchResponse liveMatch = matchIdInfo;
+            _mapPath = liveMatch.MapId;
             await GetLivePlayers(playerTasks, matchIdInfo, seasonData, presencesResponse);
         }
 
@@ -627,6 +730,8 @@ public class LiveMatch
         await GetPlayers(updateProgress, playerTasks, seasonData, presencesResponse);
 
         playerList.AddRange(await Task.WhenAll(playerTasks).ConfigureAwait(false));
+        // The map as agent select or the match gives it: your presence can lack it then.
+        await ShowMapAsync(MatchInfo, _mapPath).ConfigureAwait(false);
         updateProgress(75);
 
         try
@@ -1192,6 +1297,8 @@ public class LiveMatch
         };
         var content = JsonSerializer.Deserialize<MmrResponse>(response.Content, options);
 
+        var acts = _acts;
+        var peakSeason = Guid.Empty;
         var seasonInfoRaw = content?.QueueSkills?.Competitive?.SeasonalInfoBySeasonId?.Act;
         if (seasonInfoRaw is null)
         {
@@ -1236,7 +1343,16 @@ public class LiveMatch
                     .Select(key => int.TryParse(key, out var tier) ? tier : 0)
                     .Append(act.CompetitiveTier);
                 foreach (var tier in tiers)
-                    rankData.PeakTier = Math.Max(rankData.PeakTier, ActTier(tier, season));
+                {
+                    var value = ActTier(tier, season);
+                    if (value > rankData.PeakTier || (value == rankData.PeakTier &&
+                        acts.TryGetValue(season, out var candidate) &&
+                        (!acts.TryGetValue(peakSeason, out var previous) || candidate.Start > previous.Start)))
+                    {
+                        rankData.PeakTier = value;
+                        peakSeason = season;
+                    }
+                }
             }
         }
 
@@ -1289,7 +1405,13 @@ public class LiveMatch
         }
 
         rankData.Tiers = ranks;
-        rankData.PeakTier = Math.Max(rankData.PeakTier, ranks[0]);
+        if (ranks[0] > rankData.PeakTier)
+        {
+            rankData.PeakTier = ranks[0];
+            peakSeason = seasonData[0];
+        }
+        if (rankData.PeakTier > 0 && acts.TryGetValue(peakSeason, out var peak))
+            rankData.PeakAct = ActLabel(peak.Name, peak.Start);
         for (int i = 0; i < ranks.Length; i++)
         {
             rankData.RankImages[i] = RankImage(ranks[i]);
@@ -1340,7 +1462,26 @@ public class LiveMatch
     public static Uri RankImage(int tier) =>
         new(Constants.LocalAppDataPath + $"\\ValAPI\\ranksimg\\{tier}.png");
 
-    private sealed record ActWindow(Guid Id, DateTimeOffset Start, DateTimeOffset End, bool IsActive);
+    private sealed record ActWindow(Guid Id, DateTimeOffset Start, DateTimeOffset End, bool IsActive, string Name);
+
+    private static volatile Dictionary<Guid, ActWindow> _acts = new();
+
+    public static string ActLabel(string name, DateTimeOffset start)
+    {
+        var match = System.Text.RegularExpressions.Regex.Match(name ?? "",
+            @"(?i)(?:episode|ep|season|e|s)?\s*(\d+)?[ :/_-]*act\s*([IVX]+|\d+)\b");
+        if (!match.Success)
+            return start == default ? null : start.ToString("MMM yy", CultureInfo.InvariantCulture);
+        var number = match.Groups[2].Value.ToUpperInvariant() switch
+        {
+            "I" => "1", "II" => "2", "III" => "3", "IV" => "4", "V" => "5", "VI" => "6",
+            var other => other
+        };
+        var prefix = match.Groups[1].Value;
+        if (prefix.Length > 0)
+            return (prefix.Length == 1 || name.StartsWith("Ep", StringComparison.OrdinalIgnoreCase) ? "E" : "S") + prefix + " A" + number;
+        return start == default ? "Act " + number : $"{start:MMM yy} A{number}";
+    }
 
     // Returns the current act followed by the three before it, newest first.
     // Entries stay Guid.Empty when they can't be found.
@@ -1361,6 +1502,7 @@ public class LiveMatch
             // Sort by start time instead of trusting the order of the response.
             var now = DateTimeOffset.UtcNow;
             var ordered = acts.OrderByDescending(act => act.Start).ToList();
+            _acts = ordered.DistinctBy(a => a.Id).ToDictionary(a => a.Id);
             var current = ordered.FindIndex(act => act.IsActive);
             if (current < 0)
                 current = ordered.FindIndex(act => act.Start <= now);
@@ -1428,7 +1570,8 @@ public class LiveMatch
                         season.Id,
                         ParseTime(season.StartTime),
                         ParseTime(season.EndTime),
-                        season.IsActive
+                        season.IsActive,
+                        season.Name
                     )
             )
             .ToList();
@@ -1457,7 +1600,8 @@ public class LiveMatch
                         season.Uuid,
                         season.StartTime,
                         season.EndTime,
-                        season.StartTime <= now && now < season.EndTime
+                        season.StartTime <= now && now < season.EndTime,
+                        season.DisplayName
                     )
             )
             .ToList();
@@ -1543,28 +1687,11 @@ public class LiveMatch
             if (puuid != Constants.Ppuuid)
                 return playerUiData;
 
-            var maps = new Dictionary<string, ValMap>(
-                JsonSerializer.Deserialize<Dictionary<string, ValMap>>(
-                    await File.ReadAllTextAsync(Constants.LocalAppDataPath + "\\ValAPI\\maps.json")
-                        .ConfigureAwait(false)
-                ) ?? new Dictionary<string, ValMap>(),
-                StringComparer.OrdinalIgnoreCase
-            );
-
+            // In agent select your presence often has no map yet; agent select's own data has
+            // it, and is shown once everyone has loaded (LiveMatchOutputAsync).
             var matchMap = content.EffectiveMatchMap;
-            if (!string.IsNullOrEmpty(matchMap) && maps.TryGetValue(matchMap, out var map))
-            {
-                MatchInfo.Map = map.Name;
-                MatchInfo.MapImage = new Uri(
-                    Constants.LocalAppDataPath + $"\\ValAPI\\mapsimg\\{map.UUID}.png"
-                );
-                var tall = Path.Combine(ValApi.TallMapsFolder, $"{map.UUID}.png");
-                MatchInfo.MapTallImage = File.Exists(tall) ? new Uri(tall) : MatchInfo.MapImage;
-            }
-            else
-            {
+            if (!await ShowMapAsync(MatchInfo, matchMap).ConfigureAwait(false) && !string.IsNullOrEmpty(matchMap))
                 Constants.Log.Warning("GetPresenceInfoAsync: unknown map {Map}", matchMap);
-            }
 
             playerUiData.BackgroundColour = "#1C9DB2FF";
             playerUiData.IsYou = true;
