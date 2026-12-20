@@ -238,12 +238,28 @@ public static class Layout
                 i == 2 ? "Swiftplay" : "Ranked", SampleFiles.AgentId(i), map, SampleFiles.AgentId(i),
                 SampleFiles.AgentNames[i], i % 2 == 0 ? "Win" : "Loss", i == 2 ? "5-2" : i % 2 == 0 ? "13-9" : "7-13",
                 "19/14/7", "226", "24%", i == 2 ? null : i % 2 == 0 ? "+18" : "-15")).ToList();
+            var other = Guid.NewGuid();
+            Program.Check("cached IDs are scoped to a single player in one match",
+                SavedPlayer.KeyFor("a", id) != SavedPlayer.KeyFor("a", other)
+                && SavedPlayer.KeyFor("a", id) != SavedPlayer.KeyFor("b", id));
+            var resolved = Login.MatchNames(new[] { id, other }, new[]
+            {
+                new NameServiceResponse { Subject = other, GameName = "Player Two", TagLine = "NA1" }
+            });
+            Program.Check("name lookups match subjects even when entries are missing", resolved[0] == null && resolved[1] == "Player Two#NA1");
+            games[0] = games[0] with
+            {
+                Players = Enumerable.Range(0, 10).Select(i => new SavedPlayer(SampleFiles.AgentId(i),
+                    SampleFiles.AgentNames[i], i == 0, i < 5 ? "Your team" : "Opponents", 18 - i, 19 - i,
+                    14, 7, 4972 - i * 150, 22, 3241, 24, 100)
+                    { RiotId = i == 3 ? null : $"Player {i + 1}#NA1" }).ToList()
+            };
             OfflineHistory.Save(id, games, DateTimeOffset.UtcNow);
             Constants.Ppuuid = Guid.NewGuid();
             Program.Check("another signed-in account cannot see saved games", OfflineHistory.Read() == null);
             Constants.Ppuuid = Guid.Empty;
             var saved = OfflineHistory.Read();
-            Program.Check("offline matches survive restart", saved?.Games.SequenceEqual(games) == true);
+            Program.Check("offline matches survive restart", saved?.Games.Count == games.Count && saved.Games.Zip(games).All(pair => pair.First.SameGame(pair.Second)));
             var view = new Views.Home { DataContext = new HomeViewModel { ValorantOk = false, SavedGames = saved } };
             var host = LaidOut(view, 1200, 650);
             Program.Check("offline lobby shows five matches instead of waiting",
@@ -251,6 +267,22 @@ public static class Layout
                 && view.FindName("Waiting") is FrameworkElement { ActualHeight: 0 }
                 && Descendants(view).OfType<TextBlock>().Count(t => t.Text == "19/14/7" && t.ActualWidth > 0) == 5);
             Save(output, "offline", host, 1200, 650);
+            var board = (SavedScoreboard)view.FindName("Scoreboard");
+            var tile = Descendants(view).OfType<Button>().First(b => b.CommandParameter is SavedGame);
+            Program.Check("saved match text stays readable on dark cards", Descendants(tile).OfType<TextBlock>()
+                .Any(t => t.Text == "19/14/7" && t.Foreground is SolidColorBrush b && b.Color.R > 150));
+            tile.Command.Execute(tile.CommandParameter);
+            host.UpdateLayout();
+            var rows = Descendants(board).OfType<Button>().Where(b => b.DataContext is SavedPlayer).ToList();
+            Program.Check("opening a saved game shows all players without scrolling", board.ActualWidth > 0
+                && rows.Count == 10 && rows.All(b => On(view, b).Bottom <= 650 && b.ActualHeight > 0));
+            Program.Check("saved IDs link to Tracker and hidden names stay unlinked",
+                saved.Games[0].Players[0].Tracker.AbsoluteUri.EndsWith("Player%201%23NA1") && rows.Count(b => b.IsEnabled) == 9);
+            Save(output, "offline-scoreboard", host, 1200, 650);
+            var vm = (HomeViewModel)view.DataContext;
+            vm.CloseGameCommand.Execute(null);
+            host.UpdateLayout();
+            Program.Check("back returns to saved matches", vm.SelectedGame == null && tile.ActualWidth > 0);
             var gallery = new HomeViewModel { ValorantOk = false, Maps = names.Select((map, i) =>
                 new ValMap { Name = map, UUID = SampleFiles.AgentId(i) }).ToList() };
             gallery.Preview = gallery.Maps[0];
@@ -529,22 +561,16 @@ public static class Layout
         encoder.Save(file);
     }
 
-    // Players who queued together show it: "Duo"/"Trio" by their name, in the party's colour,
-    // and nobody else has the mark.
     private static void CheckPartyMarks(string name, IEnumerable<(Player Player, FrameworkElement Row)> rows)
     {
         var wrong = new List<string>();
         foreach (var (player, row) in rows)
         {
-            var chip = row.FindName("Party") as FrameworkElement;
-            var label = player?.PlayerUiData?.PartyLabel;
-            var shows = chip is { ActualWidth: > 0 };
-            if (label is not null && !shows)
-                wrong.Add($"{player.IgnData?.PlainName}: {label} not shown");
-            if (label is null && shows)
-                wrong.Add($"{player?.IgnData?.PlainName}: marked but not in a party");
+            if (row.FindName("Party") != null || row.FindName("PartyStripe") is not Border { ActualWidth: > 0, Background: SolidColorBrush stripe }
+                || stripe.Color != (Color)ColorConverter.ConvertFromString(player.PlayerUiData.PartyColour))
+                wrong.Add(player.IgnData?.PlainName);
         }
-        Program.Check($"{name}: who queued together is marked by their names", wrong.Count == 0, string.Join("; ", wrong.Take(3)));
+        Program.Check($"{name}: parties use colour stripes without labels", wrong.Count == 0, string.Join("; ", wrong.Take(3)));
     }
 
     // Where an element is on screen, in the view's pixels.
@@ -656,7 +682,8 @@ public static class Layout
 
         var boardBox = (FrameworkElement)view.FindName("Board");
         var box = boardBox is null ? Rect.Empty : On(view, boardBox);
-        // The page scrolls when it's taller than the window, so only its width has to fit.
+        Program.Check($"{name}: full scoreboard visible without scrolling", box.Bottom <= view.ActualHeight + Slack
+            && rows.All(r => On(view, r).Bottom <= view.ActualHeight + Slack));
         Program.Check(
             $"{name}: the table fits the window's width",
             boardBox is not null && box.Left >= 0 && box.Top >= 0 && box.Right <= view.ActualWidth + Slack,

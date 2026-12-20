@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections.Concurrent;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text;
@@ -174,12 +175,7 @@ public static class Login
         var url = $"https://pd.{Constants.Region}.a.pvp.net/name-service/v2/players";
         if (RateLimit.Holds(url))
             return new string[puuids.Length];
-        var options = new RestClientOptions(new Uri(url))
-        {
-            RemoteCertificateValidationCallback = (sender, certificate, chain, sslPolicyErrors) =>
-                true
-        };
-        var client = new RestClient(options);
+        using var client = new RestClient(url);
         RestRequest request = new() { RequestFormat = DataFormat.Json };
 
         AddAuthToRequest(request);
@@ -199,21 +195,31 @@ public static class Login
             {
                 var incorrectContent = response.Content.Replace("\n", string.Empty);
                 var content = JsonSerializer.Deserialize<NameServiceResponse[]>(incorrectContent);
-                for (int i = 0; i < puuids.Length; i++)
-                {
-                    names[i] = content[i].GameName + "#" + content[i].TagLine;
-                }
+                names = MatchNames(puuids, content);
+                for (var i = 0; i < names.Length; i++)
+                    if (names[i] != null) Names[puuids[i]] = (DateTime.UtcNow, names[i]);
                 return names;
             }
             catch (Exception e)
             {
                 Constants.Log.Error("GetNameServiceGetUsernameAsync Failed: {e}", e);
-                return new string[] { "" };
+                return names;
             }
 
         Constants.Log.Error("GetNameServiceGetUsernameAsync Failed: {e}", response.ErrorException);
-        return new string[] { "" };
+        return names;
     }
+
+    public static string[] MatchNames(Guid[] ids, NameServiceResponse[] response)
+    {
+        var byId = response.Where(n => n != null && !string.IsNullOrWhiteSpace(n.GameName)
+            && !string.IsNullOrWhiteSpace(n.TagLine)).DistinctBy(n => n.Subject)
+            .ToDictionary(n => n.Subject, n => n.GameName + "#" + n.TagLine);
+        return ids.Select(id => byId.GetValueOrDefault(id)).ToArray();
+    }
+
+    internal static string CachedName(Guid id) =>
+        Names.TryGetValue(id, out var known) && DateTime.UtcNow - known.At < PlayerDataAge ? known.Name : null;
 
     public static async Task<string> GetNameServiceGetUsernameAsync(Guid puuid)
     {

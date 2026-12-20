@@ -24,6 +24,8 @@ For everyone in your match, and for your party while you're in the lobby:
 - **Skins:** each player's Vandal and Phantom
 - **Names:** tracker.gg links for you, your party and anyone who shows their name. Players who hide their name stay hidden.
 
+With VALORANT closed, click any of your last five synced matches to open its full scoreboard. WAWP saves scores and available Riot IDs for the last synced account in `%LOCALAPPDATA%\WAWP\recent-games.json`. Anyone using the same Windows account can view them. Click a Riot ID to open Tracker in your browser. The scoreboard works offline, and Tracker needs an internet connection.
+
 It works in every game mode, refreshes by itself, and is translated into 15+ languages.
 
 | Lobby | Agent select: your team's picks and your starting side | Settings |

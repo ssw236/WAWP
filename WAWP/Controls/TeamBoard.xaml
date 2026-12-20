@@ -19,9 +19,9 @@
 			</Style.Triggers>
 		</Style>
 	</UserControl.Style>
-	<Border Padding="6,0,6,6" Style="{StaticResource Glass}">
+	<Border Padding="6,0,6,3" Style="{StaticResource Glass}">
 		<StackPanel>
-			<DockPanel Height="42" Margin="12,1,12,0">
+			<DockPanel Height="28" Margin="12,1,12,0">
 				<!-- The team's average rank. Hidden when nobody on it is ranked. -->
 				<StackPanel x:Name="AverageRank" DockPanel.Dock="Right" Orientation="Horizontal" Background="Transparent"
 				            ToolTip="{Binding Average.Tooltip, ElementName=Self}">
@@ -45,7 +45,7 @@
 				           Foreground="{Binding Accent, ElementName=Self}" Text="{Binding Title, ElementName=Self}" />
 			</DockPanel>
 			<Border BorderBrush="{StaticResource Line}" BorderThickness="0,1,0,0">
-				<Grid x:Name="Header" Height="30" TextElement.FontSize="12.5">
+				<Grid x:Name="Header" Height="21" TextElement.FontSize="12.5">
 					<Grid.ColumnDefinitions>
 						<ColumnDefinition Width="{StaticResource Col.Agent}" />
 						<ColumnDefinition Width="*" />

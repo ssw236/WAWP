@@ -60,7 +60,7 @@
 		</Border.Style>
 		<Grid>
 			<!-- Players who queued together share a colour down the left edge of their cards. -->
-			<Border Width="5" HorizontalAlignment="Left" Panel.ZIndex="2" CornerRadius="11,0,0,11" IsHitTestVisible="False"
+			<Border x:Name="PartyStripe" Width="5" HorizontalAlignment="Left" Panel.ZIndex="2" CornerRadius="11,0,0,11" IsHitTestVisible="False"
 			        Background="{Binding Player.PlayerUiData.PartyColour, ElementName=Self}" />
 			<!-- Their card's art, faint, fading out to the right. -->
 			<Border Width="420" HorizontalAlignment="Left" CornerRadius="11,0,0,11" Opacity="0.35">
@@ -209,20 +209,6 @@
 						        Background="{StaticResource Accent}"
 						        Visibility="{Binding Player.PlayerUiData.IsYou, ElementName=Self, Converter={StaticResource ShownIfTrue}, FallbackValue=Collapsed}">
 							<TextBlock FontSize="10.5" FontWeight="Bold" Foreground="{StaticResource OnColour}" Text="You" />
-						</Border>
-						<!-- Queued together: "Duo", "Trio", "4-stack" or "5-stack", in the party's colour. -->
-						<Border x:Name="Party" Margin="0,0,8,0" Padding="6,1,6,2" VerticalAlignment="Center" CornerRadius="4"
-						        Background="{Binding Player.PlayerUiData.PartyColour, ElementName=Self}" ToolTip="Queued together">
-							<Border.Style>
-								<Style TargetType="Border">
-									<Style.Triggers>
-										<DataTrigger Binding="{Binding Player.PlayerUiData.PartyLabel, ElementName=Self}" Value="{x:Null}">
-											<Setter Property="Visibility" Value="Collapsed" />
-										</DataTrigger>
-									</Style.Triggers>
-								</Style>
-							</Border.Style>
-							<TextBlock FontSize="11" FontWeight="Bold" Foreground="#14161D" Text="{Binding Player.PlayerUiData.PartyLabel, ElementName=Self}" />
 						</Border>
 						<TextBlock VerticalAlignment="Center" FontSize="11.5" Foreground="{StaticResource Text3}" ToolTip="Account level">
 							<Run Text="lvl" />

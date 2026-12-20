@@ -74,6 +74,15 @@ public partial class HomeViewModel : ObservableObject
     private bool? _matchOk;
 
     [ObservableProperty]
+    private SavedGame _selectedGame;
+
+    [RelayCommand]
+    private void OpenGame(SavedGame game) => SelectedGame = game;
+
+    [RelayCommand]
+    private void CloseGame() => SelectedGame = null;
+
+    [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasSavedGames))]
     private OfflineHistory _savedGames;
     public bool HasSavedGames => SavedGames != null;
@@ -240,6 +249,7 @@ public partial class HomeViewModel : ObservableObject
             PlayerList = null;
             return;
         }
+        SelectedGame = null;
         SavedGames = null;
         Preview = null;
         Maps = null;

@@ -57,19 +57,13 @@
 			</Image.CacheMode>
 		</Image>
 
-		<!-- The page scrolls when it's taller than the window, rather than shrinking its text:
-		     the rows are sized to read, and a player's details open under their row. -->
-		<ScrollViewer x:Name="Scroller" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
-		              Focusable="False">
-		<!-- The whole page is laid out to the window's width and scaled as one when the window is
-		     narrower than that allows (Helpers/BoardFit), so the banner and the tables' columns
-		     always line up. -->
+		<!-- Keep both teams visible together, including on short displays. -->
 		<Viewbox x:Name="Board" Margin="14,12,14,12" MaxWidth="2300" VerticalAlignment="Top" h:BoardFit.Enabled="True">
 			<StackPanel Width="1500">
 				<!-- Banner, one line: the map's name large, then coloured chips for the mode, the
 				     server and (in agent select) the side you start on, and WAWP's buttons on the
 				     right, over the map's picture. -->
-				<Grid x:Name="Banner" Height="80">
+				<Grid x:Name="Banner" Height="62">
 					<Border Style="{StaticResource Glass}" />
 					<Border Width="1050" Margin="1" HorizontalAlignment="Right" CornerRadius="11" Opacity="0.75">
 						<Border.Background>
@@ -232,7 +226,7 @@
 
 				<!-- Agent select, laid out the way the game lays it out: your team down the left, each
 				     with the agent they've picked, and the side you start on large on the right. -->
-				<Grid x:Name="PickBoard" Margin="0,10,0,0"
+				<Grid x:Name="PickBoard" Margin="0,6,0,0"
 				      Visibility="{Binding IsAgentSelect, Converter={StaticResource BooleanToVisibilityConverter}}">
 					<Grid.ColumnDefinitions>
 						<ColumnDefinition Width="990" />
@@ -334,10 +328,10 @@
 				</Grid>
 
 				<!-- In the match: your team's table, then the other team's. -->
-				<controls:TeamBoard x:Name="LeftBoard" Margin="0,10,0,0" Title="{Binding LeftTitle}"
+				<controls:TeamBoard x:Name="LeftBoard" Margin="0,6,0,0" Title="{Binding LeftTitle}"
 				                    Accent="{StaticResource Accent}" Average="{Binding LeftAverage}"
 				                    Players="{Binding LeftPlayerList}" Style="{StaticResource MatchOnly}" />
-				<controls:TeamBoard x:Name="RightBoard" Margin="0,10,0,0" Title="{Binding RightTitle}"
+				<controls:TeamBoard x:Name="RightBoard" Margin="0,6,0,0" Title="{Binding RightTitle}"
 				                    Accent="{StaticResource Danger}" Average="{Binding RightAverage}"
 				                    Players="{Binding RightPlayerList}" Style="{StaticResource MatchOnly}" />
 
@@ -396,7 +390,7 @@
 				</StackPanel>
 			</StackPanel>
 		</Viewbox>
-		</ScrollViewer>
+
 
 		<controls:OverlayControl Style="{StaticResource VisibleAnimation}"
 		                         Overlay="{Binding Overlay}"

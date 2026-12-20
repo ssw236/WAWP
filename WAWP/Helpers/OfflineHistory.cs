@@ -9,15 +9,37 @@ using System.Windows.Media;
 
 namespace WAWP.Helpers;
 
-// Only the local player's display data. Never persist a Riot response or other players.
+// Save scoreboard fields and visible Riot IDs, never authentication data or raw responses.
 public sealed record SavedGame(DateTimeOffset Played, string Mode, Guid MapId, string Map,
     Guid AgentId, string Agent, string Result, string Score, string Kda, string Acs, string Headshots, string Rr)
 {
+    public List<SavedPlayer> Players { get; init; } = new();
+    public bool SameGame(SavedGame other) =>
+        (this with { Players = other.Players }) == other && Players.SequenceEqual(other.Players);
+
     [JsonIgnore] public string RrLabel => Rr == null ? "" : Rr + " RR";
     [JsonIgnore] public string Date => Played.ToLocalTime().ToString("MMM d · h:mm tt");
     [JsonIgnore] public string Colour => Result switch { "Win" => "#2FD0A0", "Loss" => "#FF727B", _ => "#B6BDCF" };
     [JsonIgnore] public ImageSource Portrait => RecentMatches.AgentIcon(AgentId);
     [JsonIgnore] public Uri Artwork => OfflineHistory.Artwork(MapId);
+}
+
+public sealed record SavedPlayer(Guid AgentId, string Agent, bool You, string Team, int Tier,
+    int Kills, int Deaths, int Assists, int Score, int Rounds, int Damage, int Head, int Hits)
+{
+    public string RiotId { get; init; }
+    public string MatchPlayerKey { get; init; }
+    public static string KeyFor(string matchId, Guid player) =>
+        Convert.ToHexString(SHA256.HashData(System.Text.Encoding.UTF8.GetBytes($"{matchId}/{player}")));
+    [JsonIgnore] public Uri Tracker => RiotId?.Contains('#') == true ? LiveMatch.TrackerProfile(RiotId) : null;
+    [JsonIgnore] public string DisplayName => Tracker != null ? RiotId : Agent;
+    [JsonIgnore] public ImageSource Portrait => RecentMatches.AgentIcon(AgentId);
+    [JsonIgnore] public Uri RankIcon => Tier > 2 ? LiveMatch.RankImage(Tier) : null;
+    [JsonIgnore] public string Rank => Tier > 2 ? LiveMatch.RankName(Tier) : "—";
+    [JsonIgnore] public string Kd => (Kills / (double)Math.Max(1, Deaths)).ToString("0.00");
+    [JsonIgnore] public string Acs => Rounds > 0 ? (Score / Rounds).ToString() : "—";
+    [JsonIgnore] public string Adr => Rounds > 0 ? (Damage / Rounds).ToString() : "—";
+    [JsonIgnore] public string Hs => Hits > 0 ? $"{100 * Head / Hits}%" : "—";
 }
 
 public sealed record OfflineHistory(string Owner, DateTimeOffset Saved, List<SavedGame> Games)
@@ -41,7 +63,7 @@ public sealed record OfflineHistory(string Owner, DateTimeOffset Saved, List<Sav
         {
             if (!File.Exists(FileName)) return null;
             var data = JsonSerializer.Deserialize<OfflineHistory>(File.ReadAllText(FileName));
-            return data?.Games is { Count: > 0 and <= 5 } && data.Games.All(g => g != null)
+            return data?.Games is { Count: > 0 and <= 5 } && data.Games.All(g => g?.Players != null && g.Players.All(p => p != null))
                 && (Constants.Ppuuid == Guid.Empty || data.Owner == Key(Constants.Ppuuid)) ? data : null;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
@@ -57,7 +79,8 @@ public sealed record OfflineHistory(string Owner, DateTimeOffset Saved, List<Sav
         {
             if (player == Guid.Empty || player != Constants.Ppuuid || games.Count == 0) return;
             var old = Read();
-            if (old != null && (old.Saved > fetched || old.Games.SequenceEqual(games))) return;
+            if (old != null && (old.Saved > fetched || old.Games.Count == games.Count && old.Games.Zip(games).All(pair =>
+                pair.First.SameGame(pair.Second)))) return;
             var data = new OfflineHistory(Key(player), fetched, games);
             File.WriteAllText(FileName + ".tmp", JsonSerializer.Serialize(data));
             File.Move(FileName + ".tmp", FileName, true);

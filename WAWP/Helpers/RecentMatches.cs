@@ -41,7 +41,11 @@ public static class RecentMatches
         int Headshots,
         int Bodyshots,
         int Legshots,
-        int Level
+        int Level,
+        int Tier,
+        int Damage,
+        bool Hidden,
+        string RiotId
     );
 
     private sealed record TeamLine(bool Won, int RoundsWon);
@@ -115,6 +119,7 @@ public static class RecentMatches
             if (history is not { Count: > 0 }) return;
             var fetched = DateTimeOffset.UtcNow;
             var games = new List<SavedGame>();
+            var previous = OfflineHistory.Read();
             foreach (var entry in history)
             {
                 if (id != Constants.Ppuuid) return;
@@ -130,8 +135,12 @@ public static class RecentMatches
                     "spikerush" => "Spike Rush", "newmap" => "New Map", "onefa" => "Replication",
                     null or "" => "Custom", var queue => CultureInfo.InvariantCulture.TextInfo.ToTitleCase(queue)
                 };
+                var existing = previous?.Games.FirstOrDefault(g => g.Played == game.Start && g.MapId == map && g.AgentId == me.Agent);
                 games.Add(new SavedGame(game.Start, mode, map, row.Map, me.Agent, row.AgentName,
-                    row.Result, row.Score, row.Kda, row.Acs, row.Headshots, row.Rr));
+                    row.Result, row.Score, row.Kda, row.Acs, row.Headshots, row.Rr ?? existing?.Rr)
+                {
+                    Players = await ScoreboardAsync(game, id, existing).ConfigureAwait(false)
+                });
             }
             if (games.Count == history.Count || OfflineHistory.Read() == null)
                 OfflineHistory.Save(id, games.OrderByDescending(g => g.Played).ToList(), fetched);
@@ -140,6 +149,44 @@ public static class RecentMatches
         {
             Constants.Log.Warning("Could not save recent games: {Message}", ex.Message);
         }
+    }
+
+    private static async Task<List<SavedPlayer>> ScoreboardAsync(MatchSummary game, Guid you, SavedGame previous)
+    {
+        var names = game.Players.Where(pair => !pair.Value.Hidden || pair.Key == you)
+            .ToDictionary(pair => pair.Key, pair => pair.Value.RiotId ?? CachedName(pair.Key));
+        // Only reuse an ID for this exact match and player, and never for a hidden row.
+        if (previous != null)
+        {
+            foreach (var key in names.Keys.ToList())
+            {
+                var savedKey = SavedPlayer.KeyFor(game.MatchId, key);
+                names[key] ??= previous.Players.FirstOrDefault(p => p.MatchPlayerKey == savedKey)?.RiotId;
+            }
+        }
+        var missing = names.Where(pair => string.IsNullOrWhiteSpace(pair.Value)).Select(pair => pair.Key).ToArray();
+        if (missing.Length > 0)
+        {
+            var found = await GetNameServiceGetUsernamesAsync(missing).ConfigureAwait(false);
+            foreach (var (key, name) in missing.Zip(found))
+                names[key] = name;
+        }
+        var team = game.Players[you].TeamId;
+        var solo = game.Players.Values.Select(p => p.TeamId).Distinct().Count() != 2;
+        return game.Players.Select(entry =>
+        {
+            var p = entry.Value;
+            var side = solo ? "All players" : p.TeamId == team ? "Your team" : "Opponents";
+            return new SavedPlayer(p.Agent, _agents.GetValueOrDefault(p.Agent) ?? "Unknown agent",
+                entry.Key == you, side, p.Tier, p.Kills, p.Deaths, p.Assists, p.Score,
+                p.Rounds, p.Damage, p.Headshots, p.Headshots + p.Bodyshots + p.Legshots)
+            {
+                RiotId = names.GetValueOrDefault(entry.Key),
+                MatchPlayerKey = SavedPlayer.KeyFor(game.MatchId, entry.Key)
+            };
+        }).OrderByDescending(p => p.Team == "Your team")
+          .ThenByDescending(p => p.Score / (double)Math.Max(1, p.Rounds))
+          .ThenByDescending(p => p.Kills).ToList();
     }
 
     // A player's latest finished match in any mode, for telling who queued together and for
@@ -337,7 +384,7 @@ public static class RecentMatches
             ? v.EnumerateArray()
             : Enumerable.Empty<JsonElement>();
 
-    // Keeps only what the cards and party grouping need. Names are never read.
+    // Parse match totals once for the cards and offline scoreboard.
     private static MatchSummary ParseSummary(string matchId, string json)
     {
         using var doc = JsonDocument.Parse(json);
@@ -350,7 +397,7 @@ public static class RecentMatches
                 ? s.GetInt64()
                 : 0;
 
-        var shots = new Dictionary<Guid, (int Head, int Body, int Leg)>();
+        var shots = new Dictionary<Guid, (int Head, int Body, int Leg, int Damage)>();
         foreach (var round in Items(root, "roundResults"))
         foreach (var stats in Items(round, "playerStats"))
         {
@@ -360,7 +407,8 @@ public static class RecentMatches
                 total = (
                     total.Head + Int(hit, "headshots"),
                     total.Body + Int(hit, "bodyshots"),
-                    total.Leg + Int(hit, "legshots")
+                    total.Leg + Int(hit, "legshots"),
+                    total.Damage + Int(hit, "damage")
                 );
             shots[subject] = total;
         }
@@ -385,7 +433,11 @@ public static class RecentMatches
                 hits.Head,
                 hits.Body,
                 hits.Leg,
-                Int(p, "accountLevel")
+                Int(p, "accountLevel"),
+                Int(p, "competitiveTier"),
+                hits.Damage,
+                p.TryGetProperty("incognito", out var hidden) && hidden.ValueKind == JsonValueKind.True,
+                Str(p, "gameName") is { Length: > 0 } name && Str(p, "tagLine") is { Length: > 0 } tag ? name + "#" + tag : null
             );
         }
 

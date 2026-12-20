@@ -23,7 +23,10 @@
 			<i:InvokeCommandAction Command="{Binding StopPassiveLoadAsyncCommand}" />
 		</i:EventTrigger>
 	</i:Interaction.Triggers>
-	<UserControl.Resources>
+	<UserControl.InputBindings>
+        <KeyBinding Key="Escape" Command="{Binding CloseGameCommand}"/>
+    </UserControl.InputBindings>
+    <UserControl.Resources>
 		<!-- One of the three things WAWP needs before it can show a match: a dot, green when it's
 		     there and red when it isn't, and its name. -->
 		<Style x:Key="StatusDot" TargetType="Ellipse">
@@ -62,6 +65,7 @@
 		<!-- Laid out to the window's width and scaled when it's narrower than that allows, like the
 		     match view: see Helpers/BoardFit. -->
 		<Viewbox x:Name="Board" Margin="14,12,14,12" MaxWidth="2300" VerticalAlignment="Top" h:BoardFit.Enabled="True">
+            <Viewbox.Style><Style TargetType="Viewbox"><Setter Property="Visibility" Value="Collapsed"/><Style.Triggers><DataTrigger Binding="{Binding SelectedGame}" Value="{x:Null}"><Setter Property="Visibility" Value="Visible"/></DataTrigger></Style.Triggers></Style></Viewbox.Style>
 			<StackPanel Width="1500">
 				<!-- Banner: what's connected and WAWP's buttons along the top, "Lobby" below. -->
 				<Grid x:Name="Banner" Height="104">
@@ -178,7 +182,20 @@
                         </ItemsControl.ItemsPanel>
                         <ItemsControl.ItemTemplate>
                             <DataTemplate>
-                                <Border Margin="7,0" Background="{StaticResource SurfaceSolid}" CornerRadius="14">
+                                <Button Margin="7,0" Foreground="{StaticResource Text}" FontFamily="{StaticResource Ui}" Cursor="Hand" ToolTip="View scoreboard" CommandParameter="{Binding}"
+                                    Command="{Binding DataContext.OpenGameCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}">
+                                <Button.Template>
+                                    <ControlTemplate TargetType="Button">
+                                        <Border x:Name="Tile" BorderThickness="2" BorderBrush="Transparent" CornerRadius="16">
+                                            <ContentPresenter/>
+                                        </Border>
+                                        <ControlTemplate.Triggers>
+                                            <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Tile" Property="BorderBrush" Value="{StaticResource Accent}"/></Trigger>
+                                            <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Tile" Property="BorderBrush" Value="{StaticResource Accent}"/></Trigger>
+                                        </ControlTemplate.Triggers>
+                                    </ControlTemplate>
+                                </Button.Template>
+                                <Border Background="{StaticResource SurfaceSolid}" CornerRadius="14">
                                     <StackPanel>
                                         <Grid Height="146">
                                             <Border CornerRadius="14,14,0,0">
@@ -219,10 +236,11 @@
                                         </StackPanel>
                                     </StackPanel>
                                 </Border>
+                                </Button>
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
-                    <TextBlock Margin="8,18,0,0" Style="{StaticResource Quiet}" FontSize="16" Text="Showing the last account synced on this PC. Open VALORANT to refresh."/>
+                    <TextBlock Margin="8,18,0,0" Style="{StaticResource Quiet}" FontSize="16" Text="Select a match to see the scoreboard. Showing the last account synced on this PC."/>
                 </StackPanel>
 
                 <!-- Before there's a party to show: what WAWP is waiting for. -->
@@ -274,5 +292,14 @@
 				</Border>
 			</StackPanel>
 		</Viewbox>
-	</Grid>
+        <c:SavedScoreboard x:Name="Scoreboard">
+            <c:SavedScoreboard.Style>
+                <Style TargetType="c:SavedScoreboard">
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding SelectedGame}" Value="{x:Null}"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </c:SavedScoreboard.Style>
+        </c:SavedScoreboard>
+    </Grid>
 </UserControl>
