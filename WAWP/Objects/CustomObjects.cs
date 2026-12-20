@@ -353,9 +353,17 @@ public class ValNameImage
         );
 }
 
+public sealed record MatchScore(int Ours, int Theirs)
+{
+    public string Total => Ours + Theirs == 1 ? "1 round" : $"{Ours + Theirs} rounds";
+}
+
 [INotifyPropertyChanged]
 public partial class MatchDetails
 {
+    [ObservableProperty]
+    private MatchScore _score;
+
     [ObservableProperty]
     private string _gameMode;
 

@@ -41,8 +41,22 @@
 					<TextBlock Style="{StaticResource Body}" FontSize="15" FontWeight="SemiBold"
 					           Text="{Binding Average.Name, ElementName=Self}" />
 				</StackPanel>
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
 				<TextBlock x:Name="TitleText" Style="{StaticResource Body}" FontSize="17" FontWeight="Bold"
 				           Foreground="{Binding Accent, ElementName=Self}" Text="{Binding Title, ElementName=Self}" />
+                    <Border CornerRadius="5" Background="#20FFFFFF" Padding="7,0" Margin="9,0,0,0" ToolTip="Rounds won">
+                        <Border.Style>
+                            <Style TargetType="Border">
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding Rounds, ElementName=Self}" Value="{x:Null}">
+                                        <Setter Property="Visibility" Value="Collapsed"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Border.Style>
+                        <TextBlock x:Name="RoundsWon" FontSize="16" FontWeight="Bold" Foreground="{Binding Accent, ElementName=Self}" Text="{Binding Rounds, ElementName=Self}"/>
+                    </Border>
+                </StackPanel>
 			</DockPanel>
 			<Border BorderBrush="{StaticResource Line}" BorderThickness="0,1,0,0">
 				<Grid x:Name="Header" Height="21" TextElement.FontSize="12.5">

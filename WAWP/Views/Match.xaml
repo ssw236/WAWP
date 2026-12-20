@@ -180,7 +180,23 @@
 									<TextBlock x:Name="ServerName" VerticalAlignment="Center" FontFamily="{StaticResource Ui}" FontSize="14.5"
 									           FontWeight="SemiBold" Foreground="#BDF2E2" Text="{Binding Path=Match.Server}" />
 								</Border>
-								<!-- The side your team starts on, shown during agent select only. -->
+								<Border x:Name="MatchScore" Background="#BB10131B" CornerRadius="8" Height="34" Padding="12,0" ToolTip="Your team – Enemy team">
+                                    <Border.Style>
+                                        <Style TargetType="Border">
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding Match.Score, FallbackValue={x:Null}}" Value="{x:Null}"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </Border.Style>
+                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center" TextElement.FontFamily="{StaticResource Ui}" TextElement.FontSize="19" TextElement.FontWeight="Bold">
+                                        <TextBlock Text="{Binding Match.Score.Ours}" Foreground="{StaticResource Accent}"/>
+                                        <TextBlock Text="–" Margin="7,0" Foreground="{StaticResource Text2}"/>
+                                        <TextBlock Text="{Binding Match.Score.Theirs}" Foreground="{StaticResource Danger}"/>
+                                        <Border Margin="12,5" Width="1" Background="{StaticResource GlassEdge}"/>
+                                        <TextBlock x:Name="TotalRounds" Text="{Binding Match.Score.Total}" Foreground="{StaticResource Text2}" FontSize="14" VerticalAlignment="Center"/>
+                                    </StackPanel>
+                                </Border>
+                                <!-- The side your team starts on, shown during agent select only. -->
 								<Border x:Name="Side" Height="32" Padding="12,0" CornerRadius="8" BorderThickness="1"
 								        ToolTip="The side your team starts on.">
 									<Border.Style>
@@ -328,10 +344,10 @@
 				</Grid>
 
 				<!-- In the match: your team's table, then the other team's. -->
-				<controls:TeamBoard x:Name="LeftBoard" Margin="0,6,0,0" Title="{Binding LeftTitle}"
+				<controls:TeamBoard x:Name="LeftBoard" Margin="0,6,0,0" Title="{Binding LeftTitle}" Rounds="{Binding Match.Score.Ours, FallbackValue={x:Null}}"
 				                    Accent="{StaticResource Accent}" Average="{Binding LeftAverage}"
 				                    Players="{Binding LeftPlayerList}" Style="{StaticResource MatchOnly}" />
-				<controls:TeamBoard x:Name="RightBoard" Margin="0,6,0,0" Title="{Binding RightTitle}"
+				<controls:TeamBoard x:Name="RightBoard" Margin="0,6,0,0" Title="{Binding RightTitle}" Rounds="{Binding Match.Score.Theirs, FallbackValue={x:Null}}"
 				                    Accent="{StaticResource Danger}" Average="{Binding RightAverage}"
 				                    Players="{Binding RightPlayerList}" Style="{StaticResource MatchOnly}" />
 

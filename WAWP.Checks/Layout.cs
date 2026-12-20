@@ -846,6 +846,16 @@ public static class Layout
     {
         var left = (TeamBoard)view.FindName("LeftBoard");
         var right = (TeamBoard)view.FindName("RightBoard");
+        var score = (FrameworkElement)view.FindName("MatchScore");
+        if (variant == Variant.InMatch)
+        {
+            Program.Check($"{name}: scores appear beside both teams and total in banner",
+                left.FindName("RoundsWon") is TextBlock { Text: "8", ActualWidth: > 0 }
+                && right.FindName("RoundsWon") is TextBlock { Text: "5", ActualWidth: > 0 }
+                && view.FindName("TotalRounds") is TextBlock { Text: "13 rounds", ActualWidth: > 0 }
+                && score.ActualWidth > 0);
+        }
+        else Program.Check($"{name}: no invented score", score.Visibility == Visibility.Collapsed);
         bool Shows(TeamBoard board, string title) =>
             board is { ActualHeight: > 0 }
             && board.Title == title
@@ -1001,6 +1011,7 @@ public static class Layout
             BadgeLegend = PlayerHints.Legend(left.Concat(right)),
             Match = new MatchDetails
             {
+                Score = variant == Variant.InMatch ? new MatchScore(8, 5) : null,
                 GameMode = variant switch
                 {
                     Variant.AgentSelect => mode,

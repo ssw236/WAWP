@@ -20,6 +20,15 @@ public partial class TeamBoard : UserControl
         new PropertyMetadata("")
     );
 
+    public static readonly DependencyProperty RoundsProperty = DependencyProperty.Register(
+        nameof(Rounds), typeof(int?), typeof(TeamBoard), new PropertyMetadata(null));
+
+    public int? Rounds
+    {
+        get => (int?)GetValue(RoundsProperty);
+        set => SetValue(RoundsProperty, value);
+    }
+
     public static readonly DependencyProperty AccentProperty = DependencyProperty.Register(
         nameof(Accent),
         typeof(Brush),

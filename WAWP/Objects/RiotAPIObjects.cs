@@ -844,6 +844,12 @@ public class Presence
 // whichever layout is present.
 public class MatchPresenceData
 {
+    [JsonPropertyName("matchScoreAllyTeam")]
+    public int? MatchScoreAllyTeam { get; set; }
+
+    [JsonPropertyName("matchScoreEnemyTeam")]
+    public int? MatchScoreEnemyTeam { get; set; }
+
     [JsonPropertyName("sessionLoopState")]
     public string SessionLoopState { get; set; }
 
@@ -922,11 +928,30 @@ public class PresencesPrivate
     [JsonPropertyName("partyOwnerMatchCurrentTeam")]
     public string PartyOwnerMatchCurrentTeam { get; set; }
 
+    [JsonPropertyName("matchScoreAllyTeam")]
+    public int? MatchScoreAllyTeam { get; set; }
+
+    [JsonPropertyName("matchScoreEnemyTeam")]
+    public int? MatchScoreEnemyTeam { get; set; }
+
+    [JsonIgnore]
+    public MatchScore EffectiveScore
+    {
+        get
+        {
+            static MatchScore Pair(int? ours, int? theirs) =>
+                ours is >= 0 && theirs is >= 0 ? new MatchScore(ours.Value, theirs.Value) : null;
+            return Pair(MatchPresenceData?.MatchScoreAllyTeam, MatchPresenceData?.MatchScoreEnemyTeam)
+                ?? Pair(MatchScoreAllyTeam, MatchScoreEnemyTeam)
+                ?? Pair(PartyOwnerMatchScoreAllyTeam, PartyOwnerMatchScoreEnemyTeam);
+        }
+    }
+
     [JsonPropertyName("partyOwnerMatchScoreAllyTeam")]
-    public int PartyOwnerMatchScoreAllyTeam { get; set; }
+    public int? PartyOwnerMatchScoreAllyTeam { get; set; }
 
     [JsonPropertyName("partyOwnerMatchScoreEnemyTeam")]
-    public int PartyOwnerMatchScoreEnemyTeam { get; set; }
+    public int? PartyOwnerMatchScoreEnemyTeam { get; set; }
 
     [JsonPropertyName("partyOwnerProvisioningFlow")]
     public string PartyOwnerProvisioningFlow { get; set; }

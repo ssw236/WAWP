@@ -392,6 +392,15 @@ public static class Program
     // client on this PC, for going back to the menus.
     private static void FollowingTheMatch()
     {
+        static MatchScore Score(string json) =>
+            System.Text.Json.JsonSerializer.Deserialize<PresencesPrivate>(json).EffectiveScore;
+        Check("a missing score is different from a new match",
+            Score("{}") == null && Score("""{"partyOwnerMatchScoreAllyTeam":4}""") == null &&
+            Score("""{"partyOwnerMatchScoreAllyTeam":0,"partyOwnerMatchScoreEnemyTeam":0}""") == new MatchScore(0, 0));
+        Check("the local player's score takes priority and counts overtime",
+            Score("""{"partyOwnerMatchScoreAllyTeam":0,"partyOwnerMatchScoreEnemyTeam":0,"matchPresenceData":{"matchScoreAllyTeam":14,"matchScoreEnemyTeam":12}}""")
+            is { Ours: 14, Theirs: 12, Total: "26 rounds" });
+
         Check(
             "where the game is, from the Riot client's own state",
             LiveMatch.StateOf("PREGAME") == LiveMatch.GameState.AgentSelect

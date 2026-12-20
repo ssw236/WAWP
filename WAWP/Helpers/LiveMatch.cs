@@ -397,7 +397,7 @@ public class LiveMatch
 
     // Where you are in the game, from the Riot client running on this PC: it asks Riot's
     // servers nothing, so a match can be watched for its end as often as needed.
-    public static async Task<GameState> GetLocalGameStateAsync()
+    public static async Task<GameState> GetLocalGameStateAsync(MatchDetails match = null)
     {
         try
         {
@@ -410,7 +410,10 @@ public class LiveMatch
             var content = JsonSerializer.Deserialize<PresencesPrivate>(
                 Encoding.UTF8.GetString(Convert.FromBase64String(mine.Private))
             );
-            return StateOf(content?.EffectiveSessionLoopState);
+            var state = StateOf(content?.EffectiveSessionLoopState);
+            if (match != null && state == GameState.InGame && content.EffectiveScore is { } score)
+                match.Score = score;
+            return state;
         }
         catch (Exception e)
         {
@@ -1624,7 +1627,7 @@ public class LiveMatch
             RemoteCertificateValidationCallback = (sender, certificate, chain, sslPolicyErrors) =>
                 true
         };
-        var client = new RestClient(
+        using var client = new RestClient(
             options,
             configureSerialization: serializer =>
                 serializer.UseSystemTextJson(
@@ -1686,6 +1689,9 @@ public class LiveMatch
 
             if (puuid != Constants.Ppuuid)
                 return playerUiData;
+
+            if (!InAgentSelect && StateOf(content.EffectiveSessionLoopState) == GameState.InGame)
+                MatchInfo.Score = content.EffectiveScore;
 
             // In agent select your presence often has no map yet; agent select's own data has
             // it, and is shown once everyone has loaded (LiveMatchOutputAsync).

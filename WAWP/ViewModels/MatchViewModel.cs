@@ -181,16 +181,31 @@ public partial class MatchViewModel : ObservableObject
         if (CountdownTime <= 0)
         {
             CountdownTime = _resettime;
-            // Agent select is watched live above. A match that's shown only needs watching for
-            // its end: nothing about it changes while it's played.
+            // Check for match transitions separately from the local score updates.
             if (_waitingAfterDodge || CurrentPlayers().Count == 0 || EnemiesMissing())
                 await GetMatchInfoAsync().ConfigureAwait(false);
             else if (!LiveMatch.InAgentSelect)
                 await WatchForEndAsync().ConfigureAwait(false);
         }
+        else if (CountdownTime % 3 == 0 && InGameShown() && CanShowScore && !_readingScore)
+        {
+            _readingScore = true;
+            try
+            {
+                await LiveMatch.GetLocalGameStateAsync(Match);
+            }
+            finally
+            {
+                _readingScore = false;
+            }
+        }
 
         CountdownTime--;
     }
+
+    private bool _readingScore;
+    private bool CanShowScore => LeftTitle == "Your team" && RightPlayerList?.Count > 0
+        && _queueId is not ("deathmatch" or "hurm" or "ggteam" or "snowball");
 
     // How often a match that's being played is watched for its end. It's asked of the Riot client
     // on this PC, not Riot's servers: nothing is loaded again while the match is played. Only if
@@ -211,7 +226,7 @@ public partial class MatchViewModel : ObservableObject
     {
         if (_loading)
             return;
-        var state = await LiveMatch.GetLocalGameStateAsync().ConfigureAwait(false);
+        var state = await LiveMatch.GetLocalGameStateAsync(CanShowScore ? Match : null).ConfigureAwait(false);
         _menuChecks = state == LiveMatch.GameState.Menus ? _menuChecks + 1 : 0;
         switch (state)
         {
@@ -423,6 +438,7 @@ public partial class MatchViewModel : ObservableObject
                 LeftAverage = PlayerHints.AverageRank(LeftPlayerList.Select(CurrentTier));
                 RightAverage = PlayerHints.AverageRank(RightPlayerList.Select(CurrentTier));
 
+                if (!CanShowScore || LiveMatch.InAgentSelect) newLiveMatch.MatchInfo.Score = null;
                 if (newLiveMatch.MatchInfo != null)
                     Match = newLiveMatch.MatchInfo;
 
