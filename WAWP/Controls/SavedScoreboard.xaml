@@ -10,10 +10,74 @@
             <Setter Property="HorizontalAlignment" Value="Center"/>
             <Setter Property="FontSize" Value="17"/>
         </Style>
+        <DataTemplate x:Key="PlayerRow">
+                <Border Height="47" Margin="0,1" CornerRadius="6" Padding="12,0,16,0" BorderThickness="4,0,0,0">
+                    <Border.Style>
+                        <Style TargetType="Border">
+                            <Setter Property="Background" Value="{StaticResource SurfaceSolid}"/>
+                            <Setter Property="BorderBrush" Value="{StaticResource Accent}"/>
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding You}" Value="True"><Setter Property="Background" Value="#FF293354"/></DataTrigger>
+                                <DataTrigger Binding="{Binding Team}" Value="Opponents">
+                                    <Setter Property="BorderBrush" Value="{StaticResource Danger}"/>
+                                    <Setter Property="Background" Value="#FF261E29"/>
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Border.Style>
+                    <Grid>
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="165"/>
+                <ColumnDefinition Width="110"/>
+                <ColumnDefinition Width="76"/>
+                <ColumnDefinition Width="76"/>
+                <ColumnDefinition Width="76"/>
+                <ColumnDefinition Width="95"/>
+                <ColumnDefinition Width="100"/>
+                <ColumnDefinition Width="100"/>
+                <ColumnDefinition Width="110"/></Grid.ColumnDefinitions>
+                        <DockPanel Margin="0,0,12,0">
+                            <Image Width="39" Height="39" Source="{Binding Portrait}" Margin="0,0,12,0"/>
+                            <TextBlock DockPanel.Dock="Right" VerticalAlignment="Center" FontWeight="Bold" Foreground="{StaticResource Accent}" Text="YOU"
+                                       Visibility="{Binding You, Converter={StaticResource BooleanToVisibilityConverter}}"/>
+                            <StackPanel VerticalAlignment="Center">
+                                <Button Click="OpenProfile" HorizontalAlignment="Left" ToolTip="{Binding Tracker}" Cursor="Hand">
+                                    <Button.Style>
+                                        <Style TargetType="Button">
+                                            <Setter Property="Foreground" Value="{StaticResource Text}"/>
+                                            <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Button">
+                                                <TextBlock Text="{Binding DisplayName}" FontSize="17" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Foreground="{TemplateBinding Foreground}"/>
+                                            </ControlTemplate></Setter.Value></Setter>
+                                            <Style.Triggers>
+                                                <Trigger Property="IsMouseOver" Value="True"><Setter Property="Foreground" Value="{StaticResource Accent}"/></Trigger>
+                                                <DataTrigger Binding="{Binding Tracker}" Value="{x:Null}"><Setter Property="IsEnabled" Value="False"/></DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </Button.Style>
+                                </Button>
+                                <TextBlock Foreground="{StaticResource Text2}" FontSize="14"><Run Text="{Binding Agent, Mode=OneWay}"/> · <Run Text="{Binding Team, Mode=OneWay}"/></TextBlock>
+                            </StackPanel>
+                        </DockPanel>
+
+                        <StackPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
+                            <Image Width="25" Height="25" Source="{Binding RankIcon}" Margin="0,0,6,0"/>
+                            <TextBlock Style="{StaticResource Cell}" FontSize="14" Text="{Binding Rank}"/>
+                        </StackPanel>
+                        <TextBlock Grid.Column="2" Style="{StaticResource Cell}" Text="{Binding Acs}" FontWeight="Bold"/>
+                        <TextBlock Grid.Column="3" Style="{StaticResource Cell}" Text="{Binding Kills}" />
+                        <TextBlock Grid.Column="4" Style="{StaticResource Cell}" Text="{Binding Deaths}" />
+                        <TextBlock Grid.Column="5" Style="{StaticResource Cell}" Text="{Binding Assists}" />
+                        <TextBlock Grid.Column="6" Style="{StaticResource Cell}" Text="{Binding Kd}" />
+                        <TextBlock Grid.Column="7" Style="{StaticResource Cell}" Text="{Binding Adr}" />
+                        <TextBlock Grid.Column="8" Style="{StaticResource Cell}" Text="{Binding Hs}" />
+                        <TextBlock Grid.Column="9" Style="{StaticResource Cell}" Text="{Binding Score}" />
+                    </Grid>
+                </Border>
+            </DataTemplate>
     </UserControl.Resources>
     <Viewbox Margin="14,12" VerticalAlignment="Top" MaxWidth="2200">
         <StackPanel Width="1380">
-            <Grid Height="88">
+            <Grid Height="76">
                 <Border CornerRadius="12"><Border.Background><ImageBrush ImageSource="{Binding SelectedGame.Artwork}" Stretch="UniformToFill"/></Border.Background></Border>
                 <Border CornerRadius="12" Background="#C0111320"/>
                 <DockPanel Margin="18,0">
@@ -50,75 +114,56 @@
                 <TextBlock Grid.Column="8" Style="{StaticResource Cell}" Text="HS %"/>
                 <TextBlock Grid.Column="9" Style="{StaticResource Cell}" Text="Score"/>
             </Grid>
-            <ItemsControl x:Name="Results" ItemsSource="{Binding SelectedGame.Players}">
-                <ItemsControl.ItemTemplate>
-                    <DataTemplate>
-                        <Border Height="49" Margin="0,1" CornerRadius="6" Padding="12,0,16,0" BorderThickness="4,0,0,0">
-                            <Border.Style>
-                                <Style TargetType="Border">
-                                    <Setter Property="Background" Value="{StaticResource SurfaceSolid}"/>
-                                    <Setter Property="BorderBrush" Value="{StaticResource Accent}"/>
-                                    <Style.Triggers>
-                                        <DataTrigger Binding="{Binding You}" Value="True"><Setter Property="Background" Value="#FF293354"/></DataTrigger>
-                                        <DataTrigger Binding="{Binding Team}" Value="Opponents">
-                                            <Setter Property="BorderBrush" Value="{StaticResource Danger}"/>
-                                            <Setter Property="Background" Value="#FF261E29"/>
-                                        </DataTrigger>
-                                    </Style.Triggers>
-                                </Style>
-                            </Border.Style>
-                            <Grid>
-                                <Grid.ColumnDefinitions><ColumnDefinition Width="*"/>
-                        <ColumnDefinition Width="165"/>
-                        <ColumnDefinition Width="110"/>
-                        <ColumnDefinition Width="76"/>
-                        <ColumnDefinition Width="76"/>
-                        <ColumnDefinition Width="76"/>
-                        <ColumnDefinition Width="95"/>
-                        <ColumnDefinition Width="100"/>
-                        <ColumnDefinition Width="100"/>
-                        <ColumnDefinition Width="110"/></Grid.ColumnDefinitions>
-                                <DockPanel Margin="0,0,12,0">
-                                    <Image Width="39" Height="39" Source="{Binding Portrait}" Margin="0,0,12,0"/>
-                                    <TextBlock DockPanel.Dock="Right" VerticalAlignment="Center" FontWeight="Bold" Foreground="{StaticResource Accent}" Text="YOU"
-                                               Visibility="{Binding You, Converter={StaticResource BooleanToVisibilityConverter}}"/>
-                                    <StackPanel VerticalAlignment="Center">
-                                        <Button Click="OpenProfile" HorizontalAlignment="Left" ToolTip="{Binding Tracker}" Cursor="Hand">
-                                            <Button.Style>
-                                                <Style TargetType="Button">
-                                                    <Setter Property="Foreground" Value="{StaticResource Text}"/>
-                                                    <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Button">
-                                                        <TextBlock Text="{Binding DisplayName}" FontSize="17" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Foreground="{TemplateBinding Foreground}"/>
-                                                    </ControlTemplate></Setter.Value></Setter>
-                                                    <Style.Triggers>
-                                                        <Trigger Property="IsMouseOver" Value="True"><Setter Property="Foreground" Value="{StaticResource Accent}"/></Trigger>
-                                                        <DataTrigger Binding="{Binding Tracker}" Value="{x:Null}"><Setter Property="IsEnabled" Value="False"/></DataTrigger>
-                                                    </Style.Triggers>
-                                                </Style>
-                                            </Button.Style>
-                                        </Button>
-                                        <TextBlock Foreground="{StaticResource Text2}" FontSize="14"><Run Text="{Binding Agent, Mode=OneWay}"/> · <Run Text="{Binding Team, Mode=OneWay}"/></TextBlock>
+            <ItemsControl x:Name="Results" ItemsSource="{Binding SelectedGame.FirstTeam}" ItemTemplate="{StaticResource PlayerRow}"/>
+            <Border x:Name="RoundDivider" Height="76" Margin="0,5" CornerRadius="7"
+                    Visibility="{Binding SelectedGame.HasTeams, Converter={StaticResource BooleanToVisibilityConverter}, FallbackValue=Collapsed}">
+                <Border.Background>
+                    <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
+                        <GradientStop Color="#203E53" Offset="0"/>
+                        <GradientStop Color="#10141F" Offset="0.2"/>
+                        <GradientStop Color="#10141F" Offset="0.8"/>
+                        <GradientStop Color="#482532" Offset="1"/>
+                    </LinearGradientBrush>
+                </Border.Background>
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="208"/>
+                        <ColumnDefinition/>
+                        <ColumnDefinition Width="208"/>
+                    </Grid.ColumnDefinitions>
+                    <DockPanel Margin="20,0" TextElement.Foreground="#44E2B5">
+                        <TextBlock DockPanel.Dock="Right" Text="{Binding SelectedGame.OurScore}" VerticalAlignment="Center" FontWeight="Bold" FontSize="36"/>
+                        <TextBlock Text="YOUR TEAM" VerticalAlignment="Center" FontSize="16" FontWeight="SemiBold"/>
+                    </DockPanel>
+                    <Viewbox Grid.Column="1" StretchDirection="DownOnly" Margin="0,6">
+                        <ItemsControl x:Name="RoundStrip" ItemsSource="{Binding SelectedGame.Timeline}">
+                            <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <StackPanel Margin="3,0" ToolTip="{Binding Hint}">
+                                        <Border Width="32" Height="30" Background="{Binding Colour}" CornerRadius="5">
+                                            <TextBlock Text="{Binding Result}" FontSize="17" Foreground="#10141F" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                        </Border>
+                                        <TextBlock Text="{Binding Number}" Margin="0,4,0,0" FontSize="14" HorizontalAlignment="Center" Foreground="{StaticResource Text2}"/>
                                     </StackPanel>
-                                </DockPanel>
-
-                                <StackPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
-                                    <Image Width="25" Height="25" Source="{Binding RankIcon}" Margin="0,0,6,0"/>
-                                    <TextBlock Style="{StaticResource Cell}" FontSize="14" Text="{Binding Rank}"/>
-                                </StackPanel>
-                                <TextBlock Grid.Column="2" Style="{StaticResource Cell}" Text="{Binding Acs}" FontWeight="Bold"/>
-                                <TextBlock Grid.Column="3" Style="{StaticResource Cell}" Text="{Binding Kills}" />
-                                <TextBlock Grid.Column="4" Style="{StaticResource Cell}" Text="{Binding Deaths}" />
-                                <TextBlock Grid.Column="5" Style="{StaticResource Cell}" Text="{Binding Assists}" />
-                                <TextBlock Grid.Column="6" Style="{StaticResource Cell}" Text="{Binding Kd}" />
-                                <TextBlock Grid.Column="7" Style="{StaticResource Cell}" Text="{Binding Adr}" />
-                                <TextBlock Grid.Column="8" Style="{StaticResource Cell}" Text="{Binding Hs}" />
-                                <TextBlock Grid.Column="9" Style="{StaticResource Cell}" Text="{Binding Score}" />
-                            </Grid>
-                        </Border>
-                    </DataTemplate>
-                </ItemsControl.ItemTemplate>
-            </ItemsControl>
-            <TextBlock Margin="16,16" FontSize="15" Foreground="{StaticResource Text2}">
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </Viewbox>
+                    <TextBlock Grid.Column="1" HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="{StaticResource Text2}" Text="Round history unavailable">
+                        <TextBlock.Style><Style TargetType="TextBlock">
+                            <Setter Property="Visibility" Value="Collapsed"/>
+                            <Style.Triggers><DataTrigger Binding="{Binding ElementName=RoundStrip, Path=Items.Count}" Value="0"><Setter Property="Visibility" Value="Visible"/></DataTrigger></Style.Triggers>
+                        </Style></TextBlock.Style>
+                    </TextBlock>
+                    <DockPanel Grid.Column="2" Margin="20,0" TextElement.Foreground="#FF7883">
+                        <TextBlock Text="{Binding SelectedGame.TheirScore}" VerticalAlignment="Center" FontWeight="Bold" FontSize="36"/>
+                        <TextBlock Text="OPPONENTS" HorizontalAlignment="Right" VerticalAlignment="Center" FontSize="16" FontWeight="SemiBold"/>
+                    </DockPanel>
+                </Grid>
+            </Border>
+            <ItemsControl ItemsSource="{Binding SelectedGame.SecondTeam}" ItemTemplate="{StaticResource PlayerRow}"/>
+            <TextBlock Margin="16,8" FontSize="15" Foreground="{StaticResource Text2}">
                 <TextBlock.Style><Style TargetType="TextBlock">
                     <Setter Property="Text" Value="Select a Riot ID to open Tracker. Profiles require an internet connection."/>
                     <Style.Triggers>

@@ -247,8 +247,14 @@ public static class Layout
                 new NameServiceResponse { Subject = other, GameName = "Player Two", TagLine = "NA1" }
             });
             Program.Check("name lookups match subjects even when entries are missing", resolved[0] == null && resolved[1] == "Player Two#NA1");
+            var rounds = "WWLLWLWWWLLW" + "LLWWLWWLWW";
+            var teams = new[] { "Blue", "Red" };
+            Program.Check("round results use our team across side changes and overtime",
+                RecentMatches.RoundResults(new[] { "red", "Blue", "", "Red" }, "Red", teams) == "WL–W"
+                && RecentMatches.RoundResults(new[] { "Red" }, "Red", new[] { "Red" }) == "");
             games[0] = games[0] with
             {
+                RoundResults = RecentMatches.RoundResults(rounds.Select(r => r == 'W' ? "Blue" : "Red"), "Blue", teams),
                 Players = Enumerable.Range(0, 10).Select(i => new SavedPlayer(SampleFiles.AgentId(i),
                     SampleFiles.AgentNames[i], i == 0, i < 5 ? "Your team" : "Opponents", 18 - i, 19 - i,
                     14, 7, 4972 - i * 150, 22, 3241, 24, 100)
@@ -276,6 +282,12 @@ public static class Layout
             var rows = Descendants(board).OfType<Button>().Where(b => b.DataContext is SavedPlayer).ToList();
             Program.Check("opening a saved game shows all players without scrolling", board.ActualWidth > 0
                 && rows.Count == 10 && rows.All(b => On(view, b).Bottom <= 650 && b.ActualHeight > 0));
+            var divider = On(view, (FrameworkElement)board.FindName("RoundDivider"));
+            var strip = (ItemsControl)board.FindName("RoundStrip");
+            Program.Check("round divider sits between teams with one result per round",
+                divider.Top >= On(view, rows[4]).Bottom && divider.Bottom <= On(view, rows[5]).Top
+                && strip.Items.Count == 22 && strip.Items.OfType<RoundMark>().Count(r => r.Result == 'W') == 13
+                && saved.Games[0].OurScore == "13" && saved.Games[0].TheirScore == "9");
             Program.Check("saved IDs link to Tracker and hidden names stay unlinked",
                 saved.Games[0].Players[0].Tracker.AbsoluteUri.EndsWith("Player%201%23NA1") && rows.Count(b => b.IsEnabled) == 9);
             Save(output, "offline-scoreboard", host, 1200, 650);

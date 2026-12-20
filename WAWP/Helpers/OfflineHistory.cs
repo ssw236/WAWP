@@ -14,6 +14,15 @@ public sealed record SavedGame(DateTimeOffset Played, string Mode, Guid MapId, s
     Guid AgentId, string Agent, string Result, string Score, string Kda, string Acs, string Headshots, string Rr)
 {
     public List<SavedPlayer> Players { get; init; } = new();
+    public string RoundResults { get; init; } = "";
+    [JsonIgnore] public IEnumerable<SavedPlayer> FirstTeam => Players.Where(p => p.Team != "Opponents");
+    [JsonIgnore] public IEnumerable<SavedPlayer> SecondTeam => Players.Where(p => p.Team == "Opponents");
+    [JsonIgnore] public bool HasTeams => SecondTeam.Any() && FirstTeam.Any();
+    [JsonIgnore] public string OurScore => Score?.Split('-').ElementAtOrDefault(0);
+    [JsonIgnore] public string TheirScore => Score?.Split('-').ElementAtOrDefault(1);
+    [JsonIgnore] public IEnumerable<RoundMark> Timeline =>
+        (RoundResults ?? "").Select((result, i) => new RoundMark(i + 1, result));
+
     public bool SameGame(SavedGame other) =>
         (this with { Players = other.Players }) == other && Players.SequenceEqual(other.Players);
 
@@ -22,6 +31,12 @@ public sealed record SavedGame(DateTimeOffset Played, string Mode, Guid MapId, s
     [JsonIgnore] public string Colour => Result switch { "Win" => "#2FD0A0", "Loss" => "#FF727B", _ => "#B6BDCF" };
     [JsonIgnore] public ImageSource Portrait => RecentMatches.AgentIcon(AgentId);
     [JsonIgnore] public Uri Artwork => OfflineHistory.Artwork(MapId);
+}
+
+public sealed record RoundMark(int Number, char Result)
+{
+    public string Colour => Result switch { 'W' => "#44E2B5", 'L' => "#FF7883", _ => "#A4AEC6" };
+    public string Hint => $"Round {Number} · " + (Result switch { 'W' => "Won", 'L' => "Lost", _ => "No result" });
 }
 
 public sealed record SavedPlayer(Guid AgentId, string Agent, bool You, string Team, int Tier,

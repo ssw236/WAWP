@@ -55,7 +55,8 @@ public static class RecentMatches
         string MapId,
         DateTimeOffset Start,
         Dictionary<Guid, PlayerLine> Players,
-        Dictionary<string, TeamLine> Teams
+        Dictionary<string, TeamLine> Teams,
+        string[] RoundWinners
     );
 
     // Shows each ranked match's RR gain or loss, from the player's RR history (which loads with
@@ -139,6 +140,7 @@ public static class RecentMatches
                 games.Add(new SavedGame(game.Start, mode, map, row.Map, me.Agent, row.AgentName,
                     row.Result, row.Score, row.Kda, row.Acs, row.Headshots, row.Rr ?? existing?.Rr)
                 {
+                    RoundResults = RoundResults(game.RoundWinners, me.TeamId, game.Teams.Keys),
                     Players = await ScoreboardAsync(game, id, existing).ConfigureAwait(false)
                 });
             }
@@ -149,6 +151,15 @@ public static class RecentMatches
         {
             Constants.Log.Warning("Could not save recent games: {Message}", ex.Message);
         }
+    }
+
+    // Team IDs stay with the players when attack and defence swap at halftime.
+    public static string RoundResults(IEnumerable<string> winners, string mine, IEnumerable<string> teams)
+    {
+        var sides = teams.ToHashSet(StringComparer.OrdinalIgnoreCase);
+        if (sides.Count != 2 || !sides.Contains(mine)) return "";
+        return new string(winners.Select(winner => !sides.Contains(winner) ? '–'
+            : string.Equals(winner, mine, StringComparison.OrdinalIgnoreCase) ? 'W' : 'L').ToArray());
     }
 
     private static async Task<List<SavedPlayer>> ScoreboardAsync(MatchSummary game, Guid you, SavedGame previous)
@@ -456,7 +467,9 @@ public static class RecentMatches
             Str(info, "mapId"),
             DateTimeOffset.FromUnixTimeMilliseconds(startMillis),
             players,
-            teams
+            teams,
+            Items(root, "roundResults").OrderBy(r => Int(r, "roundNum"))
+                .Select(r => Str(r, "winningTeam")).ToArray()
         );
     }
 
