@@ -3,7 +3,7 @@
 
 [Setup]
 #define MyAppSetupName 'WAWP'
-#define MyAppVersion '1.18.1'
+#define MyAppVersion '1.19.0'
 #define MyAppPublisher 'WAWP'
 #define MyAppCopyright 'Soneliem, PWall and the WAWP contributors'
 #define MyAppURL 'https://github.com/ssw236/WAWP'
