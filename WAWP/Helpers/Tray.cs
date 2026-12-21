@@ -61,6 +61,29 @@ public static class Tray
             () => Application.Current.MainWindow is not { IsVisible: true } w || w.WindowState == WindowState.Minimized
         ) ?? false;
 
+    public static void StartWindow(Window window, bool minimized)
+    {
+        if (minimized)
+        {
+            // Load the lobby and its timer without flashing a taskbar button.
+            window.ShowActivated = false;
+            window.ShowInTaskbar = false;
+            window.Opacity = 0;
+            window.Loaded += HideOnFirstLoad;
+        }
+        window.Show();
+    }
+
+    private static void HideOnFirstLoad(object sender, RoutedEventArgs e)
+    {
+        var window = (Window)sender;
+        window.Loaded -= HideOnFirstLoad;
+        window.Hide();
+        window.Opacity = 1;
+        window.ShowActivated = true;
+        window.ShowInTaskbar = true;
+    }
+
     public static void ShowWindow()
     {
         var window = Application.Current?.MainWindow;

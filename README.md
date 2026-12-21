@@ -50,6 +50,8 @@ You only install once. WAWP keeps itself up to date: a new version downloads in 
 
 You need 64-bit Windows; the installer adds the .NET it needs.
 
+In **Settings → General**, turn **Start with Windows** on or off to control whether WAWP launches at sign-in. **Start minimized** opens WAWP in the system tray on any launch. Click the tray icon or open WAWP again to bring up the window. **Close to the system tray** controls what happens when you close the window.
+
 ### Coming from NOWT?
 
 Install WAWP over it. It upgrades NOWT in place, swaps its shortcuts for WAWP's, and keeps your settings.

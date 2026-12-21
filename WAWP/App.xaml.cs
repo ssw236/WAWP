@@ -106,8 +106,8 @@ public partial class App : Application
         );
 
         MainWindow = new MainWindow();
-        MainWindow.Show();
         Tray.Start();
+        Tray.StartWindow(MainWindow, Settings.Default.StartMinimized);
 
         // WAWP updates itself: see Updater. It only restarts itself from the lobby, never with
         // a match on screen (that would ask Riot for every player again) or the settings open.

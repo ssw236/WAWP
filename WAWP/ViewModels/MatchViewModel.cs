@@ -128,6 +128,7 @@ public partial class MatchViewModel : ObservableObject
         RightPlayerList = new List<Player>();
     }
 
+    internal Checks.DetectedMatch InitialMatch { get; set; }
     public event EventAction GoHomeEvent;
 
     [RelayCommand]
@@ -154,9 +155,46 @@ public partial class MatchViewModel : ObservableObject
         RefreshTime = "-";
     }
 
+    private bool _detached;
+    private bool _tickBusy;
+    private long _nextProcessCheck;
+
+    internal void Deactivate()
+    {
+        _detached = true;
+        CountTimer.Stop();
+    }
+
     private async void UpdateTimersAsync(object sender, EventArgs e)
     {
         if (IsAgentSelect) UpdatePickTime();
+        if (_tickBusy || _loading || _detached) return;
+        _tickBusy = true;
+        try
+        {
+            if (Environment.TickCount64 >= _nextProcessCheck)
+            {
+                _nextProcessCheck = Environment.TickCount64 + 3000;
+                if (!Checks.GameRunning())
+                {
+                    GoHome();
+                    return;
+                }
+            }
+            await TickAsync();
+        }
+        catch (Exception ex)
+        {
+            Constants.Log.Warning("Match check failed: {Message}", ex.Message);
+        }
+        finally
+        {
+            _tickBusy = false;
+        }
+    }
+
+    private async Task TickAsync()
+    {
         RefreshTime = LiveMatch.InAgentSelect && !_waitingAfterDodge && !_loading ? "Live"
             : InGameShown() ? "In game"
             : CountdownTime + "s";
@@ -187,23 +225,14 @@ public partial class MatchViewModel : ObservableObject
             else if (!LiveMatch.InAgentSelect)
                 await WatchForEndAsync().ConfigureAwait(false);
         }
-        else if (CountdownTime % 3 == 0 && InGameShown() && CanShowScore && !_readingScore)
+        else if (CountdownTime % 3 == 0 && InGameShown())
         {
-            _readingScore = true;
-            try
-            {
-                await LiveMatch.GetLocalGameStateAsync(Match);
-            }
-            finally
-            {
-                _readingScore = false;
-            }
+            await WatchForEndAsync(localOnly: true);
         }
 
         CountdownTime--;
     }
 
-    private bool _readingScore;
     private bool CanShowScore => LeftTitle == "Your team" && RightPlayerList?.Count > 0
         && _queueId is not ("deathmatch" or "hurm" or "ggteam" or "snowball");
 
@@ -222,16 +251,18 @@ public partial class MatchViewModel : ObservableObject
     // The match ends (played out, or remade after the first round) when the game goes back to
     // the menus: twice in a row, so a moment between rounds can't end it. A new agent select
     // loads. What failed to load, say while Riot was limiting requests, is tried again.
-    private async Task WatchForEndAsync()
+    private async Task WatchForEndAsync(bool localOnly = false)
     {
         if (_loading)
             return;
         var state = await LiveMatch.GetLocalGameStateAsync(CanShowScore ? Match : null).ConfigureAwait(false);
+        if (_detached || _loading) return;
         _menuChecks = state == LiveMatch.GameState.Menus ? _menuChecks + 1 : 0;
         switch (state)
         {
             case LiveMatch.GameState.InGame:
                 _unknownChecks = 0;
+                if (localOnly) break;
                 if (!RateLimit.Active && CurrentPlayers().Any(p => p.RankData?.Refused == true))
                     await GetMatchInfoAsync().ConfigureAwait(false);
                 else if (!RateLimit.Active && CurrentPlayers().Any(p => p.RecentStats is not { Complete: true }))
@@ -242,14 +273,14 @@ public partial class MatchViewModel : ObservableObject
                 GoHome();
                 break;
             case LiveMatch.GameState.Menus:
-                CountdownTime = 5;
+                CountdownTime = 3;
                 break;
             case LiveMatch.GameState.AgentSelect:
                 Constants.Log.Information("A new agent select started; loading it");
                 await GetMatchInfoAsync().ConfigureAwait(false);
                 break;
             default:
-                if (++_unknownChecks % RiotCheckEvery == 0)
+                if (!localOnly && ++_unknownChecks % RiotCheckEvery == 0)
                     await CheckStillSameMatchAsync().ConfigureAwait(false);
                 break;
         }
@@ -302,6 +333,7 @@ public partial class MatchViewModel : ObservableObject
 
     private void GoHome()
     {
+        if (_detached) return;
         CountTimer?.Stop();
         _goneChecks = 0;
         _menuChecks = 0;
@@ -309,6 +341,7 @@ public partial class MatchViewModel : ObservableObject
         _enemyRetries = 0;
         // The match is over: ranks and RR have changed since they were loaded.
         Login.ForgetPlayerData();
+        RecentMatches.ForgetHistory(Constants.Ppuuid);
         LiveMatch.ForgetAgentSelect();
         GoHomeEvent?.Invoke();
     }
@@ -337,6 +370,7 @@ public partial class MatchViewModel : ObservableObject
             // While the Riot client on this PC says agent select is on and it can be read, it
             // hasn't ended: Riot's servers are only asked what happened when it looks over.
             var local = await LiveMatch.GetLocalGameStateAsync();
+            if (_detached || _loading) return;
             var scanned = IsAgentSelect && local == LiveMatch.GameState.AgentSelect && await UpdatePicksAsync();
             var change = scanned ? LiveMatch.AgentSelectChange.None : await LiveMatch.CheckAgentSelectAsync();
             // The Riot client couldn't say, but Riot's servers say it's still on.
@@ -391,7 +425,7 @@ public partial class MatchViewModel : ObservableObject
     [RelayCommand]
     private async Task GetMatchInfoAsync()
     {
-        if (_loading)
+        if (_loading || _detached)
             return;
         _loading = true;
         _waitingAfterDodge = false;
@@ -405,13 +439,16 @@ public partial class MatchViewModel : ObservableObject
         try
         {
             LiveMatch newLiveMatch = new();
-            if (await LiveMatch.LiveMatchChecksAsync().ConfigureAwait(false))
+            var detected = InitialMatch;
+            InitialMatch = null;
+            if (await LiveMatch.LiveMatchChecksAsync(detected).ConfigureAwait(false))
             {
                 var AllPlayers = new List<Player>();
                 Overlay.Content = "Getting Player Details";
                 AllPlayers = await newLiveMatch
                     .LiveMatchOutputAsync(UpdatePercentage)
                     .ConfigureAwait(false);
+                if (_detached) return;
                 _queueId = newLiveMatch.QueueId;
 
                 var tables = Arrange(AllPlayers, newLiveMatch.QueueId, Constants.Ppuuid);
@@ -422,7 +459,10 @@ public partial class MatchViewModel : ObservableObject
                 AllPlayers.Clear();
 
                 if (LiveMatch.InAgentSelect)
+                {
                     _enemyRetries = 0;
+                    if (LeftPlayerList.Count == 0) CountdownTime = EnemyRetrySeconds;
+                }
                 else
                 {
                     _resettime = MatchCheckSeconds;
@@ -462,6 +502,7 @@ public partial class MatchViewModel : ObservableObject
         }
         catch (Exception e)
         {
+            CountdownTime = EnemyRetrySeconds;
             Constants.Log.Error("GetMatchInfoAsync failed: {e}", e);
         }
         finally

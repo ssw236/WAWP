@@ -116,12 +116,23 @@ public partial class HomeViewModel : ObservableObject
         _countTimer.Tick += UpdateTimersAsync;
         _countTimer.Interval = new TimeSpan(0, 0, 1);
         // The game was signed in to another account: the party shown was the other account's.
-        AccountChanged += () =>
-        {
-            PlayerList = null;
-            _rankedStats.Clear();
-            _cycle = 0;
-        };
+        AccountChanged += ResetParty;
+    }
+
+    private void ResetParty()
+    {
+        PlayerList = null;
+        _rankedStats.Clear();
+        _cycle = 0;
+    }
+
+    private bool _detached;
+
+    internal void Deactivate()
+    {
+        _detached = true;
+        CountTimer.Stop();
+        AccountChanged -= ResetParty;
     }
 
     // What the lobby says while there's no party to show.
@@ -175,7 +186,7 @@ public partial class HomeViewModel : ObservableObject
         if (!_countTimer.IsEnabled)
         {
             _countTimer.Start();
-            await UpdateChecksAsync(true).ConfigureAwait(false);
+            await UpdateChecksAsync(!Tray.Hidden).ConfigureAwait(false);
         }
     }
 
@@ -187,44 +198,78 @@ public partial class HomeViewModel : ObservableObject
     }
 
     private bool _wasHidden;
+    private bool _checking;
+    private bool _loadingParty;
+    private long _nextLocalCheck;
+    private long _nextConfirmation;
 
     private async void UpdateTimersAsync(object sender, EventArgs e)
     {
+        if (_checking || _detached) return;
         var hidden = Tray.Hidden;
-        // Back from the tray: show what's current straight away.
-        if (_wasHidden && !hidden)
-            CountdownTime = 0;
+        if (_wasHidden && !hidden) CountdownTime = 0;
         _wasHidden = hidden;
-
         RefreshTime = CountdownTime + "s";
         if (CountdownTime <= 0)
         {
-            // While hidden nobody sees the party, so only the game and a match are looked for,
-            // and less often; agent select still opens the match (and its notification).
-            CountdownTime = hidden ? HiddenCheckSeconds : 15;
-            await UpdateChecksAsync(false).ConfigureAwait(false);
+            CountdownTime = hidden ? 20 : 15;
+            await UpdateChecksAsync(false);
         }
-
+        else if (Environment.TickCount64 >= _nextLocalCheck)
+        {
+            _nextLocalCheck = Environment.TickCount64 + 2000;
+            await RunCheckAsync(false, true);
+        }
         CountdownTime--;
     }
 
-    private const int HiddenCheckSeconds = 20;
+    [RelayCommand]
+    private Task UpdateChecksAsync(bool forcePartyUpdate) => RunCheckAsync(forcePartyUpdate, false);
 
-    // Riot Client can keep its lockfile after the game closes.
-    private static bool GameRunning()
+    // Local presence catches transitions between the slower account and server checks.
+    private async Task RunCheckAsync(bool forcePartyUpdate, bool localOnly)
     {
-        var processes = System.Diagnostics.Process.GetProcessesByName("VALORANT-Win64-Shipping");
-        foreach (var process in processes) process.Dispose();
-        return processes.Length > 0;
+        if (_checking || _detached) return;
+        _checking = true;
+        try
+        {
+            var running = Checks.GameRunning();
+            if (localOnly && !running && ValorantOk == false) return;
+            if (localOnly && running && AccountOk == true)
+            {
+                var state = await LiveMatch.GetLocalGameStateAsync();
+                if (!Checks.ActiveState(state) || Environment.TickCount64 < _nextConfirmation) return;
+                _nextConfirmation = Environment.TickCount64 + 5000;
+                if (!_detached && await Checks.FindMatchAsync(state == LiveMatch.GameState.AgentSelect) is { } found)
+                    EnterMatch(found);
+                return;
+            }
+            await RefreshLobbyAsync(running, forcePartyUpdate);
+        }
+        catch (Exception ex)
+        {
+            Constants.Log.Warning("Lobby check failed: {Message}", ex.Message);
+        }
+        finally
+        {
+            _checking = false;
+        }
     }
 
-    // Checks, in order, that the game is running, that WAWP is signed in through it (signing in
-    // if it isn't), and whether there's a match: if so the match view opens, and otherwise the
-    // party is shown, looked up again every few checks.
-    [RelayCommand]
-    private async Task UpdateChecksAsync(bool forcePartyUpdate)
+    internal Checks.DetectedMatch Detected { get; private set; }
+
+    private void EnterMatch(Checks.DetectedMatch found)
     {
-        if (!GameRunning() || !await Checks.CheckLocalAsync().ConfigureAwait(false))
+        if (_detached) return;
+        Detected = found;
+        MatchOk = true;
+        CountTimer.Stop();
+        GoMatchEvent?.Invoke();
+    }
+
+    private async Task RefreshLobbyAsync(bool running, bool forcePartyUpdate)
+    {
+        if (!running || !await Checks.CheckLocalAsync())
         {
             _cycle = 0;
             LoadOffline();
@@ -241,7 +286,8 @@ public partial class HomeViewModel : ObservableObject
         ValorantOk = true;
 
         // Asked of the game each time, so switching accounts in it shows the new account.
-        var signedIn = await FollowSignedInAccountAsync().ConfigureAwait(false);
+        var signedIn = await FollowSignedInAccountAsync();
+        if (_detached) return;
         if (!signedIn)
         {
             AccountOk = false;
@@ -250,50 +296,41 @@ public partial class HomeViewModel : ObservableObject
         }
         AccountOk = true;
 
-        if (await Checks.CheckMatchAsync().ConfigureAwait(false))
+        if (await Checks.FindMatchAsync() is { } found)
         {
-            MatchOk = true;
-            CountTimer?.Stop();
-            GoMatchEvent?.Invoke();
+            EnterMatch(found);
             return;
         }
+        if (_detached) return;
         MatchOk = false;
 
-        if (forcePartyUpdate)
+        if (Tray.Hidden && !forcePartyUpdate)
         {
-            _cycle++;
-            await GetPartyPlayerInfoAsync().ConfigureAwait(false);
-        }
-        else if (_wasHidden)
-        {
-            // Loaded as soon as the window is back.
             _cycle = 0;
+            return;
         }
-        else
+        if (forcePartyUpdate || _cycle <= 0)
         {
-            if (_cycle == 0)
-            {
-                await GetPartyPlayerInfoAsync().ConfigureAwait(false);
-                _cycle = 3;
-            }
-
-            _cycle--;
+            _cycle = 3;
+            _ = GetPartyPlayerInfoAsync();
         }
+        _cycle--;
     }
 
     [RelayCommand]
     private async Task GetPartyPlayerInfoAsync()
     {
+        if (_loadingParty || _detached) return;
+        _loadingParty = true;
+        var account = Constants.Ppuuid;
         try
         {
-            LiveMatch newLiveMatch = new();
-            if (await newLiveMatch.CheckAndSetPartyIdAsync().ConfigureAwait(false))
+            var live = new LiveMatch();
+            if (await live.CheckAndSetPartyIdAsync())
             {
-                var players = await newLiveMatch.PartyOutputAsync().ConfigureAwait(false);
-                // Shown at once with what's loaded already, so the cards don't change size.
-                foreach (var player in players)
-                    ShowRankedStats(player);
-                if (ValorantOk != true) return;
+                var players = await live.PartyOutputAsync();
+                if (_detached || ValorantOk != true || account != Constants.Ppuuid) return;
+                foreach (var player in players) ShowRankedStats(player);
                 PlayerList = players;
                 _ = LoadRankedStatsAsync(players);
             }
@@ -302,8 +339,10 @@ public partial class HomeViewModel : ObservableObject
         {
             Constants.Log.Error("GetPartyPlayerInfoAsync failed: {e}", e);
         }
-
-        GC.Collect();
+        finally
+        {
+            _loadingParty = false;
+        }
     }
 
     // Each party member's last 5 ranked matches, shown on their card as in a match. Kept for a

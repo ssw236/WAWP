@@ -27,42 +27,6 @@ public class LiveMatch
     public string QueueId { get; set; }
     public string Status { get; set; }
 
-    private static async Task<bool> CheckAndSetLiveMatchIdAsync()
-    {
-        var client = new RestClient(
-            $"https://glz-{Constants.Shard}-1.{Constants.Region}.a.pvp.net/core-game/v1/players/{Constants.Ppuuid}"
-        );
-        var request = new RestRequest();
-        request.AddHeader("X-Riot-Entitlements-JWT", Constants.EntitlementToken);
-        request.AddHeader("Authorization", $"Bearer {Constants.AccessToken}");
-        request.AddHeader("X-Riot-ClientPlatform", Constants.Platform);
-        request.AddHeader("X-Riot-ClientVersion", Constants.Version);
-        var response = await client.ExecuteGetAsync<MatchIDResponse>(request).ConfigureAwait(false);
-        if (response.IsSuccessful)
-        {
-            Matchid = response.Data.MatchId;
-            Stage = "core";
-            return true;
-        }
-
-        client = new RestClient(
-            $"https://glz-{Constants.Shard}-1.{Constants.Region}.a.pvp.net/pregame/v1/players/{Constants.Ppuuid}"
-        );
-        response = await client.ExecuteGetAsync<MatchIDResponse>(request).ConfigureAwait(false);
-        if (response.IsSuccessful)
-        {
-            Matchid = response.Data.MatchId;
-            Stage = "pre";
-            return true;
-        }
-
-        Constants.Log.Error(
-            "CheckAndSetLiveMatchIdAsync() failed. Response: {Response}",
-            response.ErrorException
-        );
-        return false;
-    }
-
     // Every player's account level, including those who hide it in game. A level of 0 means
     // Riot didn't send one, so it shows as "-".
     public static string LevelText(int level) =>
@@ -165,13 +129,18 @@ public class LiveMatch
         return true;
     }
 
-    public static async Task<bool> LiveMatchChecksAsync()
+    public static async Task<bool> LiveMatchChecksAsync(Checks.DetectedMatch detected = null)
     {
         if (!await Checks.CheckLocalAsync().ConfigureAwait(false))
             return false;
         if (!await FollowSignedInAccountAsync().ConfigureAwait(false))
             return false;
-        return await CheckAndSetLiveMatchIdAsync().ConfigureAwait(false);
+        if (detected?.IsFresh(Constants.Ppuuid, Environment.TickCount64) != true)
+            detected = await Checks.FindMatchAsync().ConfigureAwait(false);
+        if (detected == null) return false;
+        Matchid = detected.Id;
+        Stage = detected.Pregame ? "pre" : "core";
+        return true;
     }
 
     public enum MatchCheck

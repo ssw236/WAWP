@@ -41,6 +41,19 @@ public static class Layout
     {
         var app = Application.Current ?? new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
         LoadAppResources(app);
+        var probe = new Window { Width = 20, Height = 20, Left = -30000, Top = -30000 };
+        var loaded = false;
+        probe.Loaded += (_, _) => loaded = true;
+        Tray.StartWindow(probe, true);
+        Dispatcher.CurrentDispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
+        Program.Check("tray startup loads the window and hides it ready to restore",
+            loaded && !probe.IsVisible && probe.ShowInTaskbar && probe.ShowActivated && probe.Opacity == 1);
+        probe.ShowActivated = false;
+        probe.ShowInTaskbar = false;
+        probe.Show();
+        Dispatcher.CurrentDispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
+        Program.Check("restoring the window doesn't hide it again", probe.IsVisible);
+        probe.Close();
         foreach (var (width, height) in new[] { (1200, 650), (1280, 720), (1536, 754), (1920, 1030) })
             Render(output, $"match-{width}x{height}", width, height, Variant.InMatch);
         foreach (var (width, height) in new[] { (1200, 650), (1536, 754), (1920, 1030) })
@@ -488,6 +501,10 @@ public static class Layout
     {
         var view = new Views.Settings();
         var host = LaidOut(view, width, height);
+        Program.Check($"{name}: sign-in and minimized launch have separate switches",
+            view.FindName("StartWithWindows") is CheckBox { ActualWidth: > 0 }
+            && view.FindName("StartMinimized") is CheckBox minimized
+            && minimized.ActualWidth > 0 && minimized.IsChecked == WAWP.Properties.Settings.Default.StartMinimized);
         var page = (FrameworkElement)view.FindName("Page");
         var bounds = page is null
             ? Rect.Empty

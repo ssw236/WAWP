@@ -43,6 +43,19 @@ public static class Program
         Parties();
         Section("Following the match");
         FollowingTheMatch();
+        var account = Guid.NewGuid();
+        var found = new Helpers.Checks.DetectedMatch(account, Guid.NewGuid(), true, 100);
+        Check("reuse only a fresh match for the current account",
+            found.IsFresh(account, 101) && !found.IsFresh(Guid.NewGuid(), 101)
+            && !found.IsFresh(account, 5100) && !(found with { Id = Guid.Empty }).IsFresh(account, 101));
+        Check("only agent select and live games trigger early confirmation",
+            Helpers.Checks.ActiveState(LiveMatch.GameState.AgentSelect) && Helpers.Checks.ActiveState(LiveMatch.GameState.InGame)
+            && !Helpers.Checks.ActiveState(LiveMatch.GameState.Menus) && !Helpers.Checks.ActiveState(LiveMatch.GameState.Unknown));
+        Check("ignore partial Riot client startup data",
+            !Helpers.Checks.ValidClientEntry(new[] { "client", "1" })
+            && !Helpers.Checks.ValidClientEntry("client:1:0:sample:https".Split(':'))
+            && !Helpers.Checks.ValidClientEntry("client:1:1234::https".Split(':'))
+            && Helpers.Checks.ValidClientEntry("client:1:1234:sample:https".Split(':')));
         Section("Teams and tiles");
         TeamOrder();
         Section("Updating itself");

@@ -45,7 +45,8 @@ public partial class Settings : UserControl
                 key.SetValue("WAWP", command);
             else if (enabled == false)
                 key?.DeleteValue("WAWP", false);
-            StartWithWindows.IsChecked = string.Equals(key?.GetValue("WAWP") as string, command, StringComparison.OrdinalIgnoreCase);
+            // An older installation may have registered a different path under the same name.
+            StartWithWindows.IsChecked = !string.IsNullOrWhiteSpace(key?.GetValue("WAWP") as string);
         }
         catch (Exception ex) when (ex is UnauthorizedAccessException or System.IO.IOException or System.Security.SecurityException)
         {

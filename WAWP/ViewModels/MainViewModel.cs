@@ -9,6 +9,12 @@ public partial class MainViewModel : ObservableObject
     [ObservableProperty]
     private ObservableObject? _selectedViewModel;
 
+    partial void OnSelectedViewModelChanging(ObservableObject? oldValue, ObservableObject? newValue)
+    {
+        if (oldValue is HomeViewModel home) home.Deactivate();
+        if (oldValue is MatchViewModel match) match.Deactivate();
+    }
+
     public MainViewModel()
     {
         SelectedViewModel = Ioc.Default.GetRequiredService<HomeViewModel>();
@@ -29,6 +35,8 @@ public partial class MainViewModel : ObservableObject
     [RelayCommand]
     public void NavigateMatch()
     {
-        SelectedViewModel = Ioc.Default.GetRequiredService<MatchViewModel>();
+        var match = Ioc.Default.GetRequiredService<MatchViewModel>();
+        match.InitialMatch = (SelectedViewModel as HomeViewModel)?.Detected;
+        SelectedViewModel = match;
     }
 }

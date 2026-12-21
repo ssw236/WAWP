@@ -279,6 +279,9 @@ public static class RecentMatches
         (DateTime At, Lazy<Task<List<HistoryEntry>>> Fetch)
     > Histories = new();
 
+    // The last game may have finished inside the normal history cache lifetime.
+    internal static void ForgetHistory(Guid player) => Histories.TryRemove(player, out _);
+
     private static Task<List<HistoryEntry>> GetHistoryAsync(Guid puuid)
     {
         if (Histories.Count > 200)

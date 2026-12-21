@@ -142,12 +142,22 @@
 							          Style="{StaticResource Switch}" Click="ChangeStartup" />
 							<StackPanel>
 								<TextBlock Style="{StaticResource Name}" Text="Start with Windows" />
-								<TextBlock Style="{StaticResource About}" Text="Open WAWP when you sign in." />
+								<TextBlock Style="{StaticResource About}" Text="Turn off to stop WAWP opening when you sign in." />
 							</StackPanel>
 						</DockPanel>
 						<Border Style="{StaticResource Divider}" />
 						<DockPanel Style="{StaticResource Row}">
-							<ComboBox Name="LanguageCombo" DockPanel.Dock="Right" VerticalAlignment="Center" Tag="Choose…"
+							<CheckBox x:Name="StartMinimized" DockPanel.Dock="Right" VerticalAlignment="Center"
+                                      Style="{StaticResource Switch}" Click="SaveSettings"
+                                      IsChecked="{Binding Source={x:Static p:Settings.Default}, Path=StartMinimized}"/>
+                            <StackPanel>
+                                <TextBlock Style="{StaticResource Name}" Text="Start minimized"/>
+                                <TextBlock Style="{StaticResource About}" Text="Start in the system tray. Click the WAWP icon to open the window."/>
+                            </StackPanel>
+                        </DockPanel>
+                        <Border Style="{StaticResource Divider}"/>
+                        <DockPanel Style="{StaticResource Row}">
+                            <ComboBox Name="LanguageCombo" DockPanel.Dock="Right" VerticalAlignment="Center" Tag="Choose…"
 							          DropDownOpened="LanguageList_OnDropDownOpenedAsync"
 							          SelectionChanged="ListBox_SelectedAsync" />
 							<StackPanel>
