@@ -31,7 +31,52 @@ public partial class HomeViewModel : ObservableObject
     // The party as the game's lobby shows it: you in the middle, the others either side of you
     // (the next to your left, then right, then outside those), and the seats left open. Each item
     // is a Player or an OpenSeat.
-    public List<object> Lineup => ArrangeLineup(PlayerList, Constants.Ppuuid);
+    public List<object> Lineup => CustomGroups == null ? ArrangeLineup(PlayerList, Constants.Ppuuid) : null;
+
+    public sealed record LobbyGroup(string Title, string Colour, List<object> Seats, int Count);
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Lineup))]
+    [NotifyPropertyChangedFor(nameof(LobbyTitle))]
+    private List<LobbyGroup> _customGroups;
+    public string LobbyTitle => CustomGroups == null ? "Lobby" : "Custom lobby";
+
+    partial void OnPlayerListChanged(List<Player> value) =>
+        CustomGroups = value?.Count > PartySeats ? Groups(value, new Membership()) : null;
+
+    public void SetParty(List<Player> players, Membership custom)
+    {
+        PlayerList = players;
+        if (custom != null && players.Count > 0)
+            CustomGroups = Groups(players, custom);
+    }
+
+    private static List<LobbyGroup> Groups(List<Player> players, Membership membership)
+    {
+        var remaining = players.ToList();
+        var groups = new List<LobbyGroup>();
+        void Add(string title, string colour, PartySeat[] roster, bool team = false)
+        {
+            var seats = new List<object>();
+            foreach (var seat in roster ?? Array.Empty<PartySeat>())
+            {
+                var player = remaining.FirstOrDefault(p => p.PlayerUiData?.Puuid == seat?.Subject);
+                if (player != null && remaining.Remove(player)) seats.Add(player);
+            }
+            var count = seats.Count;
+            if (team) while (seats.Count < PartySeats) seats.Add(new OpenSeat());
+            if (seats.Count > 0) groups.Add(new(title, colour, seats, count));
+        }
+        Add("Team 1", "#53E2BC", membership.TeamOne, true);
+        Add("Team 2", "#FF7988", membership.TeamTwo, true);
+        Add("Team 1 coaches", "#53E2BC", membership.TeamOneCoaches);
+        Add("Team 2 coaches", "#FF7988", membership.TeamTwoCoaches);
+        Add("Observers", "#B7BDFF", membership.TeamSpectate);
+        // Missing team information must not turn into guessed assignments or a single tall stack.
+        if (remaining.Count == players.Count) groups.Clear();
+        foreach (var batch in remaining.Chunk(PartySeats))
+            groups.Add(new("Unassigned", "#D6D9E6", batch.Cast<object>().ToList(), batch.Length));
+        return groups;
+    }
 
     public const int PartySeats = 5;
 
@@ -39,12 +84,10 @@ public partial class HomeViewModel : ObservableObject
     {
         if (players is not { Count: > 0 })
             return null;
-        // Custom game parties can be larger: then everyone in a row, you first.
         var ordered = players
             .OrderByDescending(p => p.PlayerUiData?.Puuid == you || p.PlayerUiData?.IsYou == true)
             .ToList();
-        if (ordered.Count > PartySeats)
-            return ordered.Cast<object>().ToList();
+        if (ordered.Count > PartySeats) return null;
         // Seat order outward from the middle: 2 (you), 1, 3, 0, 4.
         int[] seats = { 2, 1, 3, 0, 4 };
         var lineup = Enumerable.Range(0, PartySeats).Select(_ => (object)new OpenSeat()).ToList();
@@ -328,10 +371,10 @@ public partial class HomeViewModel : ObservableObject
             var live = new LiveMatch();
             if (await live.CheckAndSetPartyIdAsync())
             {
-                var players = await live.PartyOutputAsync();
+                var (players, custom) = await live.PartyOutputAsync();
                 if (_detached || ValorantOk != true || account != Constants.Ppuuid) return;
                 foreach (var player in players) ShowRankedStats(player);
-                PlayerList = players;
+                SetParty(players, custom);
                 _ = LoadRankedStatsAsync(players);
             }
         }

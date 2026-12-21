@@ -1159,22 +1159,22 @@ public class CustomGameData
 public class Membership
 {
     [JsonPropertyName("teamOne")]
-    public TeamOne[] TeamOne { get; set; }
+    public PartySeat[] TeamOne { get; set; }
 
     [JsonPropertyName("teamTwo")]
-    public object[] TeamTwo { get; set; }
+    public PartySeat[] TeamTwo { get; set; }
 
     [JsonPropertyName("teamSpectate")]
-    public object[] TeamSpectate { get; set; }
+    public PartySeat[] TeamSpectate { get; set; }
 
     [JsonPropertyName("teamOneCoaches")]
-    public object[] TeamOneCoaches { get; set; }
+    public PartySeat[] TeamOneCoaches { get; set; }
 
     [JsonPropertyName("teamTwoCoaches")]
-    public object[] TeamTwoCoaches { get; set; }
+    public PartySeat[] TeamTwoCoaches { get; set; }
 }
 
-public class TeamOne
+public class PartySeat
 {
     [JsonPropertyName("Subject")]
     public Guid Subject { get; set; }

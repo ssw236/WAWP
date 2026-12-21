@@ -367,6 +367,15 @@ public class LiveMatch
     // servers nothing, so a match can be watched for its end as often as needed.
     public static async Task<GameState> GetLocalGameStateAsync(MatchDetails match = null)
     {
+        var content = await LocalPresenceAsync().ConfigureAwait(false);
+        var state = StateOf(content?.EffectiveSessionLoopState);
+        if (match != null && state == GameState.InGame && content.EffectiveScore is { } score)
+            match.Score = score;
+        return state;
+    }
+
+    private static async Task<PresencesPrivate> LocalPresenceAsync()
+    {
         try
         {
             var presences = await GetPresencesAsync().ConfigureAwait(false);
@@ -374,19 +383,15 @@ public class LiveMatch
                 p => p.Puuid == Constants.Ppuuid && p.Product == "valorant"
             );
             if (mine is null || string.IsNullOrEmpty(mine.Private))
-                return GameState.Unknown;
-            var content = JsonSerializer.Deserialize<PresencesPrivate>(
+                return null;
+            return JsonSerializer.Deserialize<PresencesPrivate>(
                 Encoding.UTF8.GetString(Convert.FromBase64String(mine.Private))
             );
-            var state = StateOf(content?.EffectiveSessionLoopState);
-            if (match != null && state == GameState.InGame && content.EffectiveScore is { } score)
-                match.Score = score;
-            return state;
         }
         catch (Exception e)
         {
-            Constants.Log.Warning("GetLocalGameStateAsync failed: {Message}", e.Message);
-            return GameState.Unknown;
+            Constants.Log.Warning("LocalPresenceAsync failed: {Message}", e.Message);
+            return null;
         }
     }
 
@@ -759,8 +764,8 @@ public class LiveMatch
             BackgroundColour = "#0DFFFFFF",
             PartyUuid = Partyid,
             PartyColour = "Transparent",
-            Puuid = riotPlayer.PlayerIdentity.Subject,
-            IsYou = riotPlayer.PlayerIdentity.Subject == Constants.Ppuuid
+            Puuid = riotPlayer.Subject,
+            IsYou = riotPlayer.Subject == Constants.Ppuuid
         };
         player.IgnData = await GetIgcUsernameAsync(riotPlayer.Subject, false, true)
             .ConfigureAwait(false);
@@ -778,14 +783,14 @@ public class LiveMatch
         var seasonData = await GetSeasonsAsync().ConfigureAwait(false);
         sbyte index = 0;
 
-        foreach (var riotPlayer in partyInfo.Members)
+        foreach (var riotPlayer in partyInfo.Members ?? Array.Empty<Member>())
         {
             playerTasks.Add(GetPartyPlayerInfo(riotPlayer, index, seasonData));
             index++;
         }
     }
 
-    public async Task<List<Player>> PartyOutputAsync()
+    public async Task<(List<Player> Players, Membership Custom)> PartyOutputAsync()
     {
         var playerList = new List<Player>();
         var playerTasks = new List<Task<Player>>();
@@ -796,7 +801,21 @@ public class LiveMatch
 
         playerList.AddRange(await Task.WhenAll(playerTasks).ConfigureAwait(false));
 
-        return playerList;
+        var local = partyInfo?.Members is { Length: > 0 and <= 5 }
+            ? await LocalPresenceAsync().ConfigureAwait(false) : null;
+        return (playerList, CustomMembership(partyInfo, local));
+    }
+
+    public static Membership CustomMembership(PartyResponse party, PresencesPrivate local)
+    {
+        if (party == null) return null;
+        var seats = party.CustomGameData?.Membership;
+        // Ordinary parties can have teamOne populated too.
+        var custom = local != null && (local.EffectivePartyId == Guid.Empty || local.EffectivePartyId == party.Id)
+            && (local.EffectiveProvisioningFlow == "CustomGame" || local.PartyOwnerProvisioningFlow == "CustomGame");
+        return custom || party.Members?.Length > 5 || seats?.TeamTwo?.Length > 0 || seats?.TeamSpectate?.Length > 0
+            || seats?.TeamOneCoaches?.Length > 0 || seats?.TeamTwoCoaches?.Length > 0
+            ? seats ?? new Membership() : null;
     }
 
     private static async Task<IgnData> GetIgcUsernameAsync(

@@ -65,6 +65,8 @@ public static class Layout
         foreach (var (width, height) in new[] { (1200, 650), (1280, 720), (1536, 754), (1920, 1030) })
             RenderLobby(output, $"lobby-{width}x{height}", width, height, 5);
         RenderLobby(output, "lobby-two-1536x754", 1536, 754, 2);
+        RenderCustom(output, 1200, 650);
+        RenderCustom(output, 1536, 754);
         RenderLobby(output, "lobby-waiting-1536x754", 1536, 754, 0);
         RenderOffline(output);
         RenderSettings(output, "settings-1536x754", 1536, 754);
@@ -341,6 +343,48 @@ public static class Layout
             Constants.Ppuuid = prior;
             File.Delete(file);
         }
+    }
+
+    private static void RenderCustom(string output, int width, int height)
+    {
+        var players = SamplePlayers("LAST 5 RANKED", true);
+        PartySeat Seat(Player p) => new() { Subject = p.PlayerUiData.Puuid };
+        var membership = new Membership
+        {
+            TeamOne = players.Where((_, i) => i % 2 == 0).Select(Seat).ToArray(),
+            TeamTwo = players.Where((_, i) => i % 2 != 0).Select(Seat).ToArray()
+        };
+        var model = new HomeViewModel { ValorantOk = true, AccountOk = true, MatchOk = false };
+        model.PlayerList = players;
+        Program.Check("missing membership keeps ten players visible without guessing sides",
+            model.CustomGroups.Count == 2 && model.CustomGroups.All(g => g.Title == "Unassigned" && g.Count == 5));
+        model.SetParty(players, membership);
+        var view = new Views.Home { DataContext = model };
+        var host = LaidOut(view, width, height);
+        var name = $"custom-{width}x{height}";
+        var rows = Descendants(view).OfType<Border>().Where(b => b.Name == "MemberRow").ToList();
+        Program.Check($"{name}: all ten players fit in two columns", rows.Count == 10 && model.Lineup == null
+            && rows.Select(x => x.DataContext).Distinct().Count() == 10
+            && rows.All(x => x.ActualHeight > 0 && x.TranslatePoint(new Point(x.ActualWidth, x.ActualHeight), view) is var end
+                && end.X <= width && end.Y <= height)
+            && rows[0].TranslatePoint(default, view).X < rows[5].TranslatePoint(default, view).X);
+        Save(output, name, host, width, height);
+        (membership.TeamOne, membership.TeamTwo) = (membership.TeamTwo, membership.TeamOne);
+        model.SetParty(players, membership);
+        Program.Check($"{name}: team changes follow player IDs", model.CustomGroups[1].Seats[0] == players[0]);
+        membership.TeamOne = new[] { Seat(players[1]) };
+        membership.TeamTwo = new[] { Seat(players[0]) };
+        membership.TeamSpectate = new[] { Seat(players[2]) };
+        membership.TeamOneCoaches = new[] { Seat(players[3]) };
+        membership.TeamTwoCoaches = new[] { Seat(players[4]) };
+        model.SetParty(players, membership);
+        Program.Check($"{name}: coaches, observers and unassigned players appear once", model.CustomGroups.Count == 6
+            && model.CustomGroups.SelectMany(g => g.Seats).OfType<Player>().Distinct().Count() == 10
+            && model.CustomGroups[0].Seats.OfType<OpenSeat>().Count() == 4);
+        var party = new PartyResponse { CustomGameData = new() { Membership = new() { TeamOne = membership.TeamOne } } };
+        Program.Check($"{name}: ordinary parties keep their seats and small customs use teams",
+            LiveMatch.CustomMembership(party, null) == null &&
+            LiveMatch.CustomMembership(party, new PresencesPrivate { ProvisioningFlow = "CustomGame" }) != null);
     }
 
     private static void RenderLobby(string output, string name, int width, int height, int partySize)

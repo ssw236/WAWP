@@ -125,7 +125,7 @@
 					</DockPanel>
 
 					<TextBlock Margin="22,0,0,8" VerticalAlignment="Bottom" HorizontalAlignment="Left"
-					           Style="{StaticResource Hero}" Text="Lobby" />
+					           Style="{StaticResource Hero}" Text="{Binding LobbyTitle}" />
 					<TextBlock Margin="0,0,22,18" VerticalAlignment="Bottom" HorizontalAlignment="Right"
 					           Style="{StaticResource Quiet}" FontSize="13.5" Text="{Binding StatusLine}" />
 				</Grid>
@@ -162,6 +162,91 @@
 					</ItemsControl.ItemsPanel>
 				</ItemsControl>
 
+                <ItemsControl x:Name="CustomRoster" ItemsSource="{Binding CustomGroups}" HorizontalAlignment="Center"
+                              Width="1280" TextElement.FontFamily="{StaticResource Ui}" TextElement.Foreground="{StaticResource Text}">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate><WrapPanel ItemWidth="640"/></ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.Resources>
+                        <BooleanToVisibilityConverter x:Key="ShowYou"/>
+                        <DataTemplate DataType="{x:Type o:OpenSeat}">
+                            <Border Height="72" Margin="0,2" Background="#08FFFFFF" CornerRadius="7">
+                                <TextBlock Style="{StaticResource Quiet}" Text="+   Open seat" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                            </Border>
+                        </DataTemplate>
+                        <DataTemplate DataType="{x:Type o:Player}">
+                            <Border x:Name="MemberRow" Height="72" Margin="0,2" CornerRadius="7" Padding="9,0"
+                                    Background="#10FFFFFF" MouseLeftButtonUp="OpenCustomPlayer" Cursor="Hand">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="67"/><ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="167"/><ColumnDefinition Width="68"/><ColumnDefinition Width="68"/>
+                                    </Grid.ColumnDefinitions>
+                                    <Border Width="54" Height="54" CornerRadius="6" HorizontalAlignment="Left">
+                                        <Border.Background><ImageBrush ImageSource="{Binding IdentityData.Image}" Stretch="UniformToFill"/></Border.Background>
+                                    </Border>
+                                    <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                        <TextBlock x:Name="CustomName" FontSize="17" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Margin="0,0,6,0" ToolTip="{Binding IgnData.PlainName}">
+                                            <Hyperlink Foreground="{StaticResource Text}" TextDecorations="{x:Null}" NavigateUri="{Binding IgnData.TrackerUri}"
+                                                       RequestNavigate="CustomProfile"><Run Text="{Binding IgnData.PlainName, Mode=OneWay}"/></Hyperlink>
+                                        </TextBlock>
+                                        <TextBlock x:Name="HiddenName" Text="Name hidden" FontSize="17" Visibility="Collapsed"/>
+                                        <StackPanel Orientation="Horizontal">
+                                            <TextBlock Text="You" FontWeight="Bold" Margin="0,0,9,0" Foreground="{StaticResource Accent}"
+                                                       Visibility="{Binding PlayerUiData.IsYou, Converter={StaticResource ShowYou}}"/>
+                                            <TextBlock Style="{StaticResource Quiet}" Text="{Binding AccountLevel, StringFormat=Level {0}}"/>
+                                        </StackPanel>
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                                        <Image Width="38" Height="38" Margin="0,0,8,0" Source="{Binding RankData.RankImages[0]}"/>
+                                        <StackPanel VerticalAlignment="Center">
+                                            <TextBlock FontWeight="SemiBold" FontSize="14" Text="{Binding RankData.RankNames[0]}"/>
+                                            <TextBlock x:Name="CustomRr" Style="{StaticResource Quiet}" Text="{Binding RankData.Rr, StringFormat={}{0} RR}"/>
+                                        </StackPanel>
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="3" VerticalAlignment="Center" HorizontalAlignment="Center">
+                                        <TextBlock Text="{Binding RecentStats.Kd, FallbackValue=–}" FontWeight="SemiBold" FontSize="17" HorizontalAlignment="Center"/>
+                                        <TextBlock Style="{StaticResource Quiet}" Text="K/D" HorizontalAlignment="Center"/>
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="4" VerticalAlignment="Center" HorizontalAlignment="Center">
+                                        <TextBlock Text="{Binding RecentStats.Acs, FallbackValue=–}" FontWeight="SemiBold" FontSize="17" HorizontalAlignment="Center"/>
+                                        <TextBlock Style="{StaticResource Quiet}" Text="ACS" HorizontalAlignment="Center"/>
+                                    </StackPanel>
+                                </Grid>
+                            </Border>
+                            <DataTemplate.Triggers>
+                                <DataTrigger Binding="{Binding IgnData.Hidden}" Value="True">
+                                    <Setter TargetName="CustomName" Property="Visibility" Value="Collapsed"/>
+                                    <Setter TargetName="HiddenName" Property="Visibility" Value="Visible"/>
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding RankData.Tiers[0]}" Value="0">
+                                    <Setter TargetName="CustomRr" Property="Visibility" Value="Collapsed"/>
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding PlayerUiData.IsYou}" Value="True">
+                                    <Setter TargetName="MemberRow" Property="Background" Value="#328896FF"/>
+                                </DataTrigger>
+                                <Trigger SourceName="MemberRow" Property="IsMouseOver" Value="True">
+                                    <Setter TargetName="MemberRow" Property="Background" Value="#33FFFFFF"/>
+                                </Trigger>
+                            </DataTemplate.Triggers>
+                        </DataTemplate>
+                    </ItemsControl.Resources>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Border Margin="6,12,6,0" Padding="10" Background="#880C0D16" CornerRadius="12" BorderBrush="{Binding Colour}" BorderThickness="0,2,0,0">
+                                <StackPanel>
+                                    <DockPanel Margin="5,0,5,8">
+                                        <TextBlock DockPanel.Dock="Right" Text="{Binding Count}" FontSize="19" Foreground="{Binding Colour}"/>
+                                        <TextBlock Text="{Binding Title}" FontWeight="SemiBold" FontSize="20" Foreground="{Binding Colour}"/>
+                                    </DockPanel>
+                                    <ItemsControl ItemsSource="{Binding Seats}"/>
+                                </StackPanel>
+                            </Border>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <Popup x:Name="CustomPopup" Placement="Center" StaysOpen="False" AllowsTransparency="True"
+                       PlacementTarget="{Binding RelativeSource={RelativeSource AncestorType=Window}}"/>
 				<StackPanel x:Name="Offline" Margin="0,24,0,0" TextElement.FontFamily="{StaticResource Ui}" TextElement.Foreground="{StaticResource Text}">
                     <StackPanel.Style>
                         <Style TargetType="StackPanel">
