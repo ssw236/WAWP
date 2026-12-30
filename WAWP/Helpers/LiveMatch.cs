@@ -1316,6 +1316,7 @@ public class LiveMatch
                 // The current act's ranked record, for the win rate, and RR, for the rank bar.
                 if (i == 0 && act is not null)
                 {
+                    rankData.CompetitiveSeason = seasonData[0];
                     rankData.ActWins = act.NumberOfWinsWithPlacements;
                     rankData.ActGames = act.NumberOfGames;
                     rankData.Rr = act.RankedRating;
@@ -1328,20 +1329,15 @@ public class LiveMatch
                 var act = actJsonElement.Deserialize<ActInfo>();
                 if (act is null)
                     continue;
-                Guid.TryParse(seasonKey, out var season);
-                var tiers = (act.WinsByTier?.Keys ?? Enumerable.Empty<string>())
-                    .Select(key => int.TryParse(key, out var tier) ? tier : 0)
-                    .Append(act.CompetitiveTier);
-                foreach (var tier in tiers)
+                if (!Guid.TryParse(seasonKey, out var season) || season == Guid.Empty)
+                    continue;
+                var value = PeakWinTier(act, season);
+                if (value > rankData.PeakTier || (value == rankData.PeakTier && value > 0 &&
+                    acts.TryGetValue(season, out var candidate) &&
+                    (!acts.TryGetValue(peakSeason, out var previous) || candidate.Start > previous.Start)))
                 {
-                    var value = ActTier(tier, season);
-                    if (value > rankData.PeakTier || (value == rankData.PeakTier &&
-                        acts.TryGetValue(season, out var candidate) &&
-                        (!acts.TryGetValue(peakSeason, out var previous) || candidate.Start > previous.Start)))
-                    {
-                        rankData.PeakTier = value;
-                        peakSeason = season;
-                    }
+                    rankData.PeakTier = value;
+                    peakSeason = season;
                 }
             }
         }
@@ -1353,7 +1349,7 @@ public class LiveMatch
             seasonData[0] == Guid.Empty
             && content?.LatestCompetitiveUpdate is { TierAfterUpdate: > 2 } latest
         )
-            ranks[0] = latest.TierAfterUpdate;
+            ranks[0] = ActTier(latest.TierAfterUpdate, Guid.Empty);
 
         if (ranks[0] >= 24 && seasonData[0] != Guid.Empty)
         {
@@ -1416,14 +1412,25 @@ public class LiveMatch
         return rankData;
     }
 
+    // Historical tier keys can exist without wins. The current rank is applied separately.
+    public static int PeakWinTier(ActInfo act, Guid season)
+    {
+        if (act?.WinsByTier == null || act.NumberOfGames <= 0) return 0;
+        var best = 0;
+        foreach (var (key, wins) in act.WinsByTier)
+            if (wins > 0 && wins <= act.NumberOfGames && int.TryParse(key, out var tier))
+                best = Math.Max(best, ActTier(tier, season));
+        return best;
+    }
+
     // A rank as Riot numbers it today. Tiers 1 and 2 are unused; before Ascendant was added,
     // Immortal and Radiant were three tiers lower.
     public static int ActTier(int tier, Guid season)
     {
-        if (tier is 1 or 2)
+        if (tier is < 3 or > 27)
             return 0;
         if (tier >= 21 && Constants.BeforeAscendantSeasons.Contains(season))
-            return tier + 3;
+            return tier <= 24 ? tier + 3 : 0;
         return tier;
     }
 

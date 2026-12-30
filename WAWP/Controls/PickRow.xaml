@@ -79,9 +79,10 @@
 			<Grid Margin="10,10,16,10">
 				<Grid.ColumnDefinitions>
 					<ColumnDefinition Width="76" />
-					<ColumnDefinition Width="250" />
-					<ColumnDefinition Width="190" />
-					<ColumnDefinition Width="236" />
+					<ColumnDefinition Width="224" />
+					<ColumnDefinition Width="166" />
+					<ColumnDefinition Width="84" />
+					<ColumnDefinition Width="224" />
 					<ColumnDefinition Width="*" />
 				</Grid.ColumnDefinitions>
 
@@ -270,16 +271,17 @@
 					<StackPanel x:Name="Peak" Margin="0,5,0,0" Orientation="Horizontal" Background="Transparent"
 					            ToolTip="{Binding Player.RankData.PeakTooltip, ElementName=Self}">
 						<TextBlock Margin="0,0,6,0" VerticalAlignment="Center" Style="{StaticResource Caption}" Text="PEAK" />
-						<Image Width="16" Height="16" RenderOptions.BitmapScalingMode="HighQuality"
+						<Image Width="14" Height="14" RenderOptions.BitmapScalingMode="HighQuality"
 						       Source="{Binding Player.RankData.PeakImage, ElementName=Self}" />
-						<TextBlock Margin="5,0,0,0" VerticalAlignment="Center" FontSize="11.5" Foreground="{StaticResource Text2}"
+						<TextBlock Margin="4,0,0,0" VerticalAlignment="Center" FontSize="11" Foreground="{StaticResource Text2}"
 						           Text="{Binding Player.RankData.PeakName, ElementName=Self, Converter={StaticResource TitleCase}}" />
                         <TextBlock Margin="5,0,0,0" VerticalAlignment="Center" FontSize="10.5" Foreground="{StaticResource Text3}" Text="{Binding Player.RankData.PeakAct, ElementName=Self}" />
 					</StackPanel>
 				</StackPanel>
 
 				<!-- This act's record; K/D, headshots and combat score over their last 5. -->
-				<Border Grid.Column="3" Margin="0,8,14,8" CornerRadius="8" Background="#0DFFFFFF">
+                <ic:ScoreBadge x:Name="WawpRating" Grid.Column="3" DataContext="{Binding Player.SeasonScore, ElementName=Self}"/>
+				<Border Grid.Column="4" Margin="0,8,14,8" CornerRadius="8" Background="#0DFFFFFF">
 					<UniformGrid x:Name="Figures" Columns="4" VerticalAlignment="Center">
 						<StackPanel Background="Transparent" ToolTip="{Binding Player.RankData.WinRateTooltip, ElementName=Self}">
 							<TextBlock Style="{StaticResource Figure}"
@@ -302,7 +304,7 @@
 				</Border>
 
 				<!-- Their last 5: the agent played, edged in the result's colour, with the RR. -->
-				<Grid x:Name="Last5" Grid.Column="4" Height="58" VerticalAlignment="Center">
+				<Grid x:Name="Last5" Grid.Column="5" Height="58" VerticalAlignment="Center">
 					<ItemsControl ItemsSource="{Binding Player.RecentStats.Matches, ElementName=Self}">
 						<ItemsControl.ItemsPanel>
 							<ItemsPanelTemplate>

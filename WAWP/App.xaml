@@ -47,11 +47,12 @@
 		<!-- The player table's columns, shared by its header and its rows so they line up. The name
 		     takes what's left of the page's width (1280 to 1500 units: see Helpers/BoardFit). -->
 		<GridLength x:Key="Col.Agent">64</GridLength>
-		<GridLength x:Key="Col.Rank">152</GridLength>
-		<GridLength x:Key="Col.Peak">130</GridLength>
+		<GridLength x:Key="Col.Rank">158</GridLength>
+        <GridLength x:Key="Col.Score">94</GridLength>
+		<GridLength x:Key="Col.Peak">98</GridLength>
 		<GridLength x:Key="Col.Act">82</GridLength>
-		<GridLength x:Key="Col.Stat">62</GridLength>
-		<GridLength x:Key="Col.Last5">380</GridLength>
+		<GridLength x:Key="Col.Stat">70</GridLength>
+		<GridLength x:Key="Col.Last5">250</GridLength>
 
 		<!-- A player's #tag after their name: quieter than the name, and lit up with it when the name
 		     is hovered (it's part of the link to their profile). -->

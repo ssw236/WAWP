@@ -31,6 +31,7 @@ public static class Program
         StartingSide();
         Section("Ranks and hints");
         RanksAndHints();
+        ScoreChecks();
         Check("act label", LiveMatch.ActLabel("EPISODE 8: ACT III", default) == "E8 A3"
             && LiveMatch.ActLabel("Season 26 // Act 4", default) == "S26 A4");
         Check("agent select clock", MatchViewModel.FormatPickTime(60001) == "1:01"
@@ -132,6 +133,34 @@ public static class Program
         }
     }
 
+    private static void ScoreChecks()
+    {
+        var blue = Guid.NewGuid();
+        var ally = Guid.NewGuid();
+        var red = Guid.NewGuid();
+        var assist = Guid.NewGuid();
+        object Player(Guid subject, string teamId) => new { subject, teamId, stats = new { score = 210, roundsPlayed = 1 } };
+        object Kill(Guid killer, Guid victim, int roundTime, params Guid[] assistants) => new { killer, victim, roundTime, assistants };
+        object Stats(Guid subject, Guid receiver, int damage, params object[] kills) =>
+            new { subject, damage = new[] { new { receiver, damage } }, kills };
+        Dictionary<Guid, RoundTotals> Round(int trade) => RecentMatches.RoundPerformance(System.Text.Json.JsonSerializer.SerializeToElement(new
+        {
+            players = new[] { Player(blue, "Blue"), Player(ally, "Blue"), Player(red, "Red"), Player(assist, "Blue") },
+            roundResults = new[] { new { winningTeam = "Blue", playerStats = new[] {
+                Stats(blue, red, 30), Stats(ally, red, 120, Kill(ally, red, trade, assist)),
+                Stats(red, blue, 150, Kill(red, blue, 1000), Kill(red, assist, 1500)), Stats(assist, ally, 50)
+            } } }
+        }));
+        var totals = Round(6000);
+        Check("KAST counts a five-second trade, win, ACS and net enemy damage", totals[blue] == new RoundTotals(1, 1, 1, 210, -120));
+        Check("KAST excludes late trades and includes assists", Round(6501)[blue].Kast == 0 && Round(6501)[assist].Kast == 1);
+        Check("KAST counts a round once and ignores friendly damage", totals[ally].Kast == 1 && totals[ally].Delta == 120 && totals[red].Wins == 0);
+        var average = new WawpScore(new(100, 50, 70, 21000, 0), 5, 8);
+        Check("WAWP midpoint and incomplete coverage", average.Value == 500 && average.Grade == "B" && average.Partial);
+        Check("score bounded from zero to one thousand", new WawpScore(new(10, 10, 10, 4000, 800), 1, 1).Value == 1000
+            && new WawpScore(new(10, 0, 0, 0, -800), 1, 1).Value == 0);
+    }
+
     private static void RanksAndHints()
     {
         var beforeAscendant = Constants.BeforeAscendantSeasons[0];
@@ -139,6 +168,16 @@ public static class Program
         Check("Immortal 1 before Ascendant is Immortal 1 today", LiveMatch.ActTier(21, beforeAscendant) == 24);
         Check("Radiant before Ascendant is Radiant today", LiveMatch.ActTier(24, beforeAscendant) == 27);
         Check("ranks since Ascendant stay as they are", LiveMatch.ActTier(21, Guid.NewGuid()) == 21);
+        var oct23 = Guid.Parse("4401f9fd-4170-2e4c-4bc3-f3b4d7d150d1");
+        var history = new ActInfo { NumberOfGames = 12, CompetitiveTier = 27,
+            WinsByTier = new() { ["23"] = 4, ["27"] = 0, ["25"] = -1, ["26"] = 17, ["99"] = 1 } };
+        Check("zero-win Radiant and invalid tiers do not inflate the October 2023 peak", LiveMatch.PeakWinTier(history, oct23) == 23);
+        history.WinsByTier["27"] = 1;
+        Check("confirmed Radiant win counts", LiveMatch.PeakWinTier(history, oct23) == 27);
+        history.NumberOfGames = 0;
+        Check("unplayed acts do not contribute a peak", LiveMatch.PeakWinTier(history, oct23) == 0);
+        Check("legacy Radiant win is normalized once", LiveMatch.PeakWinTier(
+            new ActInfo { NumberOfGames = 2, WinsByTier = new() { ["24"] = 1 } }, beforeAscendant) == 27);
 
         var record = new RankData { ActWins = 33, ActGames = 61 };
         Check("win rate is wins over games", record.WinRate == "54%", record.WinRate);

@@ -18,7 +18,7 @@ namespace WAWP.Helpers;
 // Each player's last few matches (agent, kills/deaths/assists, combat score, headshot rate and
 // result) from Riot's match history. A match's details are the same for everyone in it and
 // never change, so each match is fetched once and kept as a small summary.
-public static class RecentMatches
+public static partial class RecentMatches
 {
     public const int Count = 5;
 
@@ -56,6 +56,8 @@ public static class RecentMatches
         DateTimeOffset Start,
         Dictionary<Guid, PlayerLine> Players,
         Dictionary<string, TeamLine> Teams,
+        Guid Season,
+        Dictionary<Guid, RoundTotals> Performance,
         string[] RoundWinners
     );
 
@@ -471,6 +473,8 @@ public static class RecentMatches
             DateTimeOffset.FromUnixTimeMilliseconds(startMillis),
             players,
             teams,
+            GuidOf(info, "seasonId"),
+            (Str(info, "queueID") ?? Str(info, "queueId")) == "competitive" ? RoundPerformance(root) : null,
             Items(root, "roundResults").OrderBy(r => Int(r, "roundNum"))
                 .Select(r => Str(r, "winningTeam")).ToArray()
         );

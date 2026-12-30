@@ -81,8 +81,10 @@ public static class Layout
     // last 5 as cards, side by side and inside the strip, with nothing cut off.
     private static void RenderOpen(string output, string name, int width, int height)
     {
-        var view = new Views.Match { DataContext = SampleMatch(Variant.InMatch) };
+        var view = new Views.Match { DataContext = SampleMatch(Variant.InMatch, loaded: true) };
         var host = LaidOut(view, width, height);
+        var overview = new Views.Match { DataContext = view.DataContext };
+        Save(output, "match-loaded", LaidOut(overview, width, 754), width, 754);
         var row = Descendants(view).OfType<PlayerControl>().First(r => r.ActualHeight > 0);
         row.Expanded = true;
         host.UpdateLayout();
@@ -620,6 +622,18 @@ public static class Layout
         else
             CheckRows(name, view, 10);
         CheckMatch(name, view, variant);
+        var scores = Descendants(view).OfType<FrameworkElement>()
+            .Where(row => row.ActualHeight > 0 && (variant == Variant.AgentSelect ? row is PickRow : row is PlayerControl))
+            .SelectMany(row => Descendants(row).OfType<ScoreBadge>()).ToList();
+        Program.Check($"{name}: score badges fit beside each player",
+            scores.Count == (variant == Variant.AgentSelect ? 5 : 10) &&
+            scores.All(b => b.ActualWidth > 0 && On(view, b).Right <= view.ActualWidth + Slack),
+            $"{scores.Count} badges");
+        var crowns = scores.Select(b => (FrameworkElement)b.FindName("Crown")).Where(c => c.Visibility == Visibility.Visible).Select(c => On(view, c)).ToList();
+        var points = scores.Select(b => On(view, (FrameworkElement)b.FindName("Points"))).ToList();
+        Program.Check($"{name}: crowns and numbers stay aligned across grades and partial scores",
+            crowns.Count > 0 && crowns.All(c => Math.Abs(c.Left - crowns[0].Left) < 1 && Math.Abs(c.Width - crowns[0].Width) < 1)
+            && points.All(p => Math.Abs(p.Left - points[0].Left) < 1 && p.Left > crowns[0].Right));
         CheckTagFollowsLink(name, view);
         Save(output, name, host, width, height);
     }
@@ -717,6 +731,11 @@ public static class Layout
                 problems.Add($"{who}: last 5 matches are cut off");
             var shown = row.PlayerCell.RecentStats?.Matches.Count ?? 0;
             var tiles = Descendants(matches).OfType<TextBlock>().Count(t => t.ActualWidth > 0);
+            var portraits = Descendants(matches).OfType<Image>().Where(i => i.Source != null && i.ActualHeight > 0).ToList();
+            if (portraits.Count != shown || portraits.Any(i => i.Parent is not Grid tile ||
+                !tile.Children.OfType<TextBlock>().Any(label => On(view, i).Bottom <= On(view, label).Top + Slack
+                    && Math.Abs(On(view, i).Left + On(view, i).Width / 2 - On(view, label).Left - On(view, label).Width / 2) <= Slack)))
+                problems.Add($"{who}: recent agent icons missing or misaligned");
             if (tiles != shown)
                 problems.Add($"{who}: {tiles} of {shown} matches show");
 
@@ -744,7 +763,7 @@ public static class Layout
                 misaligned.Add("a table has no header or no rows");
                 continue;
             }
-            foreach (var (label, part) in new[] { ("Current", "Rank"), ("K/D", "Kd"), ("Act", "Act") })
+            foreach (var (label, part) in new[] { ("Current", "Rank"), ("K/D", "Kd"), ("Act WR", "Act"), ("WAWP", "WawpRating") })
             {
                 var text = header.Children.OfType<TextBlock>().FirstOrDefault(t => t.Text == label);
                 var column = On(view, (FrameworkElement)first.FindName(part));
@@ -803,7 +822,7 @@ public static class Layout
         if (rows.Count == 0)
             return;
 
-        string[] order = { "Agent", "NameBlock", "Rank", "Figures", "Last5" };
+        string[] order = { "Agent", "NameBlock", "Rank", "WawpRating", "Figures", "Last5" };
         var problems = new List<string>();
         foreach (var row in rows)
         {
@@ -1052,7 +1071,8 @@ public static class Layout
         Variant variant,
         string side = "Defending",
         string queue = "swiftplay",
-        string mode = "Swiftplay"
+        string mode = "Swiftplay",
+        bool loaded = false
     )
     {
         var title = variant switch
@@ -1061,7 +1081,7 @@ public static class Layout
             Variant.LongModeName => "LAST 5 TEAM DEATHMATCH",
             _ => "LAST 5 RANKED"
         };
-        var players = SamplePlayers(title, showRr: variant == Variant.InMatch);
+        var players = SamplePlayers(title, showRr: variant == Variant.InMatch, loaded: loaded);
 
         var left = players.Take(5).ToList();
         var right = variant == Variant.AgentSelect ? new List<Player>() : players.Skip(5).ToList();
@@ -1116,14 +1136,14 @@ public static class Layout
             // What the refresh button says: agent select is followed live; a match isn't reloaded.
             RefreshTime = variant == Variant.AgentSelect ? "Live" : "In game",
             // The longest notice: one kind of request waits.
-            RateLimitNotice = variant == Variant.InMatch ? "Riot limit on match history: 42s" : null
+            RateLimitNotice = variant == Variant.InMatch && !loaded ? "Riot limit on match history: 42s" : null
         };
     }
 
     // Ten sample players. Named players link to their tracker, as in WAWP; the 3rd has a name
     // longer than Riot allows and the 5th hides theirs. The 4th and 7th have played you before,
     // the 2nd and 7th are possible smurfs, and the 10th's last 5 are still loading.
-    private static List<Player> SamplePlayers(string title, bool showRr)
+    private static List<Player> SamplePlayers(string title, bool showRr, bool loaded = false)
     {
         var root = Constants.LocalAppDataPath;
         var gun = new Uri(Path.Combine(root, "gun.png"));
@@ -1180,14 +1200,14 @@ public static class Layout
                 })
                 .ToList();
             var stats =
-                i == 9
+                i == 9 && !loaded
                     ? RecentStatsData.Loading
                     : new RecentStatsData
                     {
                         Matches = matches,
-                        Kd = "1.24",
-                        Acs = "231",
-                        Headshots = "24%",
+                        Kd = (1.24 - i * 0.04).ToString("0.00", CultureInfo.InvariantCulture),
+                        Acs = (231 - i * 5).ToString(),
+                        Headshots = $"{24 + i * 7 % 13}%",
                         Record = "3W 2L",
                         Complete = true
                     };
@@ -1215,6 +1235,8 @@ public static class Layout
                         }
                     ),
                     AccountLevel = levels[i].ToString(CultureInfo.InvariantCulture),
+                    SeasonScore = i == 9 && !loaded ? null : new WawpScore(new RoundTotals(100, 59 - i * 2, 84 - i * 3,
+                        30000 - i * 1800, 5400 - i * 1100), 5, i == 2 && !loaded ? 12 : 5),
                     PlayerUiData = new PlayerUIData
                     {
                         BackgroundColour = i == 0 ? "#1C9DB2FF" : "#0DFFFFFF",

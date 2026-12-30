@@ -263,6 +263,7 @@ public partial class SkinData
 [INotifyPropertyChanged]
 public partial class RankData
 {
+    public Guid CompetitiveSeason { get; set; }
     // RR in the current act, for the bar under the rank.
     public int Rr { get; set; }
 
@@ -301,7 +302,8 @@ public partial class RankData
     // Wins and losses, e.g. "38-35".
     public string ActRecord => ActGames > 0 ? $"{ActWins}-{ActGames - ActWins}" : null;
 
-    public string PeakTooltip => PeakName is null ? null : $"Peak rank: {PeakName}" + (PeakAct is null ? "" : $" · {PeakAct}");
+    public string PeakTooltip => PeakName is null ? null : $"Peak rank: {PeakName}" + (PeakAct is null ? "" : $" · {PeakAct}")
+        + Environment.NewLine + "Highest tier with a recorded competitive win, or current rank if higher.";
 
     public string WinRateTooltip =>
         ActGames > 0
@@ -395,6 +397,9 @@ public partial class MatchDetails
 [INotifyPropertyChanged]
 public partial class Player
 {
+    [ObservableProperty]
+    private WawpScore _seasonScore;
+
     [ObservableProperty]
     private string _accountLevel;
 

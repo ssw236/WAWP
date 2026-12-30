@@ -10,7 +10,7 @@
   <img alt="License" src="https://img.shields.io/github/license/ssw236/WAWP?color=6E8BFF">
 </p>
 
-![Live 8–5 scoreboard with both teams and the total rounds played](Screenshots/match.png)
+![Live 8–5 scoreboard with WAWP Scores, peak acts and recent results](Screenshots/match.png)
 
 ## What it shows
 
@@ -18,11 +18,26 @@ For everyone in your match, and for your party while you're in the lobby:
 
 - **Rank:** current rank and RR, peak rank, and the ranks from the last few acts
 - **This act:** wins and losses, and the win rate
-- **Form:** K/D, headshot % and ACS, plus the last five games as the agent played and the RR won or lost. Click a player for the map, score, K/D/A, ACS and headshots of each one
+- **Recent form** shows K/D, headshot percentage, ACS and the last five results. In game, hover a result for the agent and match details, or click the player to see all five games.
 - **Parties:** who queued together, shown as a coloured edge on their rows
 - **Badges:** players you've had on your team or against you before, and possible smurfs (a fresh account with a good K/D and few paid skins, or a new account with a high rank, aim or win rate)
 - **Skins:** each player's Vandal and Phantom
-- **Names:** tracker.gg links for you, your party and anyone who shows their name. Players who hide their name stay hidden.
+- **Names** link to public Tracker profiles. Hidden names stay hidden.
+
+### WAWP Score
+
+In agent select and in game, hover the crown for a breakdown of the current competitive act. An asterisk marks a partial score while match history loads. A dash means no usable ranked rounds are available yet.
+
+WAWP uses its own 0–1,000 scale. Each metric contributes up to 250 points, increasing linearly across the ranges below. Scores outside each range stop at 0 or 250.
+
+| Metric | 0 points | 250 points |
+| --- | ---: | ---: |
+| Rounds won | 40% | 60% |
+| KAST | 55% | 85% |
+| Average combat score | 110 | 310 |
+| Damage dealt minus damage received per round | −60 | +60 |
+
+KAST counts a round once if the player got a kill or assist, survived, or a teammate killed their killer within five seconds. Grades start at 800 for S, 600 for A, 400 for B and 300 for C. Lower scores receive D.
 
 With VALORANT closed, click any of your last five synced matches to open its full scoreboard. WAWP saves scores and available Riot IDs for the last synced account in `%LOCALAPPDATA%\WAWP\recent-games.json`. Anyone using the same Windows account can view them. Click a Riot ID to open Tracker in your browser. The scoreboard works offline, and Tracker needs an internet connection.
 
@@ -31,6 +46,8 @@ It works in every game mode, refreshes by itself, and is translated into 15+ lan
 ## Screenshots
 
 These screens use sample matches. Select an image to view it at full size.
+
+![Custom lobby with both teams side by side](Screenshots/custom-lobby.png)
 
 | Lobby | Agent select |
 |:---:|:---:|

@@ -551,6 +551,43 @@ public partial class MatchViewModel : ObservableObject
     private Guid _statsMatchId;
     private readonly ConcurrentDictionary<Guid, LatestMatchInfo> _latestMatches = new();
     private readonly ConcurrentDictionary<Guid, RecentStatsData> _shownStats = new();
+    private readonly ConcurrentDictionary<(Guid Match, Guid Player, Guid Season), byte> _scoreLoads = new();
+    private readonly ConcurrentDictionary<(Guid Player, Guid Season, int Games), WawpScore> _scores = new();
+
+    private async Task UpdateScoreAsync(Player player, Guid match)
+    {
+        if (player.RankData is not { ActGames: > 0 } rank || rank.CompetitiveSeason == Guid.Empty) return;
+        var id = player.PlayerUiData.Puuid;
+        var season = rank.CompetitiveSeason;
+        var key = (id, season, rank.ActGames);
+        var load = (match, id, season);
+        bool Active() => !_detached && match == _statsMatchId && match == LiveMatch.Matchid;
+        if (!Active()) return;
+        if (_scores.TryGetValue(key, out var cached))
+        {
+            player.SeasonScore = cached;
+            if (!cached.Partial) return;
+        }
+        if (!_scoreLoads.TryAdd(load, 0)) return;
+        try
+        {
+            do
+            {
+                await RecentMatches.LoadSeasonAsync(id, season, rank.ActGames, Active, score =>
+                {
+                    if (!Active() || (_scores.TryGetValue(key, out var last) && last.Games >= score.Games)) return;
+                    _scores[key] = score;
+                    foreach (var row in CurrentPlayers().Where(p => p.PlayerUiData.Puuid == id && p.RankData?.CompetitiveSeason == season))
+                        row.SeasonScore = score;
+                }).ConfigureAwait(false);
+                if (!RateLimit.Active || !Active() || _scores.GetValueOrDefault(key) is { Partial: false }) break;
+                var delay = RateLimit.Until - DateTime.UtcNow + TimeSpan.FromSeconds(2);
+                if (delay > TimeSpan.Zero) await Task.Delay(delay).ConfigureAwait(false);
+            } while (Active());
+        }
+        catch (Exception ex) { Constants.Log.Warning("Season score unavailable: {Message}", ex.Message); }
+        finally { _scoreLoads.TryRemove(load, out _); }
+    }
     private readonly SemaphoreSlim _recentStatsLock = new(1);
 
     // Who was in one of your recent matches; null for players checked and not found.
@@ -729,6 +766,7 @@ public partial class MatchViewModel : ObservableObject
         if (await RecentMatches.FindPartiesAsync(players).ConfigureAwait(false) && LiveMatch.Matchid == _statsMatchId)
             LiveMatch.AddPlayerParties(players);
         await UpdatePlayedBeforeAsync(players).ConfigureAwait(false);
+        foreach (var player in players) _ = UpdateScoreAsync(player, _statsMatchId);
         if (LiveMatch.Matchid == _statsMatchId)
             BadgeLegend = PlayerHints.Legend(players);
         if (
