@@ -88,47 +88,61 @@ public static partial class RecentMatches
         try
         {
             if (!active() || RateLimit.Active) return null;
-            await Task.Delay(750).ConfigureAwait(false);
+            await Task.Delay(2500).ConfigureAwait(false);
             return active() && !RateLimit.Active ? await request().ConfigureAwait(false) : null;
         }
         finally { SeasonRequests.Release(); }
     }
 
-    public static async Task LoadSeasonAsync(Guid id, Guid season, int expected, Func<bool> active, Action<WawpScore> publish)
+    private static readonly SemaphoreSlim OwnerSync = new(1);
+
+    public static async Task LoadSeasonAsync(Guid id, Guid season, int expected, Func<bool> active, Action<WawpScore> publish, bool backfill = true)
     {
         if (season == Guid.Empty || expected <= 0 || id == Guid.Empty) return;
-        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        var total = new RoundTotals();
-        var games = 0;
-        void Include(MatchSummary game)
+        var mine = id == Constants.Ppuuid;
+        if (mine) await OwnerSync.WaitAsync().ConfigureAwait(false);
+        try
         {
-            if (games >= expected || game?.Season != season || game.Performance == null ||
-                !game.Performance.TryGetValue(id, out var line) || !seen.Add(game.MatchId)) return;
-            total += line;
-            games++;
-            publish(new WawpScore(total, games, expected));
-        }
-
-        foreach (var item in CachedHistory(id) ?? new List<HistoryEntry>())
-            if (item.QueueId == "competitive") Include(CachedSummary(item.MatchId));
-
-        for (var offset = 0; offset < expected && games < expected && active(); offset += HistoryPage)
-        {
-            var page = await BackgroundRequest(() => FetchHistoryAsync(id,
-                $"startIndex={offset}&endIndex={offset + HistoryPage}&queue=competitive"), active).ConfigureAwait(false);
-            if (page == null || page.Count == 0) return;
-            foreach (var item in page)
+            if (!active()) return;
+            var ledger = mine ? SeasonLedger.Read(id, season) : new SeasonLedger();
+            var saved = ledger.Games.Count;
+            string Key(string match) => SavedPlayer.KeyFor(match.ToLowerInvariant(), id);
+            void Include(MatchSummary game)
             {
-                if (!active() || games >= expected) return;
-                if (item.QueueId != "competitive" || seen.Contains(item.MatchId)) continue;
-                var game = CachedSummary(item.MatchId) ??
-                    await BackgroundRequest(() => GetSummaryAsync(item.MatchId), active).ConfigureAwait(false);
-                if (game == null && RateLimit.Active) return;
-                if (game == null) continue;
-                if (game.Season != Guid.Empty && game.Season != season) return;
-                Include(game);
+                if (game?.Queue == "competitive" && game.Season == season && game.Performance != null && game.Performance.TryGetValue(id, out var line))
+                    ledger.Games.TryAdd(Key(game.MatchId), line);
             }
-            if (page.Count < HistoryPage) return;
+            // Reuse summaries even if the last five came from a queue-specific history page.
+            foreach (var entry in Summaries.Values)
+                if (entry.IsValueCreated && entry.Value.IsCompletedSuccessfully)
+                    Include(entry.Value.Result);
+
+            if (mine && ledger.Games.Count != saved) ledger.Save();
+            if (ledger.Score(expected) is { } initial) publish(initial);
+            // Other players get an explicitly marked sample. Never crawl nine other histories.
+            if (!backfill || !mine || LiveMatch.InAgentSelect || ledger.Games.Count >= expected) return;
+
+            for (var offset = 0; offset < expected && active() && id == Constants.Ppuuid; offset += HistoryPage)
+            {
+                var page = await BackgroundRequest(() => FetchHistoryAsync(id,
+                    $"startIndex={offset}&endIndex={offset + HistoryPage}&queue=competitive"), active).ConfigureAwait(false);
+                if (page == null || page.Count == 0) return;
+                foreach (var item in page)
+                {
+                    if (!active() || id != Constants.Ppuuid || ledger.Games.Count >= expected) return;
+                    if (item.QueueId != "competitive" || ledger.Games.ContainsKey(Key(item.MatchId))) continue;
+                    var game = CachedSummary(item.MatchId) ??
+                        await BackgroundRequest(() => GetSummaryAsync(item.MatchId, active), active).ConfigureAwait(false);
+                    if (!active() || id != Constants.Ppuuid || game == null || game.Season != season) return;
+                    var count = ledger.Games.Count;
+                    Include(game);
+                    if (ledger.Games.Count == count) continue;
+                    ledger.Save();
+                    if (ledger.Score(expected) is { } score) publish(score);
+                }
+                if (page.Count < HistoryPage) return;
+            }
         }
+        finally { if (mine) OwnerSync.Release(); }
     }
 }

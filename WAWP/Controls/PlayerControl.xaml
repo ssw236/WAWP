@@ -105,7 +105,7 @@
 					<Border CornerRadius="4">
 						<Border.Background>
 							<ImageBrush Stretch="UniformToFill" RenderOptions.BitmapScalingMode="HighQuality"
-							            ImageSource="{Binding PlayerCell.IdentityData.Image, ElementName=Self}" />
+							            ImageSource="{Binding PlayerCell.IdentityData.Portrait, ElementName=Self}" />
 						</Border.Background>
 					</Border>
 				</Border>
@@ -230,13 +230,18 @@
 
                 <ic:ScoreBadge x:Name="WawpRating" Grid.Column="4" DataContext="{Binding PlayerCell.SeasonScore, ElementName=Self}"/>
 				<!-- The highest rank they have reached. -->
-				<StackPanel x:Name="Peak" Grid.Column="3" VerticalAlignment="Center"
+				<StackPanel x:Name="Peak" Grid.Column="3" VerticalAlignment="Center" Orientation="Horizontal"
 				            Background="Transparent"
 				            ToolTip="{Binding PlayerCell.RankData.PeakTooltip, ElementName=Self}">
-					<TextBlock VerticalAlignment="Center" FontSize="13"
+                    <Image x:Name="PeakIcon" Width="20" Height="20" Margin="0,0,5,0"
+                           RenderOptions.BitmapScalingMode="HighQuality"
+                           Source="{Binding PlayerCell.RankData.PeakImage, ElementName=Self}"/>
+                    <StackPanel VerticalAlignment="Center">
+					<TextBlock VerticalAlignment="Center" FontSize="12.5"
 					           Foreground="{StaticResource Text2}"
 					           Text="{Binding PlayerCell.RankData.PeakName, ElementName=Self, Converter={StaticResource TitleCase}, TargetNullValue=–}" />
                     <TextBlock FontSize="11" Foreground="{StaticResource Text3}" Text="{Binding PlayerCell.RankData.PeakAct, ElementName=Self}" />
+                    </StackPanel>
 				</StackPanel>
 
 				<!-- Hover the act win rate for the full record. -->
@@ -346,9 +351,6 @@
 			</Grid>
 		</Border>
 
-		<!-- More about them, opened by clicking the row. -->
-		<ic:PlayerDetails x:Name="DetailsPanel" Visibility="Collapsed" Player="{Binding PlayerCell, ElementName=Self}"
-		                  SkinsClicked="ButtonUpHandler" />
 		</StackPanel>
 
 		<Popup x:Name="popup" VerticalAlignment="Stretch" HorizontalAlignment="Stretch"

@@ -32,7 +32,7 @@
 	</UserControl.Resources>
 
 	<Border Margin="10,0,10,8" Padding="14,10" CornerRadius="0,0,8,8" BorderThickness="1,0,1,1"
-	        Background="#0AFFFFFF" BorderBrush="{StaticResource GlassEdge}"
+	        Background="#202330" BorderBrush="{StaticResource GlassEdge}"
 	        TextElement.FontFamily="{StaticResource Ui}" TextElement.Foreground="{StaticResource Text}">
 		<Grid>
 			<Grid.ColumnDefinitions>
@@ -105,7 +105,8 @@
 					</ItemsControl.ItemsPanel>
 					<ItemsControl.ItemTemplate>
 						<DataTemplate>
-							<Border Margin="0,0,8,0" Padding="8,7" VerticalAlignment="Top" CornerRadius="7" BorderThickness="2,0,0,0"
+                            <Grid Margin="0,0,8,0" VerticalAlignment="Top">
+							<Border Padding="8,7" VerticalAlignment="Top" CornerRadius="7" BorderThickness="2,0,0,0"
 							        Background="#0DFFFFFF" BorderBrush="{Binding ResultColour}" ToolTip="{Binding Tooltip}">
 								<StackPanel>
 									<DockPanel>
@@ -127,16 +128,20 @@
 											<Run Text="{Binding Score, Mode=OneWay}" Foreground="{StaticResource Text}" />
 										</TextBlock>
 									</DockPanel>
-									<TextBlock Margin="0,3,0,0" FontSize="12" Foreground="{StaticResource Text2}" TextTrimming="CharacterEllipsis">
-										<Run Text="{Binding Kda, Mode=OneWay}" FontWeight="SemiBold" Foreground="{StaticResource Text}" />
-										<Run Text=" · " />
-										<Run Text="{Binding Acs, Mode=OneWay}" FontWeight="SemiBold" Foreground="{StaticResource Text}" />
-										<Run Text="ACS · " />
-										<Run Text="{Binding Headshots, Mode=OneWay}" FontWeight="SemiBold" Foreground="{StaticResource Text}" />
-										<Run Text="HS" />
-									</TextBlock>
+                                    <Grid Margin="0,3,0,0" TextElement.FontSize="11.5">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                            <ColumnDefinition Width="*"/>
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock Text="{Binding Kda}" ToolTip="Kills / deaths / assists"/>
+                                        <TextBlock Grid.Column="1" Text="{Binding Acs, StringFormat={}{0} ACS}" Foreground="{StaticResource Text2}"/>
+                                        <TextBlock Grid.Column="2" HorizontalAlignment="Right" Text="{Binding Headshots, StringFormat={}{0} HS}" Foreground="{StaticResource Text2}"/>
+                                    </Grid>
 								</StackPanel>
 							</Border>
+                            <Button Style="{StaticResource OpenLeaderboard}" Click="OpenBoard" ToolTip="{Binding Tooltip, StringFormat={}{0} · View scoreboard}"/>
+                            </Grid>
 						</DataTemplate>
 					</ItemsControl.ItemTemplate>
 				</ItemsControl>

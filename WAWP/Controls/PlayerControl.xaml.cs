@@ -62,15 +62,33 @@ public partial class PlayerControl : UserControl
         e.Handled = true;
     }
 
-    // Whether the strip with more about them is open under the row.
+    public PlayerDetails DetailsPanel { get; private set; }
+
+    internal void ReleaseDetails()
+    {
+        if (DetailsPanel != null) DetailsPanel.SkinsClicked -= ButtonUpHandler;
+        DetailsPanel = null;
+    }
+
     public bool Expanded
     {
-        get => DetailsPanel.Visibility == Visibility.Visible;
+        get => DetailsPanel?.Parent != null;
         set
         {
+            if (value == Expanded) return;
+            DependencyObject host = this;
+            while (host != null && host is not Views.Match)
+                host = System.Windows.Media.VisualTreeHelper.GetParent(host);
+            if (host is not Views.Match match) return;
             if (value)
-                DetailsPanel.Refresh();
-            DetailsPanel.Visibility = value ? Visibility.Visible : Visibility.Collapsed;
+            {
+                DetailsPanel = new PlayerDetails { Player = PlayerCell };
+                DetailsPanel.SkinsClicked += ButtonUpHandler;
+                match.ShowDetails(this, DetailsPanel);
+                DetailsPanel.Focusable = true;
+                DetailsPanel.Focus();
+            }
+            else match.CloseDetails();
         }
     }
 

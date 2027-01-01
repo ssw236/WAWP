@@ -12,6 +12,8 @@ namespace WAWP.Controls;
 // The strip that opens under a player's row when it's clicked: see PlayerDetails.xaml.
 public partial class PlayerDetails : UserControl
 {
+    private void OpenBoard(object sender, RoutedEventArgs e) => SavedScoreboard.Open(sender);
+
     public static readonly DependencyProperty PlayerProperty = DependencyProperty.Register(
         nameof(Player),
         typeof(Player),

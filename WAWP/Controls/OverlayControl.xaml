@@ -15,7 +15,7 @@
 			<StackPanel Width="240">
 				<StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
 					<ic:Icon VerticalAlignment="Center" FontSize="16" Foreground="{StaticResource Accent}"
-					                Kind="CircleNotch" Spin="True" />
+					                Kind="CircleNotch" Spin="{Binding IsVisible, RelativeSource={RelativeSource Self}}" />
 					<TextBlock Margin="10,0,0,0" Style="{StaticResource Title}"
 					           Text="{Binding Overlay.Header, ElementName=Self}" />
 				</StackPanel>

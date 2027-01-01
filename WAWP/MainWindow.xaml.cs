@@ -12,9 +12,29 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
-        DataContext = Ioc.Default.GetRequiredService<MainViewModel>();
+        var model = Ioc.Default.GetRequiredService<MainViewModel>();
+        DataContext = model;
+        model.PropertyChanged += (_, _) => RefreshPage();
+        IsVisibleChanged += (_, _) => RefreshPage();
+        StateChanged += (_, _) => RefreshPage();
+        Loaded += (_, _) =>
+        {
+            RefreshPage();
+            model.StartMonitoring();
+        };
         ((App)Application.Current).WindowPlace.Register(this);
         SourceInitialized += (_, _) => DarkTitleBar(new WindowInteropHelper(this).Handle);
+    }
+
+    // Keep the model (and detection) alive, but release the WPF controls, bitmaps
+    // and animation clocks while hidden. Settings owns unsaved control state.
+    private void RefreshPage()
+    {
+        if (DataContext is not MainViewModel model) return;
+        var visible = IsVisible && WindowState != WindowState.Minimized;
+        Backdrop.Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
+        Page.ViewModel = visible || model.SelectedViewModel is SettingsViewModel
+            ? model.SelectedViewModel : null;
     }
 
     // Closing hides WAWP to the tray when that's turned on in its settings.

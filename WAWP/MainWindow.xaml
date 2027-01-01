@@ -17,7 +17,7 @@
 	UseLayoutRounding="True"
 	mc:Ignorable="d">
 	<Grid>
-		<controls:Backdrop />
-		<waiua:ViewModelPresenter ViewModel="{Binding SelectedViewModel}" />
+		<controls:Backdrop x:Name="Backdrop" />
+		<waiua:ViewModelPresenter x:Name="Page" />
 	</Grid>
 </Window>

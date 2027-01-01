@@ -25,7 +25,32 @@ public static partial class RecentMatches
     // Queued together in their latest match only counts if that match was this recent.
     private static readonly TimeSpan PartyMatchWindow = TimeSpan.FromHours(3);
 
-    private static readonly SemaphoreSlim Requests = new(4);
+    // Lobby, picks, match rows and season sync share the same per-endpoint budgets.
+    private static readonly RequestPacer Details = new(3100);
+    private static readonly RequestPacer History = new(1100);
+
+    public sealed class RequestPacer(int spacingMs)
+    {
+        private readonly SemaphoreSlim _gate = new(1);
+        private long _next;
+        private long _slowUntil;
+        public int Spacing => Environment.TickCount64 < _slowUntil ? spacingMs * 2 : spacingMs;
+        public void BackOff() => _slowUntil = Environment.TickCount64 + 15 * 60_000;
+        public async Task<T> RunAsync<T>(Func<Task<T>> send, Func<bool> blocked) where T : class
+        {
+            await _gate.WaitAsync().ConfigureAwait(false);
+            try
+            {
+                if (blocked()) return null;
+                var delay = _next - Environment.TickCount64;
+                if (delay > 0) await Task.Delay((int)delay).ConfigureAwait(false);
+                if (blocked()) return null;
+                _next = Environment.TickCount64 + Spacing;
+                return await send().ConfigureAwait(false);
+            }
+            finally { _gate.Release(); }
+        }
+    }
     private static readonly ConcurrentDictionary<string, Lazy<Task<MatchSummary>>> Summaries =
         new();
 
@@ -53,6 +78,7 @@ public static partial class RecentMatches
     private sealed record MatchSummary(
         string MatchId,
         string MapId,
+        string Queue,
         DateTimeOffset Start,
         Dictionary<Guid, PlayerLine> Players,
         Dictionary<string, TeamLine> Teams,
@@ -74,7 +100,8 @@ public static partial class RecentMatches
 
     // A player's last 5 matches in the mode being played (ranked, unrated, swiftplay...);
     // custom games use any mode.
-    public static async Task<RecentStatsData> GetAsync(Guid puuid, string queueId)
+    public static async Task<RecentStatsData> GetAsync(Guid puuid, string queueId,
+        Func<bool> active = null, Action<RecentStatsData> progress = null)
     {
         if (puuid == Guid.Empty)
             return Failed;
@@ -95,13 +122,26 @@ public static partial class RecentMatches
             if (ids is null)
                 return Failed;
 
-            var summaries = await Task.WhenAll(ids.Select(GetSummaryAsync)).ConfigureAwait(false);
-            var loaded = summaries
-                .Where(s => s is not null && s.Players.ContainsKey(puuid))
-                .ToList();
+            // Queue at most one new detail per player. Cached matches still show immediately.
+            var loaded = new List<MatchSummary>();
+            foreach (var match in ids.Distinct(StringComparer.OrdinalIgnoreCase))
+            {
+                if (active?.Invoke() == false) return Failed;
+                var game = await GetSummaryAsync(match, active).ConfigureAwait(false);
+                if (game == null || !game.Players.ContainsKey(puuid)) continue;
+                loaded.Add(game);
+                if (progress != null && loaded.Count < ids.Count)
+                {
+                    var snapshot = Build(puuid, loaded);
+                    snapshot.Complete = false;
+                    progress(snapshot);
+                }
+            }
             if (ids.Count > 0 && loaded.Count == 0)
                 return Failed;
-            return Build(puuid, loaded);
+            var result = Build(puuid, loaded);
+            if (loaded.Count < ids.Count) result.Complete = false;
+            return result;
         }
         catch (Exception e)
         {
@@ -112,7 +152,7 @@ public static partial class RecentMatches
 
     // Reuse the history and summaries loaded for the lobby or match. Only fill gaps for
     // the signed-in player's five most recent games, regardless of the current queue.
-    public static async Task SaveMineAsync(Player player)
+    public static async Task SaveMineAsync(Player player, bool cachedOnly = false, Func<bool> active = null)
     {
         var id = player.PlayerUiData?.Puuid ?? Guid.Empty;
         if (id == Guid.Empty || id != Constants.Ppuuid) return;
@@ -125,8 +165,8 @@ public static partial class RecentMatches
             var previous = OfflineHistory.Read();
             foreach (var entry in history)
             {
-                if (id != Constants.Ppuuid) return;
-                var game = await GetSummaryAsync(entry.MatchId).ConfigureAwait(false);
+                if (id != Constants.Ppuuid || active?.Invoke() == false) return;
+                var game = cachedOnly ? CachedSummary(entry.MatchId) : await GetSummaryAsync(entry.MatchId, active).ConfigureAwait(false);
                 if (game == null || !game.Players.TryGetValue(id, out var me)) continue;
                 var stats = Build(id, new[] { game });
                 AddRr(stats, player.MatchHistoryData?.RrByMatch);
@@ -184,39 +224,63 @@ public static partial class RecentMatches
             foreach (var (key, name) in missing.Zip(found))
                 names[key] = name;
         }
+        return PlayerRows(game, you, names, true);
+    }
+
+    // The card keeps its original summary even when the global cache rolls over.
+    private static SavedGame Leaderboard(MatchSummary game, Guid focus, RecentMatch row)
+    {
+        var player = game.Players[focus];
+        var own = focus == Constants.Ppuuid;
+        var names = game.Players.Where(p => !p.Value.Hidden || p.Key == Constants.Ppuuid)
+            .ToDictionary(p => p.Key, p => p.Value.RiotId ?? CachedName(p.Key));
+        var map = game.MapId != null && _maps.TryGetValue(game.MapId, out var found) ? found.UUID : Guid.Empty;
+        var mode = game.Queue == "competitive" ? "Ranked" : game.Queue;
+        return new SavedGame(game.Start, mode, map, row.Map, player.Agent, row.AgentName,
+            row.Result, row.Score, row.Kda, row.Acs, row.Headshots, row.Rr)
+        {
+            TeamLabel = own ? "YOUR TEAM" : "THEIR TEAM",
+            RoundResults = RoundResults(game.RoundWinners, player.TeamId, game.Teams.Keys),
+            Players = PlayerRows(game, focus, names, own)
+        };
+    }
+
+    private static List<SavedPlayer> PlayerRows(MatchSummary game, Guid you, Dictionary<Guid, string> names, bool own)
+    {
         var team = game.Players[you].TeamId;
         var solo = game.Players.Values.Select(p => p.TeamId).Distinct().Count() != 2;
         return game.Players.Select(entry =>
         {
             var p = entry.Value;
-            var side = solo ? "All players" : p.TeamId == team ? "Your team" : "Opponents";
+            var side = solo ? "All players" : p.TeamId != team ? "Opponents" : own ? "Your team" : "Their team";
             return new SavedPlayer(p.Agent, _agents.GetValueOrDefault(p.Agent) ?? "Unknown agent",
                 entry.Key == you, side, p.Tier, p.Kills, p.Deaths, p.Assists, p.Score,
                 p.Rounds, p.Damage, p.Headshots, p.Headshots + p.Bodyshots + p.Legshots)
             {
                 RiotId = names.GetValueOrDefault(entry.Key),
+                Badge = own ? "YOU" : "SELECTED",
+                Performance = game.Performance != null && game.Performance.TryGetValue(entry.Key, out var totals)
+                    ? totals : null,
                 MatchPlayerKey = SavedPlayer.KeyFor(game.MatchId, entry.Key)
             };
-        }).OrderByDescending(p => p.Team == "Your team")
+        }).OrderByDescending(p => p.Team != "Opponents")
           .ThenByDescending(p => p.Score / (double)Math.Max(1, p.Rounds))
           .ThenByDescending(p => p.Kills).ToList();
     }
 
-    // A player's latest finished match in any mode, for telling who queued together and for
-    // their account level when they hide it in game. Null if it couldn't be loaded.
-    public static async Task<LatestMatchInfo> GetLatestAsync(Guid puuid)
+    // Avoid fetching an unrelated mode solely for level or party hints.
+    internal static LatestMatchInfo CachedLatest(Guid puuid)
     {
         if (puuid == Guid.Empty)
             return null;
         try
         {
-            var history = await GetHistoryAsync(puuid).ConfigureAwait(false);
-            if (history is null)
-                return null;
+            var history = CachedHistory(puuid);
+            if (history is null) return null;
             if (history.Count == 0)
                 return new LatestMatchInfo(null, Guid.Empty, default, 0);
 
-            var latest = await GetSummaryAsync(history[0].MatchId).ConfigureAwait(false);
+            var latest = CachedSummary(history[0].MatchId);
             if (latest is null)
                 return null;
             return latest.Players.TryGetValue(puuid, out var line)
@@ -225,7 +289,7 @@ public static partial class RecentMatches
         }
         catch (Exception e)
         {
-            Constants.Log.Error("RecentMatches.GetLatestAsync failed: {e}", e);
+            Constants.Log.Error("RecentMatches.CachedLatest failed: {e}", e);
             return null;
         }
     }
@@ -237,31 +301,23 @@ public static partial class RecentMatches
     // opening a new one each.
     private static readonly RestClient Client = new();
 
-    private static async Task<RestResponse> RequestAsync(string url)
+    private static async Task<RestResponse> RequestAsync(string url, Func<bool> active = null)
     {
         if (RateLimit.Holds(url))
             return null;
-        RestResponse response;
-        await Requests.WaitAsync().ConfigureAwait(false);
-        try
+        var account = Constants.Ppuuid;
+        var pacer = url.Contains("/match-details/") ? Details : History;
+        return await pacer.RunAsync(async () =>
         {
-            if (RateLimit.Holds(url))
-                return null;
             var request = new RestRequest(url);
             AddAuthToRequest(request);
-            response = await Client.ExecuteGetAsync(request).ConfigureAwait(false);
-        }
-        finally
-        {
-            Requests.Release();
-        }
-        if (!RateLimit.Note(response, url) && !response.IsSuccessful)
-            Constants.Log.Warning(
-                "RecentMatches: request failed ({Status}): {Error}",
-                (int)response.StatusCode,
-                response.ErrorMessage
-            );
-        return response;
+            var response = await Client.ExecuteGetAsync(request).ConfigureAwait(false);
+            if (RateLimit.Note(response, url)) pacer.BackOff();
+            else if (!response.IsSuccessful)
+                Constants.Log.Warning("RecentMatches: request failed ({Status}): {Error}",
+                    (int)response.StatusCode, response.ErrorMessage);
+            return response;
+        }, () => account != Constants.Ppuuid || active?.Invoke() == false || RateLimit.Holds(url)).ConfigureAwait(false);
     }
 
     // Couldn't load: because Riot is limiting requests (it's loaded again once it stops), or not.
@@ -345,24 +401,26 @@ public static partial class RecentMatches
         }
     }
 
-    private static Task<MatchSummary> GetSummaryAsync(string matchId)
+    private static Task<MatchSummary> GetSummaryAsync(string matchId, Func<bool> active = null)
     {
         if (Summaries.Count > 500)
-            Summaries.Clear();
+            foreach (var old in Summaries.Where(p => p.Value.IsValueCreated && p.Value.Value.IsCompletedSuccessfully)
+                .OrderBy(p => p.Value.Value.Result?.Start).Take(50))
+                Summaries.TryRemove(old.Key, out _);
         var lazy = Summaries.GetOrAdd(
             matchId,
-            id => new Lazy<Task<MatchSummary>>(() => FetchSummaryAsync(id))
+            id => new Lazy<Task<MatchSummary>>(() => FetchSummaryAsync(id, active))
         );
         return lazy.Value;
     }
 
-    private static async Task<MatchSummary> FetchSummaryAsync(string matchId)
+    private static async Task<MatchSummary> FetchSummaryAsync(string matchId, Func<bool> active)
     {
         // Details are large; only the summary is kept.
         try
         {
             var response = await RequestAsync(
-                    $"https://pd.{Constants.Region}.a.pvp.net/match-details/v1/matches/{matchId}"
+                    $"https://pd.{Constants.Region}.a.pvp.net/match-details/v1/matches/{matchId}", active
                 )
                 .ConfigureAwait(false);
             if (response is not null && response.IsSuccessful && !string.IsNullOrEmpty(response.Content))
@@ -401,6 +459,9 @@ public static partial class RecentMatches
             : Enumerable.Empty<JsonElement>();
 
     // Parse match totals once for the cards and offline scoreboard.
+    public static RecentMatch ParseCard(Guid player, string matchId, string json) =>
+        Build(player, new[] { ParseSummary(matchId, json) }).Matches.Single();
+
     private static MatchSummary ParseSummary(string matchId, string json)
     {
         using var doc = JsonDocument.Parse(json);
@@ -467,14 +528,16 @@ public static partial class RecentMatches
             teams[id] = new TeamLine(won, Int(t, "roundsWon"));
         }
 
+        var queue = Str(info, "queueID") ?? Str(info, "queueId") ?? "Custom";
         return new MatchSummary(
             matchId,
             Str(info, "mapId"),
+            queue,
             DateTimeOffset.FromUnixTimeMilliseconds(startMillis),
             players,
             teams,
             GuidOf(info, "seasonId"),
-            (Str(info, "queueID") ?? Str(info, "queueId")) == "competitive" ? RoundPerformance(root) : null,
+            WawpScore.SupportsMatch(queue) ? RoundPerformance(root) : null,
             Items(root, "roundResults").OrderBy(r => Int(r, "roundNum"))
                 .Select(r => Str(r, "winningTeam")).ToArray()
         );
@@ -486,6 +549,15 @@ public static partial class RecentMatches
     // Agent icons show small in the cards, 50 at a time: each agent's is decoded once, at about
     // that size, and shared by every card instead of each loading the full image.
     private static readonly ConcurrentDictionary<Guid, ImageSource> AgentIcons = new();
+
+    internal static object Portrait(Uri source)
+    {
+        if (source is { IsAbsoluteUri: true, IsFile: true }
+            && Path.GetFileName(Path.GetDirectoryName(source.LocalPath)) == "agentsimg"
+            && Guid.TryParse(Path.GetFileNameWithoutExtension(source.LocalPath), out var agent))
+            return AgentIcon(agent);
+        return source;
+    }
 
     internal static ImageSource AgentIcon(Guid agent)
     {
@@ -599,6 +671,7 @@ public static partial class RecentMatches
                 new RecentMatch
                 {
                     MatchId = game.MatchId,
+                    BoardFactory = row => Leaderboard(game, puuid, row),
                     AgentImage = AgentIcon(me.Agent),
                     Kda = $"{me.Kills}/{me.Deaths}/{me.Assists}",
                     ResultColour = won ? "#2FD0A0" : lost ? "#F2545B" : "#5C606B",
@@ -644,7 +717,7 @@ public static partial class RecentMatches
         var found = new Dictionary<Guid, PlayedBeforeInfo>();
         try
         {
-            var mine = await GetHistoryAsync(me).ConfigureAwait(false);
+            var mine = CachedHistory(me);
             if (mine is null || mine.Count == 0)
                 return found;
             var myIndex = new Dictionary<string, int>();
@@ -685,10 +758,10 @@ public static partial class RecentMatches
         return found;
     }
 
-    private const int MaxPlayedBeforeDetails = 6;
+    private const int MaxPlayedBeforeDetails = 1;
 
     // Matches fetched per refresh to look for parties (most are loaded already for the last 5).
-    private const int MaxPartyDetails = 8;
+    private const int MaxPartyDetails = 1;
 
     // Riot shows nobody's party during a match except yours and your friends', so, as the
     // Tracker Network's overlay does, parties are found in match history: teammates who were in
@@ -702,7 +775,7 @@ public static partial class RecentMatches
             var histories = new Dictionary<Guid, List<string>>();
             foreach (var player in players.Where(p => p?.PlayerUiData is not null))
             {
-                var history = await GetHistoryAsync(player.PlayerUiData.Puuid).ConfigureAwait(false);
+                var history = CachedHistory(player.PlayerUiData.Puuid);
                 if (history is not null)
                     histories[player.PlayerUiData.Puuid] = history.Select(e => e.MatchId).ToList();
             }

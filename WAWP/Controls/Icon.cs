@@ -193,6 +193,8 @@ public sealed class Icon : FrameworkElement
 
     private void UpdateSpin()
     {
+        if (RenderTransform is RotateTransform old && !old.IsFrozen)
+            old.BeginAnimation(RotateTransform.AngleProperty, null);
         if (!Spin)
         {
             RenderTransform = Transform.Identity;

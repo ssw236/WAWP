@@ -5,7 +5,6 @@
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:controls="clr-namespace:WAWP.Controls"
              xmlns:viewmodels="clr-namespace:WAWP.ViewModels"
-             xmlns:i="http://schemas.microsoft.com/xaml/behaviors"
              xmlns:converters="clr-namespace:WAWP.Converters"
              xmlns:ic="clr-namespace:WAWP.Controls"
              xmlns:p="clr-namespace:WAWP.Properties"
@@ -14,14 +13,6 @@
              mc:Ignorable="d"
              d:DesignHeight="754"
              d:DesignWidth="1536">
-	<i:Interaction.Triggers>
-		<i:EventTrigger EventName="Loaded">
-			<i:InvokeCommandAction Command="{Binding PassiveLoadCheckCommand}" />
-		</i:EventTrigger>
-		<i:EventTrigger EventName="Closing">
-			<i:InvokeCommandAction Command="{Binding StopPassiveLoadAsyncCommand}" />
-		</i:EventTrigger>
-	</i:Interaction.Triggers>
 	<UserControl.Resources>
 		<BooleanToVisibilityConverter x:Key="BooleanToVisibilityConverter" />
 		<!-- The match tables, hidden while agent select shows its own layout. -->
@@ -45,32 +36,21 @@
 		</EventTrigger>
 	</UserControl.Triggers>
 	<Grid ClipToBounds="True">
-		<!-- The map, blurred and dim behind the whole page, for the glass cards to show. Drawn once
-		     and kept as a picture, so the blur isn't redone while the page updates. -->
-		<Image Margin="-120" Stretch="UniformToFill" Opacity="0.28" IsHitTestVisible="False"
-		       RenderOptions.BitmapScalingMode="LowQuality" Source="{Binding Path=Match.MapImage}">
-			<Image.Effect>
-				<BlurEffect Radius="90" KernelType="Gaussian" RenderingBias="Performance" />
-			</Image.Effect>
-			<Image.CacheMode>
-				<BitmapCache RenderAtScale="0.5" />
-			</Image.CacheMode>
-		</Image>
+		<!-- A tiny interpolated colour wash avoids a window-sized blur surface. -->
+		<controls:MapPanel Margin="-120" PixelLimit="24" Opacity="0.28" IsHitTestVisible="False"
+		       RenderOptions.BitmapScalingMode="Linear" Artwork="{Binding Path=Match.MapImage}"/>
 
 		<!-- Keep both teams visible together, including on short displays. -->
 		<Viewbox x:Name="Board" Margin="14,12,14,12" MaxWidth="2300" VerticalAlignment="Top" h:BoardFit.Enabled="True">
-			<StackPanel Width="1500">
+            <Grid Width="1500">
+			<StackPanel>
 				<!-- Banner, one line: the map's name large, then coloured chips for the mode, the
 				     server and (in agent select) the side you start on, and WAWP's buttons on the
 				     right, over the map's picture. -->
 				<Grid x:Name="Banner" Height="62">
 					<Border Style="{StaticResource Glass}" />
-					<Border Width="1050" Margin="1" HorizontalAlignment="Right" CornerRadius="11" Opacity="0.75">
-						<Border.Background>
-							<ImageBrush Stretch="UniformToFill" RenderOptions.BitmapScalingMode="HighQuality"
-							            ImageSource="{Binding Path=Match.MapImage}" />
-						</Border.Background>
-					</Border>
+					<controls:MapPanel Width="1050" Margin="1" HorizontalAlignment="Right" CornerRadius="11" Opacity="0.75"
+					                   RenderOptions.BitmapScalingMode="HighQuality" Artwork="{Binding Match.MapImage}"/>
 					<!-- Fades the picture into the glass on the left, where the words are. -->
 					<Border Margin="1" CornerRadius="11">
 						<Border.Background>
@@ -127,15 +107,7 @@
 										           FontSize="15.5" FontWeight="SemiBold" VerticalAlignment="Center" Text="{Binding RefreshTime}" />
 									</StackPanel>
 								</Button>
-								<ToggleButton Style="{StaticResource IconToggle}" Width="44" Height="44" FontSize="19" ToolTip="Pause automatic refreshing">
-									<i:Interaction.Triggers>
-										<i:EventTrigger EventName="Checked">
-											<i:InvokeCommandAction Command="{Binding Path=StopPassiveLoadAsyncCommand}" />
-										</i:EventTrigger>
-										<i:EventTrigger EventName="Unchecked">
-											<i:InvokeCommandAction Command="{Binding Path=PassiveLoadAsyncCommand}" />
-										</i:EventTrigger>
-									</i:Interaction.Triggers>
+								<ToggleButton Style="{StaticResource IconToggle}" Width="44" Height="44" FontSize="19" IsChecked="{Binding Paused}" ToolTip="Pause automatic refreshing">
 									<ic:Icon Kind="Pause" />
 								</ToggleButton>
 								<Button Style="{StaticResource IconButton}" Width="44" Height="44" FontSize="19" ToolTip="{x:Static p:Resources.SettingsTitle}"
@@ -278,12 +250,7 @@
 					        TextElement.FontFamily="{StaticResource Ui}" TextElement.Foreground="{StaticResource Text}">
 						<Grid>
 							<!-- The map. -->
-							<Border CornerRadius="13">
-								<Border.Background>
-									<ImageBrush Stretch="UniformToFill" AlignmentX="Center" AlignmentY="Center"
-									            RenderOptions.BitmapScalingMode="HighQuality" ImageSource="{Binding Match.MapTallImage}" />
-								</Border.Background>
-							</Border>
+							<controls:MapPanel CornerRadius="13" Artwork="{Binding Match.MapTallImage}" RenderOptions.BitmapScalingMode="HighQuality"/>
 							<!-- Fading into the side's dark tint. -->
 							<Border CornerRadius="13">
 								<Border.Background>
@@ -405,8 +372,9 @@
 					<TextBlock Style="{StaticResource Meaning}" Foreground="{StaticResource Text3}" Text="Hover a badge for details" />
 				</StackPanel>
 			</StackPanel>
+                <Canvas x:Name="DetailLayer"/>
+            </Grid>
 		</Viewbox>
-
 
 		<controls:OverlayControl Style="{StaticResource VisibleAnimation}"
 		                         Overlay="{Binding Overlay}"

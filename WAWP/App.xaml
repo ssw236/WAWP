@@ -5,6 +5,21 @@
 	Exit="Application_Exit">
 	<Application.Resources>
 		<FontFamily x:Key="Ui">Segoe UI</FontFamily>
+        <Style x:Key="OpenLeaderboard" TargetType="Button">
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="ToolTip" Value="View scoreboard"/>
+            <Setter Property="AutomationProperties.Name" Value="{Binding Map, StringFormat=View {0} scoreboard}"/>
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Template">
+                <Setter.Value><ControlTemplate TargetType="Button">
+                    <Border Background="{TemplateBinding Background}" CornerRadius="7"/>
+                </ControlTemplate></Setter.Value>
+            </Setter>
+            <Style.Triggers>
+                <Trigger Property="IsMouseOver" Value="True"><Setter Property="Background" Value="#16FFFFFF"/></Trigger>
+                <Trigger Property="IsKeyboardFocused" Value="True"><Setter Property="Background" Value="#22FFFFFF"/></Trigger>
+            </Style.Triggers>
+        </Style>
 
 		<!-- Colours. A near-black background with soft colour glowing through (Controls/Backdrop),
 		     frosted glass cards over it, rows a shade lighter than their card, and three greys for
@@ -47,9 +62,9 @@
 		<!-- The player table's columns, shared by its header and its rows so they line up. The name
 		     takes what's left of the page's width (1280 to 1500 units: see Helpers/BoardFit). -->
 		<GridLength x:Key="Col.Agent">64</GridLength>
-		<GridLength x:Key="Col.Rank">158</GridLength>
+		<GridLength x:Key="Col.Rank">146</GridLength>
         <GridLength x:Key="Col.Score">94</GridLength>
-		<GridLength x:Key="Col.Peak">98</GridLength>
+		<GridLength x:Key="Col.Peak">110</GridLength>
 		<GridLength x:Key="Col.Act">82</GridLength>
 		<GridLength x:Key="Col.Stat">70</GridLength>
 		<GridLength x:Key="Col.Last5">250</GridLength>

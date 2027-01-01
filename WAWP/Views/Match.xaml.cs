@@ -1,6 +1,7 @@
 ﻿using System.Windows;
 using System.Windows.Controls;
-using WAWP.ViewModels;
+using WAWP.Controls;
+using System.Windows.Input;
 
 namespace WAWP.Views;
 
@@ -12,23 +13,54 @@ public partial class Match : UserControl
     public Match()
     {
         InitializeComponent();
-        DataContextChanged += DataContextChangedHandler;
-    }
-
-    private void DataContextChangedHandler(object sender, DependencyPropertyChangedEventArgs e)
-    {
-        var viewModel = e.NewValue as MatchViewModel;
-
-        if (viewModel == null)
-            return;
-
-        viewModel.GoHomeEvent += () =>
+        DetailLayer.SizeChanged += (_, _) => PositionDetails();
+        PreviewMouseDown += (_, _) =>
         {
-            Dispatcher.Invoke(() =>
-            {
-                if (GoHome.Command.CanExecute(null))
-                    GoHome.Command.Execute(null);
-            });
+            if (_owner != null && !_owner.IsMouseOver && !DetailLayer.IsMouseOver)
+                CloseDetails();
+        };
+        PreviewKeyDown += (_, e) =>
+        {
+            if (e.Key != Key.Escape || _owner == null) return;
+            CloseDetails();
+            e.Handled = true;
         };
     }
+
+    private PlayerControl _owner;
+
+    internal void ShowDetails(PlayerControl row, PlayerDetails details)
+    {
+        CloseDetails();
+        _owner = row;
+        row.Unloaded += OwnerUnloaded;
+        DetailLayer.Children.Add(details);
+        PositionDetails();
+    }
+
+    private void OwnerUnloaded(object sender, RoutedEventArgs e) => CloseDetails();
+
+    internal void CloseDetails()
+    {
+        if (_owner == null) return;
+        _owner.Unloaded -= OwnerUnloaded;
+        _owner.ReleaseDetails();
+        _owner = null;
+        DetailLayer.Children.Clear();
+    }
+
+    // The overlay shares the board's scale without increasing its measured height.
+    private void PositionDetails()
+    {
+        if (_owner == null || !IsAncestorOf(_owner)) return;
+        var panel = (PlayerDetails)DetailLayer.Children[0];
+        var origin = _owner.TranslatePoint(default, DetailLayer);
+        panel.Width = _owner.ActualWidth;
+        panel.Measure(new Size(panel.Width, double.PositiveInfinity));
+        Canvas.SetLeft(panel, origin.X);
+        var below = origin.Y + _owner.ActualHeight;
+        Canvas.SetTop(panel, below + panel.DesiredSize.Height <= DetailLayer.ActualHeight
+            ? below : System.Math.Max(0, origin.Y - panel.DesiredSize.Height));
+    }
+
 }

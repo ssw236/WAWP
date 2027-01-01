@@ -42,7 +42,7 @@
 					<Border CornerRadius="8">
 						<Border.Background>
 							<ImageBrush Stretch="UniformToFill" RenderOptions.BitmapScalingMode="HighQuality"
-							            ImageSource="{Binding Player.IdentityData.Image, ElementName=Self, TargetNullValue={x:Null}}" />
+							            ImageSource="{Binding Player.IdentityData.Portrait, ElementName=Self, TargetNullValue={x:Null}}" />
 						</Border.Background>
 					</Border>
 				</Border>
@@ -139,6 +139,7 @@
 										<TextBlock HorizontalAlignment="Center" VerticalAlignment="Center" FontSize="12.5" FontWeight="Bold"
 										           Foreground="{StaticResource OnColour}" Text="{Binding Label}" />
 									</Border>
+                                    <Button Grid.ColumnSpan="7" Style="{StaticResource OpenLeaderboard}" Click="OpenBoard"/>
 								</Grid>
 							</Border>
 						</DataTemplate>

@@ -36,6 +36,11 @@ public class ViewModelPresenter : ContentControl
 
     private void RefreshContentPresenter()
     {
+        if (Content is FrameworkElement previous)
+        {
+            Content = null;
+            previous.DataContext = null;
+        }
         if (ViewModel == null)
         {
             Content = null;

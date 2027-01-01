@@ -18,7 +18,12 @@ public static class ValApi
     // (or after a game update) they don't read files that are still being downloaded.
     private static Task _startupUpdate = Task.CompletedTask;
 
-    public static void StartUpdate() => _startupUpdate = CheckAndUpdateJsonAsync();
+    public static void StartUpdate() => _startupUpdate = Task.Run(async () =>
+    {
+        try { MapImages.Migrate(); }
+        catch (Exception ex) { Constants.Log?.Warning("Map cache migration skipped: {Reason}", ex.Message); }
+        await CheckAndUpdateJsonAsync().ConfigureAwait(false);
+    });
 
     public static Task WaitForStartupUpdateAsync() =>
         Task.WhenAny(_startupUpdate, Task.Delay(TimeSpan.FromSeconds(60)));
@@ -102,6 +107,8 @@ public static class ValApi
     public static Uri MapArtwork(Guid id, string dataFolder = null)
     {
         var folder = Path.Combine(dataFolder ?? Path.Combine(Constants.LocalAppDataPath, "ValAPI"), "mapsimg");
+        var optimized = Path.Combine(folder, $"{id}.webp");
+        if (MapImages.Available(optimized)) return new Uri(optimized);
         var wide = Path.Combine(folder, $"{id}.png");
         var tall = Path.Combine(folder, "tall", $"{id}.png");
         var a = Pixels(wide);
@@ -253,22 +260,16 @@ public static class ValApi
                             map.MapUrl,
                             new ValMap { Name = map.DisplayName, UUID = map.Uuid }
                         );
-                        var fileName =
-                            Constants.LocalAppDataPath + $"\\ValAPI\\mapsimg\\{map.Uuid}.png";
-                        var request = new RestRequest(map.ListViewIcon);
-                        var response = await MediaClient
-                            .DownloadDataAsync(request)
-                            .ConfigureAwait(false);
-                        if (response != null)
-                            await File.WriteAllBytesAsync(fileName, response).ConfigureAwait(false);
-                        if (map.ListViewIconTall is null)
-                            continue;
-                        var tall = await MediaClient
-                            .DownloadDataAsync(new RestRequest(map.ListViewIconTall))
-                            .ConfigureAwait(false);
-                        if (tall != null)
-                            await File.WriteAllBytesAsync(Path.Combine(TallMapsFolder, $"{map.Uuid}.png"), tall)
-                                .ConfigureAwait(false);
+                        try
+                        {
+                            async Task<byte[]> Download(Uri url) => url == null ? null
+                                : await MediaClient.DownloadDataAsync(new RestRequest(url)).ConfigureAwait(false);
+                            var wide = await Download(map.ListViewIcon).ConfigureAwait(false);
+                            var tall = await Download(map.ListViewIconTall).ConfigureAwait(false);
+                            if (!MapImages.Store(map.Uuid, wide, tall))
+                                Constants.Log.Warning("No full HD artwork for {Map}", map.DisplayName);
+                        }
+                        catch (Exception ex) { Constants.Log.Warning("Map update skipped: {Reason}", ex.Message); }
                     }
 
                 await File.WriteAllTextAsync(

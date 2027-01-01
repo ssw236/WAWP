@@ -374,7 +374,7 @@ public class LiveMatch
         return state;
     }
 
-    private static async Task<PresencesPrivate> LocalPresenceAsync()
+    internal static async Task<PresencesPrivate> LocalPresenceAsync()
     {
         try
         {
@@ -775,35 +775,23 @@ public class LiveMatch
         return player;
     }
 
-    private async Task GetPartyPlayers(PartyResponse partyInfo, List<Task<Player>> playerTasks)
+    public async Task<(List<Player> Players, Membership Custom, Guid Id)> PartyOutputAsync(
+        IReadOnlyList<Player> previous, PresencesPrivate local)
     {
-        if (partyInfo == null)
-            return;
-
-        var seasonData = await GetSeasonsAsync().ConfigureAwait(false);
-        sbyte index = 0;
-
-        foreach (var riotPlayer in partyInfo.Members ?? Array.Empty<Member>())
-        {
-            playerTasks.Add(GetPartyPlayerInfo(riotPlayer, index, seasonData));
-            index++;
-        }
-    }
-
-    public async Task<(List<Player> Players, Membership Custom)> PartyOutputAsync()
-    {
-        var playerList = new List<Player>();
-        var playerTasks = new List<Task<Player>>();
         await ValApi.WaitForStartupUpdateAsync().ConfigureAwait(false);
         var partyInfo = await GetPartyDetailsAsync().ConfigureAwait(false);
-
-        await GetPartyPlayers(partyInfo, playerTasks);
-
-        playerList.AddRange(await Task.WhenAll(playerTasks).ConfigureAwait(false));
-
-        var local = partyInfo?.Members is { Length: > 0 and <= 5 }
-            ? await LocalPresenceAsync().ConfigureAwait(false) : null;
-        return (playerList, CustomMembership(partyInfo, local));
+        if (partyInfo?.Members is not { Length: > 0 } members) return default;
+        var known = previous?.Where(p => p.PlayerUiData?.PartyUuid == partyInfo.Id && p.RankData?.Refused != true)
+            .ToDictionary(p => p.PlayerUiData.Puuid) ?? new();
+        var missing = members.Where(m => !known.ContainsKey(m.Subject)).ToArray();
+        if (missing.Length > 0)
+        {
+            var seasons = await GetSeasonsAsync().ConfigureAwait(false);
+            var joined = await Task.WhenAll(missing.Select((m, i) => GetPartyPlayerInfo(m, (sbyte)i, seasons))).ConfigureAwait(false);
+            foreach (var p in joined) known[p.PlayerUiData.Puuid] = p;
+        }
+        local ??= await LocalPresenceAsync().ConfigureAwait(false);
+        return (members.Select(m => known[m.Subject]).ToList(), CustomMembership(partyInfo, local), partyInfo.Id);
     }
 
     public static Membership CustomMembership(PartyResponse party, PresencesPrivate local)
@@ -902,14 +890,23 @@ public class LiveMatch
         return identityData;
     }
 
-    private static async Task<IdentityData> GetCardAsync(Guid cardid, sbyte index)
+    // A LiveMatch instance serves one roster. Share the parsed files between its
+    // players and let the whole catalog go once their individual items are selected.
+    private static Lazy<Task<Dictionary<Guid, T>>> Catalog<T>(string file) => new(async () =>
+    {
+        await using var stream = File.OpenRead(Path.Combine(Constants.LocalAppDataPath, "ValAPI", file));
+        return await JsonSerializer.DeserializeAsync<Dictionary<Guid, T>>(stream).ConfigureAwait(false) ?? new();
+    });
+    private readonly Lazy<Task<Dictionary<Guid, ValCard>>> _cards = Catalog<ValCard>("cards.json");
+    private readonly Lazy<Task<Dictionary<Guid, ValNameImage>>> _skins = Catalog<ValNameImage>("skinchromas.json");
+    private readonly Lazy<Task<Dictionary<Guid, ValNameImage>>> _sprays = Catalog<ValNameImage>("sprays.json");
+    private readonly Lazy<Task<Dictionary<Guid, string>>> _titles = Catalog<string>("titles.json");
+
+    private async Task<IdentityData> GetCardAsync(Guid cardid, sbyte index)
     {
         if (cardid != Guid.Empty)
         {
-            var cards = JsonSerializer.Deserialize<Dictionary<Guid, ValCard>>(
-                await File.ReadAllTextAsync(Constants.LocalAppDataPath + "\\ValAPI\\cards.json")
-                    .ConfigureAwait(false)
-            );
+            var cards = await _cards.Value.ConfigureAwait(false);
             cards.TryGetValue(cardid, out var card);
             // Just the picture: a "Player 1" line under their name would say nothing.
             return new IdentityData { Image = card?.Image, Art = card?.FullImage };
@@ -920,16 +917,14 @@ public class LiveMatch
     }
 
     // The title a player shows under their name, e.g. "Cringe"; null for none.
-    private static async Task<string> GetTitleAsync(Guid titleId)
+    private async Task<string> GetTitleAsync(Guid titleId)
     {
         var path = Constants.LocalAppDataPath + "\\ValAPI\\titles.json";
         if (titleId == Guid.Empty || !File.Exists(path))
             return null;
         try
         {
-            var titles = JsonSerializer.Deserialize<Dictionary<Guid, string>>(
-                await File.ReadAllTextAsync(path).ConfigureAwait(false)
-            );
+            var titles = await _titles.Value.ConfigureAwait(false);
             return titles?.GetValueOrDefault(titleId);
         }
         catch (Exception e)
@@ -939,22 +934,28 @@ public class LiveMatch
         }
     }
 
-    private static async Task<SkinData> GetMatchSkinInfoAsync(
+    private readonly Lazy<Task<LoadoutElement[]>> _loadouts = new(ReadLoadoutsAsync);
+
+    private static async Task<LoadoutElement[]> ReadLoadoutsAsync()
+    {
+        var response = await DoCachedRequestAsync(Method.Get,
+            $"https://glz-{Constants.Shard}-1.{Constants.Region}.a.pvp.net/core-game/v1/matches/{Matchid}/loadouts",
+            true).ConfigureAwait(false);
+        if (response.IsSuccessful)
+            return JsonSerializer.Deserialize<MatchLoadoutsResponse>(response.Content)?.Loadouts ?? Array.Empty<LoadoutElement>();
+        Constants.Log.Error("GetMatchSkinInfoAsync Failed: {e}", response.ErrorException);
+        return null;
+    }
+
+    private async Task<SkinData> GetMatchSkinInfoAsync(
         sbyte playerno,
         Guid subject,
         Guid cardid
     )
     {
-        var response = await DoCachedRequestAsync(
-                Method.Get,
-                $"https://glz-{Constants.Shard}-1.{Constants.Region}.a.pvp.net/core-game/v1/matches/{Matchid}/loadouts",
-                true
-            )
-            .ConfigureAwait(false);
-        if (response.IsSuccessful)
+        var loadouts = await _loadouts.Value.ConfigureAwait(false);
+        if (loadouts != null)
         {
-            var content = JsonSerializer.Deserialize<MatchLoadoutsResponse>(response.Content);
-            var loadouts = content?.Loadouts ?? Array.Empty<LoadoutElement>();
 
             // Find the player's loadout by their ID. The list doesn't always follow the order
             // of the players list, so going by position can show someone else's skins.
@@ -977,11 +978,10 @@ public class LiveMatch
             return new SkinData();
         }
 
-        Constants.Log.Error("GetMatchSkinInfoAsync Failed: {e}", response.ErrorException);
         return new SkinData();
     }
 
-    private static async Task<SkinData> GetPreSkinInfoAsync(sbyte playerno, Guid cardid)
+    private async Task<SkinData> GetPreSkinInfoAsync(sbyte playerno, Guid cardid)
     {
         var response = await DoCachedRequestAsync(
                 Method.Get,
@@ -1009,27 +1009,16 @@ public class LiveMatch
     // Socket that holds the equipped skin chroma on every weapon in a loadout.
     private const string SkinSocketId = "3ad1b2b2-acdb-4524-852f-954a76ddae0a";
 
-    private static async Task<SkinData> GetSkinInfoAsync(LoadoutLoadout loadout, Guid cardid)
+    private async Task<SkinData> GetSkinInfoAsync(LoadoutLoadout loadout, Guid cardid)
     {
         Dictionary<Guid, ValCard> cards = null;
         Dictionary<Guid, ValNameImage> sprays = null;
         Dictionary<Guid, ValNameImage> skins = null;
         try
         {
-            skins = JsonSerializer.Deserialize<Dictionary<Guid, ValNameImage>>(
-                await File.ReadAllTextAsync(
-                        Constants.LocalAppDataPath + "\\ValAPI\\skinchromas.json"
-                    )
-                    .ConfigureAwait(false)
-            );
-            cards = JsonSerializer.Deserialize<Dictionary<Guid, ValCard>>(
-                await File.ReadAllTextAsync(Constants.LocalAppDataPath + "\\ValAPI\\cards.json")
-                    .ConfigureAwait(false)
-            );
-            sprays = JsonSerializer.Deserialize<Dictionary<Guid, ValNameImage>>(
-                await File.ReadAllTextAsync(Constants.LocalAppDataPath + "\\ValAPI\\sprays.json")
-                    .ConfigureAwait(false)
-            );
+            skins = await _skins.Value.ConfigureAwait(false);
+            cards = await _cards.Value.ConfigureAwait(false);
+            sprays = await _sprays.Value.ConfigureAwait(false);
         }
         catch (Exception e)
         {

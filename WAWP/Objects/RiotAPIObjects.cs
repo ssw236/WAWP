@@ -865,6 +865,12 @@ public class MatchPresenceData
 
 public class PartyPresenceData
 {
+    [JsonPropertyName("partySize")]
+    public int PartySize { get; set; }
+
+    [JsonPropertyName("partyVersion")]
+    public long PartyVersion { get; set; }
+
     [JsonPropertyName("partyId")]
     public string PartyId { get; set; }
 

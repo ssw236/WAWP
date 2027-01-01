@@ -37,11 +37,91 @@ public static class Layout
     private const double Slack = 0.5;
     private const string Background = "#0B0C10";
 
-    public static void Run(string output)
+    // Isolated from screenshots and the Riot client. Measure a fully populated board.
+    public static void ProfileMatch()
+    {
+        var app = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
+        LoadAppResources(app);
+        System.Windows.Media.RenderOptions.ProcessRenderMode = System.Windows.Interop.RenderMode.SoftwareOnly;
+        Measure("runtime");
+        var home = new HomeViewModel { ValorantOk = true, AccountOk = true, MatchOk = false,
+            PlayerList = SamplePlayers("LAST 5 RANKED", true, true).Take(5).ToList() };
+        var match = SampleMatch(Variant.InMatch, loaded: true);
+        var refs = new List<WeakReference>();
+        for (int i = 0; i < 3; i++)
+        {
+            refs.Add(ProfileView(new Views.Home { DataContext = home }, "lobby"));
+            refs.Add(ProfileView(new Views.Match { DataContext = match }, "match"));
+            Measure("detached");
+            Console.WriteLine($"Previous views still alive: {refs.Count(w => w.IsAlive)}/{refs.Count}");
+        }
+        // Let WPF finish pending animation and layout work for the last pair.
+        System.Threading.Thread.Sleep(400);
+        Measure("settled");
+        Console.WriteLine($"Views still alive after settling: {refs.Count(w => w.IsAlive)}/{refs.Count} " +
+            string.Join(", ", refs.Select((w, i) => w.IsAlive ? $"{i/2+1}: {w.Target?.GetType().Name}" : "").Where(s => s != "")));
+        if (refs.Count(w => w.IsAlive) > 2) throw new InvalidOperationException("Detached pages accumulated across cycles.");
+        GC.KeepAlive(home);
+        GC.KeepAlive(match);
+    }
+
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+    private static WeakReference ProfileView(FrameworkElement view, string stage)
+    {
+        var host = LaidOut(view, 1284, 728);
+        var frame = new RenderTargetBitmap(1284, 728, 96, 96, PixelFormats.Pbgra32);
+        frame.Render(host);
+        Measure(stage);
+        host.Children.Clear();
+        view.DataContext = null;
+        host.UpdateLayout();
+        GC.KeepAlive(host);
+        GC.KeepAlive(frame);
+        return new WeakReference(view);
+    }
+
+    private static void Measure(string stage)
+    {
+        // Test process only. Drain WPF's deferred cleanup and collect unreachable objects
+        // so the retained graph can be compared across otherwise identical iterations.
+        for (var i = 0; i < 2; i++)
+        {
+            Dispatcher.CurrentDispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
+            GC.Collect();
+            GC.WaitForPendingFinalizers();
+        }
+        using var process = System.Diagnostics.Process.GetCurrentProcess();
+        var committed = GC.GetGCMemoryInfo().TotalCommittedBytes;
+        const double mib = 1048576;
+        Console.WriteLine($"{stage}: resident {process.WorkingSet64/mib:F1}, private {process.PrivateMemorySize64/mib:F1}, managed live {GC.GetTotalMemory(false)/mib:F1}, GC committed {committed/mib:F1}, other private {(process.PrivateMemorySize64-committed)/mib:F1} MiB");
+    }
+
+    public static void Run(string output, bool headless = false)
     {
         var app = Application.Current ?? new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
         LoadAppResources(app);
-        var probe = new Window { Width = 20, Height = 20, Left = -30000, Top = -30000 };
+        CheckMapCache();
+        if (!headless) CheckTrayWindow();
+        CheckPauseState();
+        RenderLayouts(output);
+    }
+
+    private static void CheckPauseState()
+    {
+        var match = SampleMatch(Variant.InMatch, loaded: true);
+        match.Paused = true;
+        var view = new Views.Match { DataContext = match };
+        var host = LaidOut(view, 1284, 728);
+        Program.Check("restored board preserves pause without starting the timer", !match.CountTimer.IsEnabled
+            && Descendants(host).OfType<System.Windows.Controls.Primitives.ToggleButton>().Any(b => b.IsChecked == true));
+        Program.Check("opening a board does not allocate ten detail panels",
+            Descendants(view).OfType<PlayerControl>().All(row => row.DetailsPanel == null));
+    }
+
+    private static void CheckTrayWindow()
+    {
+        var probe = new Window { Width = 100, Height = 80, Left = -30000, Top = -30000,
+            Content = new TextBlock { Text = "Lobby" } };
         var loaded = false;
         probe.Loaded += (_, _) => loaded = true;
         Tray.StartWindow(probe, true);
@@ -52,8 +132,13 @@ public static class Layout
         probe.ShowInTaskbar = false;
         probe.Show();
         Dispatcher.CurrentDispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
-        Program.Check("restoring the window doesn't hide it again", probe.IsVisible);
+        Program.Check("restoring the window doesn't hide it again", probe.IsVisible && probe.WindowState == WindowState.Normal
+            && probe.Content is TextBlock { IsVisible: true, ActualWidth: > 0, ActualHeight: > 0 });
         probe.Close();
+    }
+
+    private static void RenderLayouts(string output)
+    {
         foreach (var (width, height) in new[] { (1200, 650), (1280, 720), (1536, 754), (1920, 1030) })
             Render(output, $"match-{width}x{height}", width, height, Variant.InMatch);
         foreach (var (width, height) in new[] { (1200, 650), (1536, 754), (1920, 1030) })
@@ -74,6 +159,8 @@ public static class Layout
         RenderDetails(output, "match-details");
         RenderMapGallery(output);
         RenderOpen(output, "match-details-open-1536x1000", 1536, 1000);
+        RenderOpen(output, "match-details-open-1200x650", 1200, 650);
+        RenderOpen(output, "match-details-open-1284x728", 1284, 728);
     }
 
     // Clicking a player opens more about them under their row: a summary (the RR their last 5
@@ -83,16 +170,23 @@ public static class Layout
     {
         var view = new Views.Match { DataContext = SampleMatch(Variant.InMatch, loaded: true) };
         var host = LaidOut(view, width, height);
-        var overview = new Views.Match { DataContext = view.DataContext };
-        Save(output, "match-loaded", LaidOut(overview, width, 754), width, 754);
+        if (width == 1536)
+        {
+            var overview = new Views.Match { DataContext = view.DataContext };
+            Save(output, "match-loaded", LaidOut(overview, width, 754), width, 754);
+        }
         var row = Descendants(view).OfType<PlayerControl>().First(r => r.ActualHeight > 0);
+        var initial = On(view, row);
+        Program.Check($"{name}: peak rank includes a compact icon",
+            row.FindName("PeakIcon") is Image { ActualWidth: 20, ActualHeight: 20, Source: not null });
         row.Expanded = true;
         host.UpdateLayout();
         Dispatcher.CurrentDispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
         host.UpdateLayout();
         Save(output, name, host, width, height);
 
-        var details = (PlayerDetails)row.FindName("DetailsPanel");
+        var details = row.DetailsPanel;
+        Program.Check($"{name}: opening details preserves zoom and position", initial == On(view, row));
         var strip = On(view, details);
         var rowBox = On(view, (FrameworkElement)row.FindName("Row"));
         Program.Check(
@@ -103,6 +197,9 @@ public static class Layout
         Program.Check($"{name}: their details are compact", details.ActualHeight <= 150, $"{details.ActualHeight:0}px tall");
         var cards = Descendants((DependencyObject)details.FindName("MatchCards")).OfType<ContentPresenter>()
             .Select(c => On(view, c)).ToList();
+        Program.Check($"{name}: each in-game card has a scoreboard button",
+            Descendants((DependencyObject)details.FindName("MatchCards")).OfType<Button>()
+                .Count(b => b.DataContext is RecentMatch && b.ActualWidth > 0 && b.ActualHeight > 0) == 5);
         Program.Check(
             $"{name}: their last 5 show as cards side by side, inside the strip",
             cards.Count == 5
@@ -135,7 +232,13 @@ public static class Layout
         Program.Check($"{name}: nothing in the details is cut off", cut.Count == 0, string.Join(", ", cut.Take(4)));
         row.Expanded = false;
         host.UpdateLayout();
-        Program.Check($"{name}: a second click closes them", details.ActualHeight < 1 || !details.IsVisible && details.Visibility != Visibility.Visible);
+        Program.Check($"{name}: a second click closes them", !row.Expanded && initial == On(view, row));
+        var last = Descendants(view).OfType<PlayerControl>().Last(r => r.ActualHeight > 0);
+        last.Expanded = true;
+        host.UpdateLayout();
+        Program.Check($"{name}: bottom details open above the row without zooming",
+            On(view, last.DetailsPanel).Bottom <= On(view, last).Top + Slack && initial == On(view, row));
+        last.Expanded = false;
     }
 
     // Agent select on every map: WAWP_CHECKS_MAP_GALLERY names a folder of the maps' tall pictures,
@@ -153,20 +256,18 @@ public static class Layout
                 if (map.Value.TryGetProperty("UUID", out var id) && map.Value.TryGetProperty("Name", out var n))
                     names[id.ToString()] = n.GetString();
         var i = 0;
-        foreach (var tall in Directory.GetFiles(folder, "*.png").OrderBy(p => p))
+        foreach (var tall in Directory.GetFiles(folder, "*.webp").Concat(Directory.GetFiles(folder, "*.png")).OrderBy(p => p))
         {
             var id = Path.GetFileNameWithoutExtension(tall);
             if (!names.TryGetValue(id, out var name))
                 continue;
-            var wide = Path.Combine(data, "mapsimg", id + ".png");
             Render(output, $"map-{name.Replace(' ', '-').ToLowerInvariant()}", 1536, 754, Variant.AgentSelect,
                 i++ % 2 == 0 ? "Attacking" : "Defending",
                 tweak: vm =>
                 {
                     vm.Match.Map = name;
                     vm.Match.MapTallImage = new Uri(tall);
-                    if (File.Exists(wide))
-                        vm.Match.MapImage = new Uri(wide);
+                    vm.Match.MapImage = ValApi.MapArtwork(Guid.Parse(id), data) ?? new Uri(tall);
                 });
         }
     }
@@ -212,6 +313,8 @@ public static class Layout
             ? 0
             : Enumerable.Range(0, matches.Items.Count)
                 .Count(i => matches.ItemContainerGenerator.ContainerFromIndex(i) is FrameworkElement { ActualHeight: > 0 });
+        Program.Check($"{name}: all ranked rows open scoreboards", Descendants(details).OfType<Button>()
+            .Count(b => b.DataContext is RecentMatch && b.ActualWidth > 500) == 5);
         Program.Check($"{name}: all 5 matches show, one per line", lines == 5, $"{lines} shown");
         var cut = Descendants(details)
             .OfType<TextBlock>()
@@ -230,6 +333,31 @@ public static class Layout
 
     // The lobby: your party as a table, each with their last 5 ranked matches as in a match, or
     // what WAWP is waiting for when there's no party to show.
+    private static void CheckMapCache()
+    {
+        var root = Constants.LocalAppDataPath;
+        var id = Guid.NewGuid();
+        var path = Path.Combine(root, "ValAPI", "mapsimg", id + ".png");
+        Directory.CreateDirectory(Path.GetDirectoryName(path));
+        using (var sample = new SkiaSharp.SKBitmap(3840, 2160))
+        {
+            sample.Erase(SkiaSharp.SKColors.CadetBlue);
+            using var png = sample.Encode(SkiaSharp.SKEncodedImageFormat.Png, 100);
+            using var file = File.Create(path);
+            png.SaveTo(file);
+        }
+        MapImages.Migrate();
+        var uri = ValApi.MapArtwork(id);
+        Program.Check("4K artwork becomes a verified 1080p WebP",
+            uri?.LocalPath == Path.ChangeExtension(path, ".webp") && !File.Exists(path) && MapImages.Available(uri.LocalPath));
+        var frame = MapImages.Read(uri, 260, 146);
+        Program.Check("map card holds only a small frozen bitmap",
+            frame is { IsFrozen: true, PixelWidth: > 0 and <= 260, PixelHeight: > 0 and <= 146 });
+        Program.Check("incomplete update preserves good artwork", !MapImages.Store(id, new byte[3], null)
+            && MapImages.Available(uri.LocalPath));
+        File.Delete(Path.ChangeExtension(path, ".webp"));
+    }
+
     private static void RenderOffline(string output)
     {
         var prior = Constants.Ppuuid;
@@ -249,7 +377,8 @@ public static class Layout
             {
                 var map = maps.Values.FirstOrDefault(m => m.Name == names[i]);
                 var source = map == null ? null : ValApi.MapArtwork(map.UUID, data)?.LocalPath;
-                File.Copy(File.Exists(source) ? source : Path.Combine(root, "map.png"), Path.Combine(art, $"{SampleFiles.AgentId(i)}.png"), true);
+                if (!File.Exists(source)) source = Path.Combine(root, "map.png");
+                File.Copy(source, Path.Combine(art, SampleFiles.AgentId(i) + Path.GetExtension(source)), true);
             }
             var games = names.Select((map, i) => new SavedGame(DateTimeOffset.Now.AddHours(-i - 1),
                 i == 2 ? "Swiftplay" : "Ranked", SampleFiles.AgentId(i), map, SampleFiles.AgentId(i),
@@ -275,7 +404,8 @@ public static class Layout
                 Players = Enumerable.Range(0, 10).Select(i => new SavedPlayer(SampleFiles.AgentId(i),
                     SampleFiles.AgentNames[i], i == 0, i < 5 ? "Your team" : "Opponents", 18 - i, 19 - i,
                     14, 7, 4972 - i * 150, 22, 3241, 24, 100)
-                    { RiotId = i == 3 ? null : $"Player {i + 1}#NA1" }).ToList()
+                    { RiotId = i == 3 ? null : $"Player {i + 1}#NA1",
+                      Performance = new RoundTotals(22, i < 5 ? 13 : 9, 18 - i / 2, 4972 - i * 150, 560 - i * 125) }).ToList()
             };
             OfflineHistory.Save(id, games, DateTimeOffset.UtcNow);
             Constants.Ppuuid = Guid.NewGuid();
@@ -290,6 +420,12 @@ public static class Layout
                 && view.FindName("Waiting") is FrameworkElement { ActualHeight: 0 }
                 && Descendants(view).OfType<TextBlock>().Count(t => t.Text == "19/14/7" && t.ActualWidth > 0) == 5);
             Save(output, "offline", host, 1200, 650);
+            Program.Check("recent card stats align with or without a WAWP score",
+                Descendants(view).OfType<TextBlock>().Where(t => t.Text == "19/14/7" && t.ActualWidth > 0)
+                    .Select(t => On(view, t).Top).Distinct().Count() == 1);
+            Program.Check("all five map cards load bounded bitmaps",
+                Descendants(view).OfType<MapPanel>().Count(p => p.Background is ImageBrush
+                    { ImageSource: BitmapSource { PixelWidth: <= 310, PixelHeight: <= 146 } }) == 5);
             var board = (SavedScoreboard)view.FindName("Scoreboard");
             var tile = Descendants(view).OfType<Button>().First(b => b.CommandParameter is SavedGame);
             Program.Check("saved match text stays readable on dark cards", Descendants(tile).OfType<TextBlock>()
@@ -309,6 +445,17 @@ public static class Layout
                 saved.Games[0].Players[0].Tracker.AbsoluteUri.EndsWith("Player%201%23NA1") && rows.Count(b => b.IsEnabled) == 9);
             Save(output, "offline-scoreboard", host, 1200, 650);
             var vm = (HomeViewModel)view.DataContext;
+            Program.Check("post-match scoreboard restores ten match scores from disk",
+                Descendants(board).OfType<ScoreBadge>().Count(b => b.ActualWidth > 0 &&
+                    b.DataContext is WawpScore { SingleMatch: true }) == 10);
+            foreach (var mode in new[] { "Deathmatch", "Team Deathmatch" })
+            {
+                vm.SelectedGame = saved.Games[0] with { Mode = mode };
+                host.UpdateLayout();
+                Program.Check($"{mode} scoreboard omits WAWP",
+                    board.FindName("WawpHeading") is TextBlock { Visibility: Visibility.Collapsed }
+                    && vm.SelectedGame.MyScore == null);
+            }
             vm.CloseGameCommand.Execute(null);
             host.UpdateLayout();
             Program.Check("back returns to saved matches", vm.SelectedGame == null && tile.ActualWidth > 0);

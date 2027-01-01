@@ -107,7 +107,7 @@
 					</Border.Style>
 					<Grid>
 						<Image x:Name="AgentImage" Margin="2" RenderOptions.BitmapScalingMode="HighQuality"
-						       Source="{Binding Player.Pick.Image, ElementName=Self, TargetNullValue={x:Null}}">
+						       Source="{Binding Player.Pick.Portrait, ElementName=Self, TargetNullValue={x:Null}}">
 							<Image.Style>
 								<Style TargetType="Image">
 									<Setter Property="Opacity" Value="0.78" />

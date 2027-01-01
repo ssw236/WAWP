@@ -21,6 +21,8 @@ public partial class RecentMatchesPanel : UserControl
     public Player Player { get; }
     public string Title { get; }
 
+    private void OpenBoard(object sender, RoutedEventArgs e) => SavedScoreboard.Open(sender);
+
     // Closes the popup it's in, as the skins' close button does.
     private void CloseClick(object sender, RoutedEventArgs e) =>
         RaiseEvent(new RoutedEventArgs(InventoryControl.CloseButtonEvent));

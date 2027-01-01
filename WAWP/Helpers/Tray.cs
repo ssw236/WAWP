@@ -68,7 +68,7 @@ public static class Tray
             // Load the lobby and its timer without flashing a taskbar button.
             window.ShowActivated = false;
             window.ShowInTaskbar = false;
-            window.Opacity = 0;
+            window.WindowState = WindowState.Minimized;
             window.Loaded += HideOnFirstLoad;
         }
         window.Show();
@@ -78,10 +78,16 @@ public static class Tray
     {
         var window = (Window)sender;
         window.Loaded -= HideOnFirstLoad;
-        window.Hide();
-        window.Opacity = 1;
-        window.ShowActivated = true;
-        window.ShowInTaskbar = true;
+        // Let WPF finish attaching the visual tree before hiding the native window.
+        // An explicit open while this is queued takes precedence.
+        window.Dispatcher.InvokeAsync(() =>
+        {
+            if (window.ShowActivated || !window.IsVisible) return;
+            window.Hide();
+            window.WindowState = WindowState.Normal;
+            window.ShowActivated = true;
+            window.ShowInTaskbar = true;
+        }, System.Windows.Threading.DispatcherPriority.Background);
     }
 
     public static void ShowWindow()
@@ -92,6 +98,10 @@ public static class Tray
         // Opening WAWP from the tray is when an update that's ready takes effect.
         if (!window.IsVisible && Updater.RestartIfReady())
             return;
+        window.Loaded -= HideOnFirstLoad;
+        window.Opacity = 1;
+        window.ShowActivated = true;
+        window.ShowInTaskbar = true;
         window.Show();
         if (window.WindowState == WindowState.Minimized)
             window.WindowState = WindowState.Normal;

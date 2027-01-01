@@ -26,12 +26,34 @@ public static class Program
         Directory.CreateDirectory(output);
         Constants.Log = new Serilog.LoggerConfiguration().CreateLogger();
         Constants.LocalAppDataPath = SampleFiles.Create();
+        if (args.Contains("--profile-match"))
+        {
+            Layout.ProfileMatch();
+            return 0;
+        }
 
         Section("Starting side");
         StartingSide();
         Section("Ranks and hints");
         RanksAndHints();
         ScoreChecks();
+        RefreshChecks();
+        var focus = Guid.NewGuid();
+        var card = RecentMatches.ParseCard(focus, "sample", System.Text.Json.JsonSerializer.Serialize(new
+        {
+            matchInfo = new { queueID = "competitive" },
+            players = new[] {
+                new { subject = focus, teamId = "Red", incognito = true, gameName = "Hidden", tagLine = "NA", stats = new { kills = 15 } },
+                new { subject = Guid.NewGuid(), teamId = "Blue", incognito = false, gameName = "Visible", tagLine = "EU", stats = new { kills = 9 } }
+            },
+            teams = new[] { new { teamId = "Blue", won = false, roundsWon = 8 }, new { teamId = "Red", won = true, roundsWon = 13 } },
+            roundResults = new[] { new { winningTeam = "Red" }, new { winningTeam = "Blue" } }
+        }));
+        card.Rr = "+14";
+        var board = card.Leaderboard();
+        Check("a recent card opens its own scoreboard offline", board.Score == "13-8" && board.RoundResults == "WL"
+            && board.Rr == "+14" && board.FirstTeam.Single().Kills == 15 && board.SecondTeam.Single().RiotId == "Visible#EU");
+        Check("selected hidden player stays anonymous", board.FirstTeam.Single() is { Badge: "SELECTED", RiotId: null, Tracker: null });
         Check("act label", LiveMatch.ActLabel("EPISODE 8: ACT III", default) == "E8 A3"
             && LiveMatch.ActLabel("Season 26 // Act 4", default) == "S26 A4");
         Check("agent select clock", MatchViewModel.FormatPickTime(60001) == "1:01"
@@ -66,7 +88,7 @@ public static class Program
         Section("Layout");
         try
         {
-            Layout.Run(output);
+            Layout.Run(output, args.Contains("--headless"));
         }
         catch (Exception e)
         {
@@ -133,6 +155,48 @@ public static class Program
         }
     }
 
+    private static void RefreshChecks()
+    {
+        var id = Guid.NewGuid();
+        var local = new PresencesPrivate { PartyId = id, PartySize = 3, PartyVersion = 4 };
+        Check("party join and leave trigger refresh", HomeViewModel.PartyChanged(local, id, 4, 2)
+            && HomeViewModel.PartyChanged(local, id, 4, 4));
+        Check("unchanged local party stays quiet", !HomeViewModel.PartyChanged(local, id, 4, 3));
+        Check("same-size party replacement and team swaps refresh", HomeViewModel.PartyChanged(local, Guid.NewGuid(), 4, 3)
+            && HomeViewModel.PartyChanged(local, id, 3, 3));
+        var nested = new PresencesPrivate { PartyPresenceData = new PartyPresenceData { PartyId = id.ToString(), PartySize = 2, PartyVersion = 5 } };
+        Check("nested party presence detects departures and settles", HomeViewModel.PartyChanged(nested, id, 4, 3)
+            && !HomeViewModel.PartyChanged(nested, id, 5, 2));
+
+        var act = Guid.NewGuid();
+        var ledger = SeasonLedger.Read(id, act);
+        for (var i = 0; i < 50; i++) ledger.Games[SavedPlayer.KeyFor(i.ToString(), id)] = new(20, 12, 17, 6000, 1100);
+        var previous = ledger.Score(50).Value;
+        ledger.Save();
+        var restored = SeasonLedger.Read(id, act);
+        Check("incomplete sync never publishes a provisional personal rating", restored.Score(51) is { Syncing: true, Display: "…" });
+        restored.Games.TryAdd(SavedPlayer.KeyFor("50", id), new(20, 0, 0, 0, -1200));
+        restored.Games.TryAdd(SavedPlayer.KeyFor("50", id), new(20, 0, 0, 0, -1200));
+        Check("one bad game updates the entire act exactly once after restart",
+            restored.Score(51) is { Games: 51, Syncing: false } score && score.Value < previous && score.Value > previous - 50);
+        Check("score caches isolate acts and accounts", SeasonLedger.Read(id, Guid.NewGuid()).Games.Count == 0
+            && SeasonLedger.Read(Guid.NewGuid(), act).Games.Count == 0);
+
+        var gate = new RecentMatches.RequestPacer(40);
+        var starts = new List<long>();
+        var calls = Enumerable.Range(0, 3).Select(_ => gate.RunAsync(() =>
+        {
+            starts.Add(Environment.TickCount64);
+            return System.Threading.Tasks.Task.FromResult("ok");
+        }, () => false)).ToArray();
+        System.Threading.Tasks.Task.WaitAll(calls);
+        Check("detail reads are spaced even with concurrent callers", starts.Count == 3 && starts[2] - starts[0] >= 70);
+        gate.BackOff();
+        Check("a throttled endpoint slows subsequent reads", gate.Spacing == 80);
+        Check("held calls skip network work", gate.RunAsync(() => System.Threading.Tasks.Task.FromResult("sent"),
+            () => true).GetAwaiter().GetResult() == null);
+    }
+
     private static void ScoreChecks()
     {
         var blue = Guid.NewGuid();
@@ -152,6 +216,20 @@ public static class Program
             } } }
         }));
         var totals = Round(6000);
+        foreach (var queue in new[] { "competitive", "swiftplay", "unrated", "spikerush", "custom", "deathmatch", "hurm" })
+        {
+            var match = RecentMatches.ParseCard(blue, "local", System.Text.Json.JsonSerializer.Serialize(new
+            {
+                matchInfo = new { queueID = queue },
+                players = new[] { Player(blue, "Blue"), Player(red, "Red") },
+                roundResults = new[] { new { winningTeam = "Blue", playerStats = new[] {
+                    Stats(blue, red, 150, Kill(blue, red, 800)), Stats(red, blue, 30) } } }
+            })).Leaderboard();
+            Check($"post-match score eligibility for {queue}", queue is "deathmatch" or "hurm"
+                ? !match.ShowScore && match.Players.All(p => p.MatchScore == null)
+                : match.ShowScore && match.MyScore is { SingleMatch: true, DamageDelta: 120 }
+                    && match.MyScore.Tooltip.Contains("This match"));
+        }
         Check("KAST counts a five-second trade, win, ACS and net enemy damage", totals[blue] == new RoundTotals(1, 1, 1, 210, -120));
         Check("KAST excludes late trades and includes assists", Round(6501)[blue].Kast == 0 && Round(6501)[assist].Kast == 1);
         Check("KAST counts a round once and ignores friendly damage", totals[ally].Kast == 1 && totals[ally].Delta == 120 && totals[red].Wins == 0);

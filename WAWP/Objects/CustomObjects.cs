@@ -41,7 +41,10 @@ public partial class IgnData
 public partial class IdentityData
 {
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Portrait))]
     private Uri _image;
+
+    public object Portrait => Helpers.RecentMatches.Portrait(Image);
 
     [ObservableProperty]
     private string _name;
@@ -454,6 +457,7 @@ public partial class Player
 // An agent picked in agent select. Locked: locked in, rather than only hovered.
 public sealed record AgentPick(Uri Image, string Name, bool Locked)
 {
+    public object Portrait => Helpers.RecentMatches.Portrait(Image);
     public string State => Locked ? "Locked in" : "Picking";
 }
 
@@ -484,6 +488,8 @@ public enum PlayedBeforeSide
 [INotifyPropertyChanged]
 public partial class RecentMatch
 {
+    internal Func<RecentMatch, Helpers.SavedGame> BoardFactory { get; init; }
+    public Helpers.SavedGame Leaderboard() => BoardFactory?.Invoke(this);
     public string MatchId { get; init; }
     public System.Windows.Media.ImageSource AgentImage { get; init; } // shared and already decoded
 
@@ -532,7 +538,7 @@ public class RecentStatsData
     public string Title { get; set; } = "";
 
     // Loaded (matches or none), as opposed to loading or failed.
-    public bool Complete { get; init; }
+    public bool Complete { get; set; }
 
     public static RecentStatsData Loading => new() { Status = "Loading…" };
     public static RecentStatsData Failed => new() { Status = "Couldn't load matches" };

@@ -6,7 +6,6 @@
 	xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
 	xmlns:c="clr-namespace:WAWP.Controls"
 	xmlns:viewmodels="clr-namespace:WAWP.ViewModels"
-	xmlns:i="http://schemas.microsoft.com/xaml/behaviors"
 	xmlns:p="clr-namespace:WAWP.Properties"
 	xmlns:h="clr-namespace:WAWP.Helpers"
 	xmlns:ic="clr-namespace:WAWP.Controls"
@@ -15,14 +14,6 @@
 	d:DesignHeight="754"
 	d:DesignWidth="1536"
 	mc:Ignorable="d">
-	<i:Interaction.Triggers>
-		<i:EventTrigger EventName="Loaded">
-			<i:InvokeCommandAction Command="{Binding PassiveLoadCheckCommand}" />
-		</i:EventTrigger>
-		<i:EventTrigger EventName="Closing">
-			<i:InvokeCommandAction Command="{Binding StopPassiveLoadAsyncCommand}" />
-		</i:EventTrigger>
-	</i:Interaction.Triggers>
 	<UserControl.InputBindings>
         <KeyBinding Key="Escape" Command="{Binding CloseGameCommand}"/>
     </UserControl.InputBindings>
@@ -59,8 +50,6 @@
 	</UserControl.Triggers>
 
 	<Grid>
-		<Button x:Name="GoMatch" Visibility="Collapsed"
-		        Command="{Binding DataContext.NavigateMatchCommand, RelativeSource={RelativeSource AncestorType=Window}}" />
 
 		<!-- Laid out to the window's width and scaled when it's narrower than that allows, like the
 		     match view: see Helpers/BoardFit. -->
@@ -91,15 +80,7 @@
 									           FontSize="13" VerticalAlignment="Center" Text="{Binding RefreshTime}" />
 								</StackPanel>
 							</Button>
-							<ToggleButton Style="{StaticResource IconToggle}" ToolTip="Pause automatic refreshing">
-								<i:Interaction.Triggers>
-									<i:EventTrigger EventName="Checked">
-										<i:InvokeCommandAction Command="{Binding Path=StopPassiveLoadAsyncCommand}" />
-									</i:EventTrigger>
-									<i:EventTrigger EventName="Unchecked">
-										<i:InvokeCommandAction Command="{Binding Path=PassiveLoadAsyncCommand}" />
-									</i:EventTrigger>
-								</i:Interaction.Triggers>
+							<ToggleButton Style="{StaticResource IconToggle}" IsChecked="{Binding Paused}" ToolTip="Pause automatic refreshing">
 								<ic:Icon Kind="Pause" />
 							</ToggleButton>
 							<Button Style="{StaticResource IconButton}" ToolTip="{x:Static p:Resources.SettingsTitle}"
@@ -283,9 +264,7 @@
                                 <Border Background="{StaticResource SurfaceSolid}" CornerRadius="14">
                                     <StackPanel>
                                         <Grid Height="146">
-                                            <Border CornerRadius="14,14,0,0">
-                                                <Border.Background><ImageBrush RenderOptions.BitmapScalingMode="HighQuality" ImageSource="{Binding Artwork}" Stretch="UniformToFill" /></Border.Background>
-                                            </Border>
+                                            <c:MapPanel CornerRadius="14,14,0,0" Artwork="{Binding Artwork}" RenderOptions.BitmapScalingMode="HighQuality"/>
                                             <Border CornerRadius="14,14,0,0">
                                                 <Border.Background>
                                                     <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
@@ -318,6 +297,19 @@
                                                 <StackPanel Grid.Column="1"><TextBlock Style="{StaticResource Quiet}" Text="ACS"/><TextBlock FontSize="19" Text="{Binding Acs}"/></StackPanel>
                                                 <StackPanel Grid.Column="2"><TextBlock Style="{StaticResource Quiet}" Text="HS"/><TextBlock FontSize="19" Text="{Binding Headshots}"/></StackPanel>
                                             </Grid>
+                                            <DockPanel Margin="0,10,0,0">
+                                                <DockPanel.Style>
+                                                    <Style TargetType="DockPanel">
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding MyScore}" Value="{x:Null}">
+                                                                <Setter Property="Visibility" Value="Collapsed"/>
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </DockPanel.Style>
+                                                <TextBlock Style="{StaticResource Quiet}" VerticalAlignment="Center" Text="WAWP Score"/>
+                                                <c:ScoreBadge HorizontalAlignment="Right" DataContext="{Binding MyScore}"/>
+                                            </DockPanel>
                                         </StackPanel>
                                     </StackPanel>
                                 </Border>
@@ -342,9 +334,7 @@
 						</Style>
 					</Border.Style>
 					<Grid>
-                        <Border CornerRadius="12">
-                            <Border.Background><ImageBrush RenderOptions.BitmapScalingMode="HighQuality" ImageSource="{Binding MapArt}" Stretch="UniformToFill"/></Border.Background>
-                        </Border>
+                        <c:MapPanel CornerRadius="12" Artwork="{Binding MapArt}" RenderOptions.BitmapScalingMode="HighQuality"/>
                         <Border CornerRadius="12">
                             <Border.Background>
                                 <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">

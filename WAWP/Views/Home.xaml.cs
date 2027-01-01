@@ -1,6 +1,5 @@
 using System.Windows;
 using System.Windows.Controls;
-using WAWP.ViewModels;
 using WAWP.Controls;
 using WAWP.Objects;
 using System.Diagnostics;
@@ -17,7 +16,6 @@ public partial class Home : UserControl
             CustomPopup.IsOpen = false;
             e.Handled = true;
         }));
-        DataContextChanged += DataContextChangedHandler;
     }
 
     private void OpenCustomPlayer(object sender, System.Windows.Input.MouseButtonEventArgs e)
@@ -34,17 +32,4 @@ public partial class Home : UserControl
         e.Handled = true;
     }
 
-    private void DataContextChangedHandler(object sender, DependencyPropertyChangedEventArgs e)
-    {
-        if (e.NewValue is not HomeViewModel viewModel)
-            return;
-        viewModel.GoMatchEvent += () =>
-        {
-            Dispatcher.Invoke(() =>
-            {
-                if (GoMatch.Command.CanExecute(null))
-                    GoMatch.Command.Execute(null);
-            });
-        };
-    }
 }

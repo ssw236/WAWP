@@ -1,0 +1,51 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Text.Json;
+using WAWP.Objects;
+
+namespace WAWP.Helpers;
+
+// Keep only per-match round totals for the signed-in player. The file contains no Riot IDs.
+public sealed class SeasonLedger
+{
+    public string Owner { get; init; }
+    public Dictionary<string, RoundTotals> Games { get; init; } = new();
+
+    private static string FileFor(string owner) =>
+        Path.Combine(Constants.LocalAppDataPath, $"score-{owner}.json");
+
+    public static SeasonLedger Read(Guid id, Guid season)
+    {
+        var key = SavedPlayer.KeyFor(season.ToString(), id);
+        try
+        {
+            var path = FileFor(key);
+            if (File.Exists(path) && JsonSerializer.Deserialize<SeasonLedger>(File.ReadAllText(path)) is { Games: not null } read
+                && read.Owner == key && read.Games.Values.All(t => t.Rounds > 0 && t.Wins >= 0 && t.Wins <= t.Rounds
+                    && t.Kast >= 0 && t.Kast <= t.Rounds && t.Combat >= 0))
+                return read;
+        }
+        catch (Exception e) { Constants.Log.Warning("Score cache unavailable: {Message}", e.Message); }
+        return new SeasonLedger { Owner = key };
+    }
+
+    public void Save()
+    {
+        try
+        {
+            var path = FileFor(Owner);
+            File.WriteAllText(path + ".tmp", JsonSerializer.Serialize(this));
+            File.Move(path + ".tmp", path, true);
+        }
+        catch (Exception e) { Constants.Log.Warning("Cannot save score cache: {Message}", e.Message); }
+    }
+
+    public WawpScore Score(int expected)
+    {
+        if (Games.Count == 0 || Games.Count > expected) return null;
+        return new WawpScore(Games.Values.Aggregate((a, b) => a + b), Games.Count, expected)
+            { Syncing = Owner != null && Games.Count < expected };
+    }
+}

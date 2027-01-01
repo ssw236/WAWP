@@ -22,7 +22,10 @@ public partial class HomeViewModel : ObservableObject
 
     [ObservableProperty]
     private DispatcherTimer _countTimer;
-    private int _cycle = 3;
+    private Guid _partyId;
+    private long _partyVersion;
+    private long _nextPartyProbe;
+    private long _nextPartyDetails;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(Lineup))]
@@ -166,7 +169,8 @@ public partial class HomeViewModel : ObservableObject
     {
         PlayerList = null;
         _rankedStats.Clear();
-        _cycle = 0;
+        _partyId = Guid.Empty;
+        _partyVersion = _nextPartyProbe = _nextPartyDetails = 0;
     }
 
     private bool _detached;
@@ -174,6 +178,8 @@ public partial class HomeViewModel : ObservableObject
     internal void Deactivate()
     {
         _detached = true;
+        GoMatchEvent = null;
+        CountTimer.Tick -= UpdateTimersAsync;
         CountTimer.Stop();
         AccountChanged -= ResetParty;
     }
@@ -216,11 +222,17 @@ public partial class HomeViewModel : ObservableObject
         await UpdateChecksAsync(true).ConfigureAwait(false);
     }
 
-    [RelayCommand]
-    private void PassiveLoadAsync()
+    [ObservableProperty]
+    private bool _paused;
+
+    partial void OnPausedChanged(bool value)
     {
-        if (!_countTimer.IsEnabled)
-            _countTimer.Start();
+        if (value)
+        {
+            CountTimer.Stop();
+            RefreshTime = "-";
+        }
+        else if (!_detached) CountTimer.Start();
     }
 
     [RelayCommand]
@@ -229,18 +241,14 @@ public partial class HomeViewModel : ObservableObject
         if (!_countTimer.IsEnabled)
         {
             _countTimer.Start();
-            await UpdateChecksAsync(!Tray.Hidden).ConfigureAwait(false);
+            _wasHidden = Tray.Hidden;
+            await UpdateChecksAsync(!_wasHidden).ConfigureAwait(false);
         }
     }
 
-    [RelayCommand]
-    private void StopPassiveLoadAsync()
-    {
-        _countTimer.Stop();
-        RefreshTime = "-";
-    }
 
-    private bool _wasHidden;
+    private volatile bool _wasHidden;
+    private bool _resumeHistory;
     private bool _checking;
     private bool _loadingParty;
     private long _nextLocalCheck;
@@ -250,7 +258,11 @@ public partial class HomeViewModel : ObservableObject
     {
         if (_checking || _detached) return;
         var hidden = Tray.Hidden;
-        if (_wasHidden && !hidden) CountdownTime = 0;
+        if (_wasHidden && !hidden)
+        {
+            CountdownTime = 0;
+            _resumeHistory = true;
+        }
         _wasHidden = hidden;
         RefreshTime = CountdownTime + "s";
         if (CountdownTime <= 0)
@@ -280,7 +292,12 @@ public partial class HomeViewModel : ObservableObject
             if (localOnly && !running && ValorantOk == false) return;
             if (localOnly && running && AccountOk == true)
             {
-                var state = await LiveMatch.GetLocalGameStateAsync();
+                var presence = await LiveMatch.LocalPresenceAsync();
+                var state = LiveMatch.StateOf(presence?.EffectiveSessionLoopState);
+                if (state == LiveMatch.GameState.Menus && !Tray.Hidden && MatchOk != true &&
+                    PartyChanged(presence, _partyId, _partyVersion, PlayerList?.Count ?? 0) &&
+                    Environment.TickCount64 >= _nextPartyProbe)
+                    _ = RefreshMembersAsync(presence, false);
                 if (!Checks.ActiveState(state) || Environment.TickCount64 < _nextConfirmation) return;
                 _nextConfirmation = Environment.TickCount64 + 5000;
                 if (!_detached && await Checks.FindMatchAsync(state == LiveMatch.GameState.AgentSelect) is { } found)
@@ -314,8 +331,8 @@ public partial class HomeViewModel : ObservableObject
     {
         if (!running || !await Checks.CheckLocalAsync())
         {
-            _cycle = 0;
-            LoadOffline();
+            ResetParty();
+            if (!Tray.Hidden) LoadOffline();
             ValorantOk = false;
             AccountOk = false;
             MatchOk = false;
@@ -347,32 +364,46 @@ public partial class HomeViewModel : ObservableObject
         if (_detached) return;
         MatchOk = false;
 
-        if (Tray.Hidden && !forcePartyUpdate)
-        {
-            _cycle = 0;
-            return;
-        }
-        if (forcePartyUpdate || _cycle <= 0)
-        {
-            _cycle = 3;
-            _ = GetPartyPlayerInfoAsync();
-        }
-        _cycle--;
+        if (!Tray.Hidden || forcePartyUpdate)
+            _ = RefreshMembersAsync(null, forcePartyUpdate);
     }
 
-    [RelayCommand]
-    private async Task GetPartyPlayerInfoAsync()
+    public static bool PartyChanged(PresencesPrivate local, Guid party, long version, int count)
+    {
+        if (local == null) return false;
+        var size = local.PartyPresenceData?.PartySize > 0 ? local.PartyPresenceData.PartySize : local.PartySize;
+        var revision = local.PartyPresenceData?.PartyVersion > 0 ? local.PartyPresenceData.PartyVersion : local.PartyVersion;
+        return (local.EffectivePartyId != Guid.Empty && local.EffectivePartyId != party)
+            || (size > 0 && size != count) || (revision > 0 && revision != version);
+    }
+
+    private async Task RefreshMembersAsync(PresencesPrivate local, bool force)
     {
         if (_loadingParty || _detached) return;
         _loadingParty = true;
+        _nextPartyProbe = Environment.TickCount64 + 4000;
         var account = Constants.Ppuuid;
         try
         {
             var live = new LiveMatch();
             if (await live.CheckAndSetPartyIdAsync())
             {
-                var (players, custom) = await live.PartyOutputAsync();
-                if (_detached || ValorantOk != true || account != Constants.Ppuuid) return;
+                local ??= await LiveMatch.LocalPresenceAsync();
+                var reload = force || Environment.TickCount64 >= _nextPartyDetails;
+                var (players, custom, id) = await live.PartyOutputAsync(reload ? null : PlayerList, local);
+                if (players == null || _detached || MatchOk == true || ValorantOk != true || account != Constants.Ppuuid) return;
+                _partyId = id;
+                _partyVersion = local?.PartyPresenceData?.PartyVersion > 0 ? local.PartyPresenceData.PartyVersion : local?.PartyVersion ?? 0;
+                if (reload) _nextPartyDetails = Environment.TickCount64 + 120000;
+                var resume = _resumeHistory;
+                _resumeHistory = false;
+                if (PlayerList?.SequenceEqual(players) == true &&
+                    ((custom == null && CustomGroups == null) ||
+                    (custom != null && CustomGroups != null && SameGroups(CustomGroups, Groups(players, custom)))))
+                {
+                    if (resume) _ = LoadRankedStatsAsync(PlayerList);
+                    return;
+                }
                 foreach (var player in players) ShowRankedStats(player);
                 SetParty(players, custom);
                 _ = LoadRankedStatsAsync(players);
@@ -388,8 +419,12 @@ public partial class HomeViewModel : ObservableObject
         }
     }
 
+    private static bool SameGroups(List<LobbyGroup> old, List<LobbyGroup> next) =>
+        old.Count == next.Count && old.Zip(next).All(pair => pair.First.Title == pair.Second.Title &&
+            pair.First.Seats.OfType<Player>().SequenceEqual(pair.Second.Seats.OfType<Player>()));
+
     // Each party member's last 5 ranked matches, shown on their card as in a match. Kept for a
-    // while, since the party is looked up again every 45 seconds (a new lobby after each match
+    // while, since the roster is checked regularly (a new lobby after each match
     // loads them again).
     private const string RankedTitle = "LAST 5 RANKED";
     private static readonly TimeSpan RankedStatsAge = TimeSpan.FromMinutes(10);
@@ -419,6 +454,8 @@ public partial class HomeViewModel : ObservableObject
         await _rankedStatsLock.WaitAsync().ConfigureAwait(false);
         try
         {
+            bool Active() => !_detached && !_wasHidden && MatchOk == false && ValorantOk == true && ReferenceEquals(PlayerList, players);
+            if (!Active()) return;
             await Task.WhenAll(
                     players
                         .Where(ShowRankedStats)
@@ -426,8 +463,9 @@ public partial class HomeViewModel : ObservableObject
                         {
                             var puuid = Puuid(player);
                             var stats = await RecentMatches
-                                .GetAsync(puuid, "competitive")
+                                .GetAsync(puuid, "competitive", Active)
                                 .ConfigureAwait(false);
+                            if (!Active()) return;
                             RecentMatches.AddRr(stats, player.MatchHistoryData?.RrByMatch);
                             stats.Title = RankedTitle;
                             if (stats.Complete)
@@ -436,10 +474,18 @@ public partial class HomeViewModel : ObservableObject
                             else if (_rankedStats.ContainsKey(puuid))
                                 return;
                             player.RecentStats = stats;
-                            _ = RecentMatches.SaveMineAsync(player);
+                            _ = RecentMatches.SaveMineAsync(player, active: Active);
                         })
                 )
                 .ConfigureAwait(false);
+            var me = players.FirstOrDefault(p => Puuid(p) == Constants.Ppuuid);
+            if (me?.RankData is { ActGames: > 0 } rank)
+            {
+                var id = Puuid(me);
+                await RecentMatches.LoadSeasonAsync(id, rank.CompetitiveSeason, rank.ActGames,
+                    () => !_detached && !_wasHidden && MatchOk == false && ValorantOk == true && Constants.Ppuuid == id
+                        && ReferenceEquals(PlayerList, players), _ => { }).ConfigureAwait(false);
+            }
         }
         catch (Exception e)
         {

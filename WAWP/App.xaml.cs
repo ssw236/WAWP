@@ -18,6 +18,9 @@ public partial class App : Application
 {
     public App()
     {
+        // Keep the companion window independent of graphics device resets during
+        // fullscreen transitions, sign-in and restoration from the tray.
+        System.Windows.Media.RenderOptions.ProcessRenderMode = System.Windows.Interop.RenderMode.SoftwareOnly;
         Dispatcher.UnhandledException += OnDispatcherUnhandledException;
 
         // Brings over NOWT's settings and window position, before either is read.
@@ -106,6 +109,8 @@ public partial class App : Application
         );
 
         MainWindow = new MainWindow();
+        MainWindow.ContentRendered += (_, _) =>
+            Constants.Log.Information("WAWP window rendered ({Width} x {Height}, software)", MainWindow.ActualWidth, MainWindow.ActualHeight);
         Tray.Start();
         Tray.StartWindow(MainWindow, Settings.Default.StartMinimized);
 

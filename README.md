@@ -26,7 +26,13 @@ For everyone in your match, and for your party while you're in the lobby:
 
 ### WAWP Score
 
-In agent select and in game, hover the crown for a breakdown of the current competitive act. An asterisk marks a partial score while match history loads. A dash means no usable ranked rounds are available yet.
+Post-match scoreboards rate each player on that match alone. Hover the crown for the four metrics. Deathmatch and Team Deathmatch omit the rating. Older saved matches without round data show a dash until the match syncs again.
+
+Map artwork is cached as 1920×1080 WebP. WAWP converts existing downloads locally and checks each replacement before retiring the old map files.
+
+In agent select and in game, hover the crown for a breakdown of the current competitive act. Your own rating appears once all ranked games for the act are available. An ellipsis means the sync is incomplete. WAWP fills in older games in the lobby. Other players' scores use available current-act games and show an asterisk when coverage is partial. A dash means no usable ranked rounds are available yet.
+
+WAWP saves your per-match round totals locally in `%LOCALAPPDATA%\WAWP\score-*.json` so it can resume after a restart. The cache is separate for each account and act. It contains no player names or raw match responses.
 
 WAWP uses its own 0–1,000 scale. Each metric contributes up to 250 points, increasing linearly across the ranges below. Scores outside each range stop at 0 or 250.
 
@@ -38,6 +44,8 @@ WAWP uses its own 0–1,000 scale. Each metric contributes up to 250 points, inc
 | Damage dealt minus damage received per round | −60 | +60 |
 
 KAST counts a round once if the player got a kill or assist, survived, or a teammate killed their killer within five seconds. Grades start at 800 for S, 600 for A, 400 for B and 300 for C. Lower scores receive D.
+
+Click a recent match in a player's ranked list or in-game details to open its scoreboard. The result and round history follow the selected player's team. Opening the board uses the match already loaded.
 
 With VALORANT closed, click any of your last five synced matches to open its full scoreboard. WAWP saves scores and available Riot IDs for the last synced account in `%LOCALAPPDATA%\WAWP\recent-games.json`. Anyone using the same Windows account can view them. Click a Riot ID to open Tracker in your browser. The scoreboard works offline, and Tracker needs an internet connection.
 

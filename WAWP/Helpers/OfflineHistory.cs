@@ -6,6 +6,7 @@ using System.Security.Cryptography;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Windows.Media;
+using WAWP.Objects;
 
 namespace WAWP.Helpers;
 
@@ -14,6 +15,9 @@ public sealed record SavedGame(DateTimeOffset Played, string Mode, Guid MapId, s
     Guid AgentId, string Agent, string Result, string Score, string Kda, string Acs, string Headshots, string Rr)
 {
     public List<SavedPlayer> Players { get; init; } = new();
+    [JsonIgnore] public string TeamLabel { get; init; } = "YOUR TEAM";
+    [JsonIgnore] public bool ShowScore => WawpScore.SupportsMatch(Mode);
+    [JsonIgnore] public WawpScore MyScore => ShowScore ? Players.FirstOrDefault(p => p.You)?.MatchScore : null;
     public string RoundResults { get; init; } = "";
     [JsonIgnore] public IEnumerable<SavedPlayer> FirstTeam => Players.Where(p => p.Team != "Opponents");
     [JsonIgnore] public IEnumerable<SavedPlayer> SecondTeam => Players.Where(p => p.Team == "Opponents");
@@ -43,6 +47,10 @@ public sealed record SavedPlayer(Guid AgentId, string Agent, bool You, string Te
     int Kills, int Deaths, int Assists, int Score, int Rounds, int Damage, int Head, int Hits)
 {
     public string RiotId { get; init; }
+    public RoundTotals? Performance { get; init; }
+    [JsonIgnore] public WawpScore MatchScore => Performance is { Rounds: > 0 } totals
+        ? new WawpScore(totals, 1, 1) { SingleMatch = true } : null;
+    [JsonIgnore] public string Badge { get; init; } = "YOU";
     public string MatchPlayerKey { get; init; }
     public static string KeyFor(string matchId, Guid player) =>
         Convert.ToHexString(SHA256.HashData(System.Text.Encoding.UTF8.GetBytes($"{matchId}/{player}")));

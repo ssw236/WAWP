@@ -131,11 +131,17 @@ public partial class MatchViewModel : ObservableObject
     internal Checks.DetectedMatch InitialMatch { get; set; }
     public event EventAction GoHomeEvent;
 
-    [RelayCommand]
-    private void PassiveLoadAsync()
+    [ObservableProperty]
+    private bool _paused;
+
+    partial void OnPausedChanged(bool value)
     {
-        if (!_countTimer.IsEnabled)
-            _countTimer.Start();
+        if (value)
+        {
+            CountTimer.Stop();
+            RefreshTime = "-";
+        }
+        else if (!_detached) CountTimer.Start();
     }
 
     [RelayCommand]
@@ -148,12 +154,6 @@ public partial class MatchViewModel : ObservableObject
         }
     }
 
-    [RelayCommand]
-    private void StopPassiveLoadAsync()
-    {
-        CountTimer?.Stop();
-        RefreshTime = "-";
-    }
 
     private bool _detached;
     private bool _tickBusy;
@@ -162,6 +162,8 @@ public partial class MatchViewModel : ObservableObject
     internal void Deactivate()
     {
         _detached = true;
+        GoHomeEvent = null;
+        CountTimer.Tick -= UpdateTimersAsync;
         CountTimer.Stop();
     }
 
@@ -172,6 +174,8 @@ public partial class MatchViewModel : ObservableObject
         _tickBusy = true;
         try
         {
+            if (_statsPending && !_statsRunning && !Tray.Hidden)
+                UpdateStats();
             if (Environment.TickCount64 >= _nextProcessCheck)
             {
                 _nextProcessCheck = Environment.TickCount64 + 3000;
@@ -265,7 +269,7 @@ public partial class MatchViewModel : ObservableObject
                 if (localOnly) break;
                 if (!RateLimit.Active && CurrentPlayers().Any(p => p.RankData?.Refused == true))
                     await GetMatchInfoAsync().ConfigureAwait(false);
-                else if (!RateLimit.Active && CurrentPlayers().Any(p => p.RecentStats is not { Complete: true }))
+                else if (!_statsRunning && !RateLimit.Active && CurrentPlayers().Any(p => p.RecentStats is not { Complete: true }))
                     UpdateStats();
                 break;
             case LiveMatch.GameState.Menus when _menuChecks >= 2:
@@ -311,7 +315,7 @@ public partial class MatchViewModel : ObservableObject
             case LiveMatch.MatchCheck.Same:
                 if (!RateLimit.Active && CurrentPlayers().Any(p => p.RankData?.Refused == true))
                     await GetMatchInfoAsync().ConfigureAwait(false);
-                else if (!RateLimit.Active && CurrentPlayers().Any(p => p.RecentStats is not { Complete: true }))
+                else if (!_statsRunning && !RateLimit.Active && CurrentPlayers().Any(p => p.RecentStats is not { Complete: true }))
                     UpdateStats();
                 break;
             case LiveMatch.MatchCheck.Changed:
@@ -571,19 +575,14 @@ public partial class MatchViewModel : ObservableObject
         if (!_scoreLoads.TryAdd(load, 0)) return;
         try
         {
-            do
+            // Merge loaded summaries here. Lobby sync fills older gaps.
+            await RecentMatches.LoadSeasonAsync(id, season, rank.ActGames, Active, score =>
             {
-                await RecentMatches.LoadSeasonAsync(id, season, rank.ActGames, Active, score =>
-                {
-                    if (!Active() || (_scores.TryGetValue(key, out var last) && last.Games >= score.Games)) return;
-                    _scores[key] = score;
-                    foreach (var row in CurrentPlayers().Where(p => p.PlayerUiData.Puuid == id && p.RankData?.CompetitiveSeason == season))
-                        row.SeasonScore = score;
-                }).ConfigureAwait(false);
-                if (!RateLimit.Active || !Active() || _scores.GetValueOrDefault(key) is { Partial: false }) break;
-                var delay = RateLimit.Until - DateTime.UtcNow + TimeSpan.FromSeconds(2);
-                if (delay > TimeSpan.Zero) await Task.Delay(delay).ConfigureAwait(false);
-            } while (Active());
+                if (!Active() || (_scores.TryGetValue(key, out var last) && last.Games >= score.Games)) return;
+                _scores[key] = score;
+                foreach (var row in CurrentPlayers().Where(p => p.PlayerUiData.Puuid == id && p.RankData?.CompetitiveSeason == season))
+                    row.SeasonScore = score;
+            }, backfill: false).ConfigureAwait(false);
         }
         catch (Exception ex) { Constants.Log.Warning("Season score unavailable: {Message}", ex.Message); }
         finally { _scoreLoads.TryRemove(load, out _); }
@@ -696,11 +695,31 @@ public partial class MatchViewModel : ObservableObject
             UpdateStats();
     }
 
-    // Loads what isn't needed for the first view: each player's latest RR changes, then who
-    // queued together when presences don't say (from players' latest matches), then each
-    // player's last 5 matches. One match history request per player serves the last two.
+    // Load RR and recent cards first. Party checks reuse their history and summaries.
+    private volatile bool _statsRunning;
+    private volatile bool _statsPending;
+    private int _statsRevision;
     private async void UpdateStats()
     {
+        // Keep the live transition and agent-select checks running in the tray.
+        // Wait until the board is visible before starting another history batch.
+        if (_detached) return;
+        if (Tray.Hidden)
+        {
+            _statsPending = true;
+            return;
+        }
+        _statsPending = false;
+        var revision = Interlocked.Increment(ref _statsRevision);
+        _statsRunning = true;
+        try { await UpdateStatsAsync(revision).ConfigureAwait(false); }
+        catch (Exception e) { Constants.Log.Error("Player updates failed: {Message}", e.Message); }
+        finally { if (revision == _statsRevision) _statsRunning = false; }
+    }
+
+    private async Task UpdateStatsAsync(int revision)
+    {
+        if (_detached) return;
         var players = CurrentPlayers();
         if (LiveMatch.Matchid != _statsMatchId)
         {
@@ -725,48 +744,53 @@ public partial class MatchViewModel : ObservableObject
             var puuid = player.PlayerUiData.Puuid;
             SetLatestMatch(player, _latestMatches.GetValueOrDefault(puuid));
             player.RecentStats = _shownStats.GetValueOrDefault(puuid) ?? Titled(RecentStatsData.Loading);
+            if (player.RankData is { ActGames: > 0 } rank && rank.CompetitiveSeason != Guid.Empty)
+            {
+                var key = (puuid, rank.CompetitiveSeason, rank.ActGames);
+                if (_scores.TryGetValue(key, out var score)) player.SeasonScore = score;
+                else if (puuid == Constants.Ppuuid)
+                    player.SeasonScore = SeasonLedger.Read(puuid, rank.CompetitiveSeason).Score(rank.ActGames);
+            }
         }
 
+        var matchId = _statsMatchId;
+        var account = Constants.Ppuuid;
+        bool Active() => !_detached && revision == _statsRevision && matchId == _statsMatchId && LiveMatch.Matchid == matchId && account == Constants.Ppuuid;
         try
         {
             // RR changes only show on ranked matches, so other modes don't ask for them: Riot
             // allows few RR history requests.
             if (_queueId == "competitive")
                 foreach (var player in players)
+                {
+                    if (!Active()) return;
                     player.MatchHistoryData = await LiveMatch
                         .GetMatchHistoryAsync(player.PlayerUiData.Puuid)
                         .ConfigureAwait(false);
+                }
 
-            var matchId = _statsMatchId;
-            await Task.WhenAll(
-                    players
-                        .Where(p => p.LatestMatch is null)
-                        .Select(async player =>
-                        {
-                            var latest = await RecentMatches
-                                .GetLatestAsync(player.PlayerUiData.Puuid)
-                                .ConfigureAwait(false);
-                            if (latest is null || matchId != _statsMatchId)
-                                return;
-                            _latestMatches[player.PlayerUiData.Puuid] = latest;
-                            SetLatestMatch(player, latest);
-                        })
-                )
-                .ConfigureAwait(false);
-            if (RecentMatches.InferParties(players))
-                LiveMatch.AddPlayerParties(players);
         }
         catch (Exception e)
         {
             Constants.Log.Error("UpdateStats failed: {e}", e);
         }
 
-        await LoadRecentStatsAsync(players).ConfigureAwait(false);
+        if (!Active()) return;
+        await LoadRecentStatsAsync(players, Active).ConfigureAwait(false);
+        if (!Active()) return;
+        foreach (var player in players.Where(p => p.LatestMatch == null))
+        {
+            var id = player.PlayerUiData.Puuid;
+            if (RecentMatches.CachedLatest(id) is not { } latest) continue;
+            _latestMatches[id] = latest;
+            SetLatestMatch(player, latest);
+        }
+        if (RecentMatches.InferParties(players)) LiveMatch.AddPlayerParties(players);
+        foreach (var player in players.Where(p => p.SeasonScore == null)) _ = UpdateScoreAsync(player, matchId);
         // Parties in their recent matches: after the last 5, whose matches it can reuse.
         if (await RecentMatches.FindPartiesAsync(players).ConfigureAwait(false) && LiveMatch.Matchid == _statsMatchId)
             LiveMatch.AddPlayerParties(players);
         await UpdatePlayedBeforeAsync(players).ConfigureAwait(false);
-        foreach (var player in players) _ = UpdateScoreAsync(player, _statsMatchId);
         if (LiveMatch.Matchid == _statsMatchId)
             BadgeLegend = PlayerHints.Legend(players);
         if (
@@ -796,13 +820,14 @@ public partial class MatchViewModel : ObservableObject
     }
 
     // The last 5 matches of the players that don't have them yet.
-    private async Task LoadRecentStatsAsync(List<Player> players)
+    private async Task LoadRecentStatsAsync(List<Player> players, Func<bool> active)
     {
         if (players.Count == 0)
             return;
         await _recentStatsLock.WaitAsync().ConfigureAwait(false);
         try
         {
+            if (!active()) return;
             var queue = _queueId;
             var matchId = _statsMatchId;
             var yourParty = YourParty(players);
@@ -817,6 +842,7 @@ public partial class MatchViewModel : ObservableObject
                     RecentMatches.AddRr(shown, player.MatchHistoryData?.RrByMatch);
                     player.RecentStats = shown;
                     player.SmurfHint = SmurfHintFor(player, shown, yourParty);
+                    if (!shown.Complete) missing.Add(player);
                 }
                 else
                 {
@@ -829,17 +855,24 @@ public partial class MatchViewModel : ObservableObject
                     missing.Select(async player =>
                     {
                         var stats = await RecentMatches
-                            .GetAsync(player.PlayerUiData.Puuid, queue)
+                            .GetAsync(player.PlayerUiData.Puuid, queue, active, partial =>
+                            {
+                                if (!active() || partial.Matches.Count < player.RecentStats.Matches.Count) return;
+                                RecentMatches.AddRr(partial, player.MatchHistoryData?.RrByMatch);
+                                _shownStats[player.PlayerUiData.Puuid] = player.RecentStats = Titled(partial);
+                            })
                             .ConfigureAwait(false);
-                        if (matchId != _statsMatchId)
+                        if (!active() || matchId != _statsMatchId)
                             return;
                         // The RR changes loaded first; ranked matches show theirs.
                         RecentMatches.AddRr(stats, player.MatchHistoryData?.RrByMatch);
+                        if (!stats.Complete && stats.Matches.Count < player.RecentStats.Matches.Count) return;
                         player.RecentStats = Titled(stats);
                         player.SmurfHint = SmurfHintFor(player, stats, yourParty);
-                        if (stats.Complete)
+                        if (stats.Complete || stats.Matches.Count > 0)
                             _shownStats[player.PlayerUiData.Puuid] = stats;
-                        _ = RecentMatches.SaveMineAsync(player);
+                        _ = UpdateScoreAsync(player, matchId);
+                        _ = RecentMatches.SaveMineAsync(player, cachedOnly: true);
                     })
                 )
                 .ConfigureAwait(false);
