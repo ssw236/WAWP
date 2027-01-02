@@ -90,7 +90,7 @@
 						</StackPanel>
 						<StackPanel Margin="14,0,0,0" Orientation="Horizontal">
 							<Image Width="20" Height="20" Margin="0,0,8,0" VerticalAlignment="Center"
-							       Source="pack://application:,,,/WAWP;component/Assets/logo.png"
+							       Source="pack://application:,,,/WAWP;component/Assets/logo-small.png"
 							       RenderOptions.BitmapScalingMode="HighQuality" />
 							<TextBlock Margin="0,0,22,0" Style="{StaticResource Body}" FontSize="13.5" FontWeight="SemiBold" Text="WAWP" />
 							<!-- What's connected: the game, your account, and a match. -->

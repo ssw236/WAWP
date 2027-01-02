@@ -101,9 +101,26 @@ public static class Layout
         var app = Application.Current ?? new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
         LoadAppResources(app);
         CheckMapCache();
+        CheckLogos();
         if (!headless) CheckTrayWindow();
         CheckPauseState();
         RenderLayouts(output);
+    }
+
+    // An image missing from the app shows as an empty gap, with no error.
+    private static void CheckLogos()
+    {
+        foreach (var name in new[] { "logo.png", "logo-small.png", "logo.ico" })
+        {
+            var size = 0;
+            try
+            {
+                using var stream = Application.GetResourceStream(new Uri($"pack://application:,,,/WAWP;component/Assets/{name}"))?.Stream;
+                size = stream == null ? 0 : BitmapDecoder.Create(stream, BitmapCreateOptions.None, BitmapCacheOption.OnLoad).Frames.Max(f => f.PixelWidth);
+            }
+            catch (IOException) { }
+            Program.Check($"{name} is packed into the app", size >= 80, $"{size} px");
+        }
     }
 
     private static void CheckPauseState()

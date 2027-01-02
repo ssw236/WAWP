@@ -115,6 +115,7 @@
         <None Remove="Assets\0.png" />
         <None Remove="Assets\logo.ico" />
         <None Remove="Assets\logo.png" />
+        <None Remove="Assets\logo-small.png" />
         <None Remove="Assets\splash.png" />
     </ItemGroup>
 
@@ -129,6 +130,9 @@
             <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
         </Resource>
         <Resource Include="Assets\logo.png">
+            <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+        </Resource>
+        <Resource Include="Assets\logo-small.png">
             <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
         </Resource>
     </ItemGroup>
