@@ -16,8 +16,8 @@
 			</Style.Triggers>
 		</Style>
 	</UserControl.Style>
-	<StackPanel>
-		<DockPanel Height="30" LastChildFill="False">
+	<DockPanel>
+		<DockPanel DockPanel.Dock="Top" Height="30" LastChildFill="False">
 			<DockPanel.Style>
 				<Style TargetType="DockPanel">
 					<Style.Triggers>
@@ -52,7 +52,7 @@
 		<ItemsControl x:Name="Rows" ItemsSource="{Binding Players, ElementName=Self}">
 			<ItemsControl.ItemsPanel>
 				<ItemsPanelTemplate>
-					<UniformGrid Columns="{Binding Columns, RelativeSource={RelativeSource AncestorType=controls:TeamBoard}}" />
+					<controls:GrowStack GrowAll="True" Most="48" Columns="{Binding Columns, RelativeSource={RelativeSource AncestorType=controls:TeamBoard}}" />
 				</ItemsPanelTemplate>
 			</ItemsControl.ItemsPanel>
 			<ItemsControl.ItemTemplate>
@@ -62,5 +62,5 @@
 				</DataTemplate>
 			</ItemsControl.ItemTemplate>
 		</ItemsControl>
-	</StackPanel>
+	</DockPanel>
 </UserControl>

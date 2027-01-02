@@ -1,9 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
-using System.Globalization;
-using System.Resources;
-using System.Threading;
+using System.Linq;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
@@ -17,7 +15,7 @@ namespace WAWP.Views;
 
 public partial class Settings : UserControl
 {
-    private readonly List<CultureInfo> _languageList = new();
+    private readonly List<string> _languageList = new();
 
     public Settings()
     {
@@ -25,9 +23,7 @@ public partial class Settings : UserControl
         SetStartup(null);
         CurrentVersion.Text = $"WAWP {Updater.Current}";
         // The list fills when it's opened; until then the box names the language in use.
-        LanguageCombo.Tag = Thread.CurrentThread.CurrentUICulture is { IsNeutralCulture: false, Parent: { Name.Length: > 0 } parent }
-            ? parent.NativeName
-            : Thread.CurrentThread.CurrentUICulture.NativeName;
+        LanguageCombo.Tag = AppLanguage.NameOf(AppLanguage.Choose(null, Properties.Settings.Default.Language, null));
     }
 
     private void ChangeStartup(object sender, RoutedEventArgs e) => SetStartup(StartWithWindows.IsChecked);
@@ -134,46 +130,20 @@ public partial class Settings : UserControl
         var index = combo.SelectedIndex;
         if (index < 0 || index >= _languageList.Count)
             return;
-        Thread.CurrentThread.CurrentCulture = _languageList[index];
-        Thread.CurrentThread.CurrentUICulture = _languageList[index];
-        Properties.Settings.Default.Language = _languageList[index].TwoLetterISOLanguageName;
-        UpdateFilesAsync().ConfigureAwait(false);
+        AppLanguage.Use(_languageList[index]);
+        // The names of agents, maps and ranks load again in it as WAWP starts: see ValApi.
         Application.Current.Shutdown();
         System.Windows.Forms.Application.Restart();
     }
 
-    private static Task<IEnumerable<CultureInfo>> GetAvailableCulturesAsync()
+    private void LanguageList_OnDropDownOpened(object sender, EventArgs e)
     {
-        var result = new List<CultureInfo>();
-        var rm = new ResourceManager(typeof(Resources));
-
-        var cultures = CultureInfo.GetCultures(CultureTypes.AllCultures);
-        foreach (var culture in cultures)
-            try
-            {
-                if (culture.Equals(CultureInfo.InvariantCulture))
-                    continue;
-
-                var rs = rm.GetResourceSet(culture, true, false);
-                if (rs != null)
-                    result.Add(culture);
-            }
-            catch (CultureNotFoundException) { }
-
-        rm.ReleaseAllResources();
-        return Task.FromResult<IEnumerable<CultureInfo>>(result);
-    }
-
-    private async void LanguageList_OnDropDownOpenedAsync(object sender, EventArgs e)
-    {
-        Mouse.OverrideCursor = Cursors.Wait;
-        if (LanguageCombo.Items.Count == 0)
-            foreach (var language in await GetAvailableCulturesAsync())
-            {
-                LanguageCombo.Items.Add(language.NativeName);
-                _languageList.Add(language);
-            }
-
-        Mouse.OverrideCursor = null;
+        if (LanguageCombo.Items.Count > 0)
+            return;
+        foreach (var code in AppLanguage.Supported.OrderBy(AppLanguage.NameOf, StringComparer.InvariantCulture))
+        {
+            _languageList.Add(code);
+            LanguageCombo.Items.Add(AppLanguage.NameOf(code));
+        }
     }
 }

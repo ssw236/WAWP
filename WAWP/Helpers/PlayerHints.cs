@@ -146,16 +146,16 @@ public sealed record StartInfo(
     public static StartInfo For(string side, string queueId, string mode)
     {
         if (queueId == "deathmatch")
-            return new StartInfo("Solo", "THIS MODE", "FREE FOR ALL", "Crosshairs", Grey, "#1A0F38", "#33FFFFFF",
+            return new StartInfo("Solo", "This mode", "FREE FOR ALL", "Crosshairs", Grey, "#1A0F38", "#D9CFF5",
                 "Every other player is against you.", false);
         if (side is not ("Attacking" or "Defending"))
-            return new StartInfo("None", "THIS MODE", "NO SIDES", "Crosshairs", Grey, "#1A0F38", "#33FFFFFF",
+            return new StartInfo("None", "This mode", "NO SIDES", "Crosshairs", Grey, "#1A0F38", "#D9CFF5",
                 $"There's no attacking or defending in {(string.IsNullOrEmpty(mode) ? "this mode" : mode)}.", true);
 
         var attacking = side == "Attacking";
         return new StartInfo(
             side,
-            "YOU START",
+            "You start",
             attacking ? "ATTACKING" : "DEFENDING",
             attacking ? "Bomb" : "ShieldHalved",
             attacking ? Red : Cyan,

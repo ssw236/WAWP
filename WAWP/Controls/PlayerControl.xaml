@@ -67,7 +67,7 @@
 	<Grid>
 		<ic:Plate
 			x:Name="Row"
-			Height="102"
+			MinHeight="102"
 			Cut="0,0,20,0"
 			Cursor="Hand"
 			ToolTip="Click for more about them: their last 5 in detail, RR, agents and past acts"
@@ -295,7 +295,7 @@
 
 				<!-- Their last 5 matches in the mode being played, newest first: the agent they played and
 				     the RR it gave, or whether they won. Hover one for the map, score and their K/D/A. -->
-				<Grid x:Name="Last5" Grid.Column="3" Height="42" Margin="0,0,14,5" VerticalAlignment="Bottom" FlowDirection="LeftToRight">
+				<Grid x:Name="Last5" Grid.Column="3" MinHeight="42" Margin="0,0,14,5" VerticalAlignment="Bottom" FlowDirection="LeftToRight">
 					<ItemsControl ItemsSource="{Binding PlayerCell.RecentStats.Matches, ElementName=Self}">
 						<ItemsControl.ItemsPanel>
 							<ItemsPanelTemplate>
@@ -308,6 +308,7 @@
 									<Grid.RowDefinitions>
 										<RowDefinition Height="26" />
 										<RowDefinition Height="16" />
+										<RowDefinition Height="Auto" />
 									</Grid.RowDefinitions>
 									<Grid.ToolTip>
 										<ToolTip>
@@ -321,6 +322,10 @@
 									       AutomationProperties.Name="{Binding AgentName}" RenderOptions.BitmapScalingMode="HighQuality" />
 									<TextBlock Grid.Row="1" FontSize="13.5" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center"
 									           Foreground="{Binding ResultColour}" Text="{Binding Label}" />
+									<!-- Their K/D/A in it, when the window is tall enough for another line. -->
+									<TextBlock Grid.Row="2" HorizontalAlignment="Center" FontSize="12" FontStretch="Condensed" Foreground="{StaticResource Text2}"
+									           Text="{Binding Kda}"
+									           Visibility="{Binding Tall, RelativeSource={RelativeSource AncestorType=ic:PlayerControl}, Converter={StaticResource ShownIfTrue}}" />
 								</Grid>
 							</DataTemplate>
 						</ItemsControl.ItemTemplate>
@@ -329,6 +334,7 @@
 					<UniformGrid x:Name="Last5Loading" Rows="1" Columns="5" IsHitTestVisible="False">
 						<UniformGrid.Resources>
 							<Style TargetType="Border">
+								<Setter Property="VerticalAlignment" Value="Top" />
 								<Setter Property="Height" Value="26" />
 								<Setter Property="Margin" Value="5,0" />
 								<Setter Property="Background" Value="#2EFFFFFF" />

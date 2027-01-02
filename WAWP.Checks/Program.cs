@@ -34,6 +34,8 @@ public static class Program
 
         Section("Starting side");
         StartingSide();
+        Section("Language");
+        Languages();
         Section("Ranks and hints");
         RanksAndHints();
         ScoreChecks();
@@ -176,6 +178,30 @@ public static class Program
                 side == expected ? "" : $"got \"{side}\""
             );
         }
+    }
+
+    // The installer's pick, else the language in use, else Windows' own, else English; and the
+    // installer offers exactly the languages WAWP has.
+    private static void Languages()
+    {
+        Check("a new install follows Windows' language", AppLanguage.Choose(null, "", "de") == "de");
+        Check("the installer's pick wins", AppLanguage.Choose("fr", "de", "en") == "fr");
+        Check("an existing choice stays when nothing is picked", AppLanguage.Choose(null, "ja", "de") == "ja");
+        Check("a language WAWP doesn't have becomes English", AppLanguage.Choose("xx", "nb", "fi") == "en");
+
+        var root = new DirectoryInfo(AppContext.BaseDirectory);
+        while (root != null && !File.Exists(Path.Combine(root.FullName, "WAWP.iss"))) root = root.Parent;
+        if (root == null) { Check("the installer script is found", false); return; }
+        var translated = Directory.GetFiles(Path.Combine(root.FullName, "WAWP", "Properties"), "Resources.*.resx")
+            .Select(f => Path.GetFileName(f).Split('.')[1]).OrderBy(c => c, StringComparer.Ordinal).ToList();
+        Check("WAWP offers each language it's translated to", translated.SequenceEqual(AppLanguage.Supported.OrderBy(c => c, StringComparer.Ordinal)),
+            string.Join(" ", translated));
+        var script = File.ReadAllText(Path.Combine(root.FullName, "WAWP.iss"));
+        var offered = System.Text.RegularExpressions.Regex.Matches(script, @"OfferLanguage\('(\w+)', '([^']+)'\)")
+            .Select(m => m.Groups[1].Value).OrderBy(c => c, StringComparer.Ordinal).ToList();
+        Check("the installer offers the same languages", offered.SequenceEqual(translated), string.Join(" ", offered));
+        Check("the installer keeps the pick where WAWP reads it",
+            script.Contains($"Subkey: \"{AppLanguage.Key}\"") && script.Contains($"ValueName: \"{AppLanguage.ValueName}\""));
     }
 
     private static void RefreshChecks()

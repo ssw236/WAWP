@@ -214,6 +214,8 @@ public static class Layout
             var overview = new Views.Match { DataContext = view.DataContext };
             Save(output, "match-loaded", LaidOut(overview, width, 754), width, 754);
         }
+        var filled = On(view, (FrameworkElement)view.FindName("Board"));
+        Program.Check($"{name}: the page fills the window", filled.Height >= (height - 24) * 0.97, $"{filled.Height:0} of {height}px");
         var row = Descendants(view).OfType<PlayerControl>().First(r => r.ActualHeight > 0);
         var initial = On(view, row);
         Program.Check($"{name}: peak rank includes a compact icon",
@@ -239,7 +241,8 @@ public static class Layout
                 && Descendants(view).OfType<PlayerControl>().Count(r => r.FindName("OpenEdge") is Plate { Visibility: Visibility.Visible }) == 1
                 && row.FindName("OpenEdge") is Plate { Visibility: Visibility.Visible });
         // A short band, so the rest of the table stays in view.
-        Program.Check($"{name}: their details are compact", details.ActualHeight <= 150, $"{details.ActualHeight:0}px tall");
+        Program.Check($"{name}: their details are compact, no taller than a row in a tall window",
+            details.ActualHeight <= Math.Max(150, row.ActualHeight + row.Margin.Bottom + Slack), $"{details.ActualHeight:0}px tall");
         var cards = Descendants((DependencyObject)details.FindName("MatchCards")).OfType<ContentPresenter>()
             .Select(c => On(view, c)).ToList();
         Program.Check($"{name}: each in-game card has a scoreboard button",
@@ -1000,6 +1003,12 @@ public static class Layout
             boardBox is null ? "not found" : $"{box.Width:0}x{box.Height:0}px in {view.ActualWidth:0}x{view.ActualHeight:0}"
         );
 
+        // The page fills the window, rather than ending partway down it: no more than a little is
+        // left empty below, or in a very wide one beside it.
+        Program.Check($"{name}: the page fills the window",
+            box.Height >= (view.ActualHeight - 24) * 0.97 || box.Width >= (view.ActualWidth - 28) * 0.99 && box.Height >= (view.ActualHeight - 24) * 0.9,
+            $"{box.Width:0}x{box.Height:0}px in {view.ActualWidth:0}x{view.ActualHeight:0}");
+
         // In an ordinary window the page isn't shrunk: it's laid out as wide as the window (see
         // WAWP/Helpers/BoardFit.cs), so the text shows at its real size, and scrolls if it's tall.
         if (boardBox is Viewbox { Child: FrameworkElement page } && page.ActualWidth > 0 && view.ActualWidth >= 1280)
@@ -1074,12 +1083,12 @@ public static class Layout
         }
         var place = On(view, panel);
         var words = On(view, big);
-        var colour = (big.Foreground as SolidColorBrush)?.Color;
+        var colour = ((view.FindName("SideFill") as System.Windows.Shapes.Path)?.Fill as SolidColorBrush)?.Color;
         var expected = side switch
         {
             "Attacking" => ((SolidColorBrush)Application.Current.Resources["Danger"]).Color,
             "Defending" => ((SolidColorBrush)Application.Current.Resources["Accent"]).Color,
-            _ => (Color)ColorConverter.ConvertFromString("#D9CFF5")
+            _ => (Color)ColorConverter.ConvertFromString(StartInfo.For(side, queue, "").Colour)
         };
         var headline = side switch
         {
@@ -1096,6 +1105,9 @@ public static class Layout
                 && place.Right <= view.ActualWidth + Slack
                 && place.Bottom <= view.ActualHeight + Slack
                 && Inside(place, words)
+                && big.Foreground is SolidColorBrush { Color: { R: < 30, G: < 30, B: < 40 } }
+                && view.FindName("SideMark") is SideEmblem { ActualHeight: >= 100 } mark && mark.Kind == ((MatchViewModel)view.DataContext).Start.Kind
+                && On(view, mark).Bottom <= On(view, big).Top && On(view, mark).Top >= On(view, (FrameworkElement)view.FindName("ClockPlate")).Bottom - Slack
                 && NaturalWidth(big) <= big.ActualWidth + 1,
             $"\"{big.Text}\" {words.Height:0}px tall"
         );

@@ -58,6 +58,8 @@ public partial class Match : UserControl
         var top = TransformToDescendant(DetailLayer).Transform(row.TopLeft).Y;
         // As wide as the page, over both teams.
         panel.Width = DetailLayer.ActualWidth;
+        // And at least as tall as a row with its gap, so it covers the one under it whole.
+        panel.MinHeight = _owner.ActualHeight + _owner.Margin.Bottom;
         panel.Measure(new Size(panel.Width, double.PositiveInfinity));
         Canvas.SetLeft(panel, 0);
         var below = top + _owner.ActualHeight;

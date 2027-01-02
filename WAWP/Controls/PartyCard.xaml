@@ -99,9 +99,9 @@
 				</ic:Plate.Style>
 			</ic:Plate>
 
-			<StackPanel Margin="24,12,44,14">
+			<DockPanel Margin="24,12,44,14">
 				<!-- On top: your badge on your card, and the account level in the middle. -->
-				<Grid Height="28" Margin="24,-2,-28,0">
+				<Grid DockPanel.Dock="Top" Height="28" Margin="24,-2,-28,0">
 					<ic:Crest x:Name="You" Width="26" Height="28" HorizontalAlignment="Left" Kind="User" Fill="{StaticResource Accent}" ToolTip="You"
 					          Visibility="{Binding Player.PlayerUiData.IsYou, ElementName=Self, Converter={StaticResource ShownIfTrue}, FallbackValue=Collapsed}" />
 					<Border x:Name="Level" Padding="10,3,10,2" HorizontalAlignment="Center" VerticalAlignment="Center"
@@ -111,7 +111,8 @@
 					</Border>
 				</Grid>
 
-				<!-- Room for the art to show. -->
+				<StackPanel VerticalAlignment="Bottom">
+				<!-- Room for the art to show: at least this, and more on a taller card. -->
 				<Border Height="164" />
 
 				<!-- Name and title. -->
@@ -330,7 +331,8 @@
 						</TextBlock.Style>
 					</TextBlock>
 				</Grid>
-			</StackPanel>
+				</StackPanel>
+			</DockPanel>
 		</Grid>
 	</ic:Plate>
 	<!-- Their last 5 matches in detail, opened by clicking the card. -->

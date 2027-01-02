@@ -6,7 +6,7 @@
 	xmlns:ic="clr-namespace:WAWP.Controls"
 	xmlns:converters="clr-namespace:WAWP.Converters"
 	x:Name="Self"
-	Height="100">
+	MinHeight="100">
 	<!-- One teammate in agent select, as a wide row in the list down the left, the way the game
 	     lists your team there. From the left: the agent they've picked (bright and edged once
 	     locked in, faded while only hovered), their name, the pick and their level, their rank

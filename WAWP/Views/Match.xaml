@@ -43,7 +43,7 @@
 		<!-- Keep both teams visible together, including on short displays. -->
 		<Viewbox x:Name="Board" Margin="14,12,14,12" MaxWidth="2300" VerticalAlignment="Top" h:BoardFit.Enabled="True">
             <Grid Width="1500">
-			<StackPanel>
+			<controls:GrowStack>
 				<!-- Banner: between two facets, the map's picture with the score over it. On the left the
 				     map's name, and under it the mode, the server and (in agent select) the side you
 				     start on. On the right, what WAWP is doing and its buttons. -->
@@ -234,15 +234,15 @@
 
 				<!-- Agent select, laid out the way the game lays it out: your team down the left, each
 				     with the agent they've picked, and the side you start on large on the right. -->
-				<Grid x:Name="PickBoard" Margin="0,4,0,0"
+				<Grid x:Name="PickBoard" Margin="0,4,0,0" controls:GrowStack.Grow="True"
 				      Visibility="{Binding IsAgentSelect, Converter={StaticResource BooleanToVisibilityConverter}}">
 					<Grid.ColumnDefinitions>
-						<ColumnDefinition Width="990" />
+						<ColumnDefinition Width="960" />
 						<ColumnDefinition Width="*" />
 					</Grid.ColumnDefinitions>
 
-					<StackPanel>
-						<DockPanel Height="30" Margin="2,0,4,0" LastChildFill="False">
+					<DockPanel>
+						<DockPanel DockPanel.Dock="Top" Height="30" Margin="2,0,4,0" LastChildFill="False">
 							<TextBlock x:Name="PickTitle" Style="{StaticResource Title}" FontSize="18" FontWeight="Bold" Foreground="{StaticResource Accent}" Text="{Binding LeftTitle}" />
 							<StackPanel x:Name="PickAverage" DockPanel.Dock="Right" Orientation="Horizontal" Background="Transparent"
 							            ToolTip="{Binding LeftAverage.Tooltip}"
@@ -255,90 +255,120 @@
 							</StackPanel>
 						</DockPanel>
 						<ItemsControl x:Name="PickRows" ItemsSource="{Binding LeftPlayerList}">
+							<ItemsControl.ItemsPanel>
+								<ItemsPanelTemplate><controls:GrowStack GrowAll="True" Most="48" /></ItemsPanelTemplate>
+							</ItemsControl.ItemsPanel>
 							<ItemsControl.ItemTemplate>
 								<DataTemplate>
 									<controls:PickRow Margin="0,0,0,8" Player="{Binding}" />
 								</DataTemplate>
 							</ItemsControl.ItemTemplate>
 						</ItemsControl>
-					</StackPanel>
+					</DockPanel>
 
-					<!-- Beside your team: one tall card with the map's art, fading at the bottom into the
-					     colour of the side you start on, with that side and where the enemy team will be. -->
-					<Border x:Name="SidePanel" Grid.Column="1" Margin="14,30,0,8" BorderThickness="0,0,0,4"
-					        BorderBrush="{Binding Start.Edge, FallbackValue=Transparent}" Background="{StaticResource SurfaceSolid}"
-					        TextElement.FontFamily="{StaticResource Ui}" TextElement.Foreground="{StaticResource Text}">
-						<Grid>
-							<!-- The map. -->
-							<controls:MapPanel Artwork="{Binding Match.MapTallImage}" RenderOptions.BitmapScalingMode="HighQuality"/>
-							<!-- Fading into the side's dark tint. -->
-							<Border>
-								<Border.Background>
-									<LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
-										<GradientStop Offset="0" Color="#33000000" />
-										<GradientStop Offset="0.3" Color="#66000000" />
-										<GradientStop Offset="0.58" Color="{Binding Start.Shade, FallbackValue=#1A0F38}" />
-										<GradientStop Offset="1" Color="{Binding Start.Shade, FallbackValue=#1A0F38}" />
-									</LinearGradientBrush>
-								</Border.Background>
-							</Border>
+					<!-- Beside your team: the map, with the side you start on large over it, in its colour:
+					     an emblem, then a slanted block with its name. Under that, the enemy team's
+					     places, empty until the match loads. -->
+					<Grid x:Name="SidePanel" Grid.Column="1" Margin="14,30,0,6" ClipToBounds="True"
+					      TextElement.FontFamily="{StaticResource Ui}" TextElement.Foreground="{StaticResource Text}">
+						<Grid.RowDefinitions>
+							<RowDefinition Height="*" />
+							<RowDefinition Height="Auto" />
+							<RowDefinition Height="Auto" />
+						</Grid.RowDefinitions>
 
-							<Border HorizontalAlignment="Center" VerticalAlignment="Top"
-							        Background="#E60B0618" Padding="26,8">
-								<StackPanel>
-									<TextBlock Text="Agent select" HorizontalAlignment="Center" Foreground="{StaticResource Text2}" FontSize="14" />
-									<TextBlock x:Name="PickClock" Text="{Binding PickTime}" HorizontalAlignment="Center" Foreground="White" FontSize="40" FontWeight="Bold" FontStretch="SemiCondensed" />
-								</StackPanel>
-							</Border>
-							<StackPanel Margin="28,0,28,24" VerticalAlignment="Bottom">
-								<!-- The side, large. -->
-								<TextBlock x:Name="SideCaption" FontSize="16" Foreground="{StaticResource Text2}"
-								           Text="{Binding Start.Caption}" />
-								<!-- The word shrinks to fit a narrow card rather than being cut off. -->
-								<Grid Margin="0,4,0,0">
-									<Grid.ColumnDefinitions>
-										<ColumnDefinition Width="Auto" />
-										<ColumnDefinition Width="*" />
-									</Grid.ColumnDefinitions>
-									<ic:Icon x:Name="SideIcon" VerticalAlignment="Center" FontSize="44"
-									         Kind="{Binding Start.Icon}" Foreground="{Binding Start.Colour}" />
-									<Viewbox Grid.Column="1" Margin="14,0,0,0" HorizontalAlignment="Left" VerticalAlignment="Center"
-									         StretchDirection="DownOnly">
-										<TextBlock x:Name="SideBig" FontSize="64" FontWeight="Bold" FontStretch="SemiCondensed" Foreground="{Binding Start.Colour}"
-										           Text="{Binding Start.Headline}" />
-									</Viewbox>
-								</Grid>
+						<!-- The map, in the side's dark tint. -->
+						<controls:MapPanel Grid.RowSpan="2" Artwork="{Binding Match.MapTallImage}" RenderOptions.BitmapScalingMode="HighQuality"/>
+						<Border Grid.RowSpan="2">
+							<Border.Background>
+								<LinearGradientBrush StartPoint="0,0" EndPoint="0,1" Opacity="0.9">
+									<GradientStop Offset="0" Color="#590B0618" />
+									<GradientStop Offset="0.75" Color="{Binding Start.Shade, FallbackValue=#1A0F38}" />
+								</LinearGradientBrush>
+							</Border.Background>
+						</Border>
 
+						<!-- Time left to pick. -->
+						<controls:Plate x:Name="ClockPlate" Height="58" Padding="18,0,40,0" HorizontalAlignment="Left" VerticalAlignment="Top"
+						                LeanRight="24" Background="#F20B0618">
+							<StackPanel Orientation="Horizontal">
+								<TextBlock x:Name="PickClock" Text="{Binding PickTime}" VerticalAlignment="Center" Foreground="White" FontSize="38" FontWeight="Bold" FontStretch="SemiCondensed" />
+								<TextBlock Margin="11,3,0,0" Text="to pick" VerticalAlignment="Center" Foreground="{StaticResource Text2}" FontSize="16" />
+							</StackPanel>
+						</controls:Plate>
+
+						<controls:SideEmblem x:Name="SideMark" Margin="20,74,20,26" MinHeight="120" MaxHeight="210" Kind="{Binding Start.Kind}"
+						                     Colour="{Binding Start.Colour, FallbackValue=White}" />
+
+						<!-- The side's name on its colour, cut at a slant, with a darker facet behind. -->
+						<Grid x:Name="SideBlock" Grid.Row="1">
+							<Path Margin="0,-44,0,0" Stretch="Fill" Data="M0,30 L100,0 V100 H0 Z" Fill="{Binding Start.Edge, FallbackValue=Transparent}" Opacity="0.45" />
+							<Path x:Name="SideFill" Margin="0,-22,0,0" Stretch="Fill" Data="M0,0 L100,26 V100 H0 Z" Fill="{Binding Start.Edge, FallbackValue=Transparent}" />
+							<StackPanel Margin="22,8,22,10" TextElement.Foreground="{StaticResource OnColour}">
+								<TextBlock x:Name="SideCaption" FontSize="18" FontWeight="SemiBold" Text="{Binding Start.Caption}" />
+								<!-- As wide as the block allows. -->
+								<Viewbox Margin="0,2,0,0" HorizontalAlignment="Left" MaxHeight="96">
+									<TextBlock x:Name="SideBig" FontSize="64" FontWeight="Bold" FontStretch="Condensed" LineHeight="68" LineStackingStrategy="BlockLineHeight"
+									           Text="{Binding Start.Headline}" />
+								</Viewbox>
 								<!-- Modes without sides say so. -->
-								<TextBlock x:Name="SideNote" Margin="0,14,0,0" TextWrapping="Wrap" FontSize="13.5"
-								           Foreground="{StaticResource Text2}" Text="{Binding Start.Note}"
+								<TextBlock x:Name="SideNote" Margin="0,2,0,0" TextWrapping="Wrap" FontSize="15" FontWeight="SemiBold"
+								           Text="{Binding Start.Note}"
 								           Visibility="{Binding Start.Note, Converter={StaticResource ShownIfSet}, FallbackValue=Collapsed}" />
-
-								<!-- The enemy team isn't known until the match loads. -->
-								<StackPanel x:Name="EnemyWait"
-								            Visibility="{Binding Start.EnemyTeam, Converter={StaticResource BooleanToVisibilityConverter}, FallbackValue=Collapsed}">
-									<Border Height="1" Margin="0,20,0,14" Background="#1FFFFFFF" />
-									<DockPanel>
-										<ic:Icon VerticalAlignment="Top" Margin="0,1,0,0" FontSize="15" Foreground="{StaticResource Text3}"
-										         Kind="HourglassHalf" />
-										<TextBlock Margin="8,0,0,0" TextWrapping="Wrap" FontSize="14" Foreground="{StaticResource Text2}"
-										           Text="Enemy team shows when the match loads" />
-									</DockPanel>
-								</StackPanel>
 							</StackPanel>
 						</Grid>
-					</Border>
+
+						<!-- The enemy team isn't known until the match loads. -->
+						<Border x:Name="EnemyWait" Grid.Row="2" Padding="18,12,18,14" Background="#150B2E"
+						        Visibility="{Binding Start.EnemyTeam, Converter={StaticResource BooleanToVisibilityConverter}, FallbackValue=Collapsed}">
+							<StackPanel>
+								<UniformGrid Rows="1" Columns="5" Height="44" Margin="-3,0">
+									<UniformGrid.Resources>
+										<Style TargetType="controls:Plate">
+											<Setter Property="Margin" Value="-1,0" />
+											<Setter Property="LeanLeft" Value="-10" />
+											<Setter Property="LeanRight" Value="10" />
+											<Setter Property="Background" Value="#4A1634" />
+										</Style>
+										<Style TargetType="ic:Icon">
+											<Setter Property="Kind" Value="User" />
+											<Setter Property="FontSize" Value="24" />
+											<Setter Property="Foreground" Value="#8F3A5B" />
+											<Setter Property="HorizontalAlignment" Value="Center" />
+											<Setter Property="VerticalAlignment" Value="Center" />
+										</Style>
+									</UniformGrid.Resources>
+									<controls:Plate><ic:Icon /></controls:Plate>
+									<controls:Plate><ic:Icon /></controls:Plate>
+									<controls:Plate><ic:Icon /></controls:Plate>
+									<controls:Plate><ic:Icon /></controls:Plate>
+									<controls:Plate><ic:Icon /></controls:Plate>
+								</UniformGrid>
+								<TextBlock Margin="0,9,0,0" TextWrapping="Wrap" FontSize="14" Foreground="{StaticResource Text2}"
+								           Text="Enemy team shows when the match loads" />
+							</StackPanel>
+						</Border>
+					</Grid>
 				</Grid>
 
 				<!-- In the match: the two teams face to face, yours on the left. When everyone is in one
 				     list (Deathmatch) it takes the whole page, two to a line. -->
-				<Grid x:Name="FaceOff" Margin="0,4,0,0">
+				<Grid x:Name="FaceOff" Margin="0,4,0,0" controls:GrowStack.Grow="True">
+					<Grid.Style>
+						<Style TargetType="Grid">
+							<Style.Triggers>
+								<DataTrigger Binding="{Binding IsAgentSelect}" Value="True">
+									<Setter Property="Visibility" Value="Collapsed" />
+								</DataTrigger>
+							</Style.Triggers>
+						</Style>
+					</Grid.Style>
 					<Grid.ColumnDefinitions>
 						<ColumnDefinition Width="*" />
 						<ColumnDefinition Width="10" />
 						<ColumnDefinition Width="*" />
 					</Grid.ColumnDefinitions>
-					<controls:TeamBoard x:Name="LeftBoard" VerticalAlignment="Top" Title="{Binding LeftTitle}"
+					<controls:TeamBoard x:Name="LeftBoard" Title="{Binding LeftTitle}"
 					                    Accent="{StaticResource Accent}" Average="{Binding LeftAverage}"
 					                    Players="{Binding LeftPlayerList}">
 						<controls:TeamBoard.Style>
@@ -352,7 +382,7 @@
 							</Style>
 						</controls:TeamBoard.Style>
 					</controls:TeamBoard>
-					<controls:TeamBoard x:Name="RightBoard" Grid.Column="2" VerticalAlignment="Top" Mirrored="True" Title="{Binding RightTitle}"
+					<controls:TeamBoard x:Name="RightBoard" Grid.Column="2" Mirrored="True" Title="{Binding RightTitle}"
 					                    Accent="{StaticResource Danger}" Average="{Binding RightAverage}"
 					                    Players="{Binding RightPlayerList}" Style="{StaticResource MatchOnly}" />
 				</Grid>
@@ -399,7 +429,7 @@
 					</StackPanel>
 					<TextBlock Style="{StaticResource Meaning}" Foreground="{StaticResource Text3}" Text="Hover a badge for details" />
 				</StackPanel>
-			</StackPanel>
+			</controls:GrowStack>
                 <Canvas x:Name="DetailLayer"/>
             </Grid>
 		</Viewbox>

@@ -166,7 +166,7 @@
                         <Border Style="{StaticResource Divider}"/>
                         <DockPanel Style="{StaticResource Row}">
                             <ComboBox Name="LanguageCombo" DockPanel.Dock="Right" VerticalAlignment="Center" Tag="Choose…"
-							          DropDownOpened="LanguageList_OnDropDownOpenedAsync"
+							          DropDownOpened="LanguageList_OnDropDownOpened"
 							          SelectionChanged="ListBox_SelectedAsync" />
 							<StackPanel>
 								<TextBlock Style="{StaticResource Name}" Text="{x:Static p:Resources.SelLanguageTitle}" />

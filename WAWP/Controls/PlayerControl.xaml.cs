@@ -31,9 +31,24 @@ public partial class PlayerControl : UserControl
         set => SetValue(MirroredProperty, value);
     }
 
+    public static readonly DependencyProperty TallProperty = DependencyProperty.Register(
+        nameof(Tall),
+        typeof(bool),
+        typeof(PlayerControl),
+        new PropertyMetadata(false)
+    );
+
+    // The row has room for another line: see BoardFit.
+    public bool Tall
+    {
+        get => (bool)GetValue(TallProperty);
+        private set => SetValue(TallProperty, value);
+    }
+
     public PlayerControl()
     {
         InitializeComponent();
+        Row.SizeChanged += (_, e) => Tall = e.NewSize.Height >= 120;
         AddHandler(
             InventoryControl.CloseButtonEvent,
             new RoutedEventHandler(ClosePopupEventHandlerMethod)

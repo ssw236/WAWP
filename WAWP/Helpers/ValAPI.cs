@@ -81,6 +81,12 @@ public static class ValApi
         return !response.IsSuccessful ? null : response.Data.Data.BuildDate;
     }
 
+    // The language names come in, and the one the names kept on this PC are in. Copies from before
+    // this was kept are taken to be in English.
+    private static string NamesLanguage => ValApiLanguages.GetValueOrDefault(Settings.Default.Language, "en-US");
+    private static string NamesLanguageFile => Path.Combine(Constants.LocalAppDataPath, "ValAPI", "language.txt");
+    private static string KeptNamesLanguage => File.Exists(NamesLanguageFile) ? File.ReadAllText(NamesLanguageFile).Trim() : "en-US";
+
     private static async Task<string> GetLocalValApiVersionAsync()
     {
         if (!File.Exists(Constants.LocalAppDataPath + "\\ValAPI\\version.json"))
@@ -138,7 +144,7 @@ public static class ValApi
 
     private static Task GetUrlsAsync()
     {
-        var language = ValApiLanguages.GetValueOrDefault(Settings.Default.Language, "en-US");
+        var language = NamesLanguage;
         _mapsInfo = new Urls
         {
             Name = "Maps",
@@ -215,6 +221,8 @@ public static class ValApi
             await GetUrlsAsync().ConfigureAwait(false);
             if (!Directory.Exists(Constants.LocalAppDataPath + "\\ValAPI"))
                 Directory.CreateDirectory(Constants.LocalAppDataPath + "\\ValAPI");
+
+            var (language, started) = (NamesLanguage, DateTime.UtcNow);
 
             async Task UpdateVersion()
             {
@@ -542,6 +550,9 @@ public static class ValApi
                         UpdateGamemodeDictionary()
                     )
                     .ConfigureAwait(false);
+                // Only once the names really came; otherwise the next start tries again.
+                if (new[] { _agentsInfo, _mapsInfo }.All(kept => File.GetLastWriteTimeUtc(kept.Filepath) >= started.AddSeconds(-2)))
+                    await File.WriteAllTextAsync(NamesLanguageFile, language).ConfigureAwait(false);
             }
             catch (Exception e)
             {
@@ -573,7 +584,9 @@ public static class ValApi
             }
 
             // Also once for copies from before the tall map pictures were kept.
-            if (_allInfo.Any(url => !File.Exists(url.Filepath)) || !Directory.Exists(TallMapsFolder))
+            // And when WAWP's language has changed.
+            if (_allInfo.Any(url => !File.Exists(url.Filepath)) || !Directory.Exists(TallMapsFolder)
+                || KeptNamesLanguage != NamesLanguage)
                 await UpdateFilesAsync().ConfigureAwait(false);
         }
         catch (Exception)

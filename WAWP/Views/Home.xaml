@@ -58,7 +58,8 @@
 		     match view: see Helpers/BoardFit. -->
 		<Viewbox x:Name="Board" Margin="14,12,14,12" MaxWidth="2300" VerticalAlignment="Top" h:BoardFit.Enabled="True">
             <Viewbox.Style><Style TargetType="Viewbox"><Setter Property="Visibility" Value="Collapsed"/><Style.Triggers><DataTrigger Binding="{Binding SelectedGame}" Value="{x:Null}"><Setter Property="Visibility" Value="Visible"/></DataTrigger></Style.Triggers></Style></Viewbox.Style>
-			<StackPanel Width="1500">
+			<Grid Width="1500">
+			<c:GrowStack>
 				<!-- Banner, in facets: WAWP's hood, the page's name over what's connected, and on the right
 				     what WAWP is doing and its buttons. -->
 				<Grid x:Name="Banner" Height="84">
@@ -108,10 +109,14 @@
 
 				<!-- Your party, laid out like the game's lobby: a tall card each, you in the middle,
 				     and the seats still open. -->
-				<ItemsControl x:Name="Lineup" Margin="14,10,14,0" ItemsSource="{Binding Lineup}">
+				<ItemsControl x:Name="Lineup" c:GrowStack.Grow="True" Margin="14,10,14,0" ItemsSource="{Binding Lineup}">
 					<ItemsControl.Style>
 						<Style TargetType="ItemsControl">
 							<Style.Triggers>
+								<!-- Nobody yet, or a custom lobby, which shows its teams below instead. -->
+								<Trigger Property="HasItems" Value="False">
+									<Setter Property="Visibility" Value="Collapsed" />
+								</Trigger>
 								<DataTrigger Binding="{Binding PlayerList.Count, FallbackValue=0}" Value="0">
 									<Setter Property="Visibility" Value="Collapsed" />
 								</DataTrigger>
@@ -138,20 +143,20 @@
 					</ItemsControl.ItemsPanel>
 				</ItemsControl>
 
-                <ItemsControl x:Name="CustomRoster" ItemsSource="{Binding CustomGroups}" HorizontalAlignment="Center"
+                <ItemsControl x:Name="CustomRoster" c:GrowStack.Grow="True" ItemsSource="{Binding CustomGroups}" HorizontalAlignment="Center"
                               Width="1280" Margin="0,-2,0,0" TextElement.FontFamily="{StaticResource Ui}" TextElement.Foreground="{StaticResource Text}">
                     <ItemsControl.ItemsPanel>
-                        <ItemsPanelTemplate><WrapPanel ItemWidth="640"/></ItemsPanelTemplate>
+                        <ItemsPanelTemplate><c:GrowStack Columns="2" GrowAll="True"/></ItemsPanelTemplate>
                     </ItemsControl.ItemsPanel>
                     <ItemsControl.Resources>
                         <BooleanToVisibilityConverter x:Key="ShowYou"/>
                         <DataTemplate DataType="{x:Type o:OpenSeat}">
-                            <Border Height="72" Margin="0,2" Background="#0DFFFFFF">
+                            <Border MinHeight="72" Margin="0,2" Background="#0DFFFFFF">
                                 <TextBlock Style="{StaticResource Quiet}" Text="+   Open seat" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                             </Border>
                         </DataTemplate>
                         <DataTemplate DataType="{x:Type o:Player}">
-                            <Border x:Name="MemberRow" Height="72" Margin="0,2" Padding="0,0,9,0"
+                            <Border x:Name="MemberRow" MinHeight="72" Margin="0,2" Padding="0,0,9,0"
                                     Background="#16FFFFFF" MouseLeftButtonUp="OpenCustomPlayer" Cursor="Hand">
                                 <Grid>
                                     <Grid.ColumnDefinitions>
@@ -209,33 +214,38 @@
                     <ItemsControl.ItemTemplate>
                         <DataTemplate>
                             <Border Margin="6,12,6,0" Padding="10" Background="#D9150B2E" BorderBrush="{Binding Colour}" BorderThickness="0,4,0,0">
-                                <StackPanel>
-                                    <DockPanel Margin="5,0,5,8">
+                                <DockPanel>
+                                    <DockPanel DockPanel.Dock="Top" Margin="5,0,5,8">
                                         <TextBlock DockPanel.Dock="Right" Text="{Binding Count}" FontSize="19" Foreground="{Binding Colour}"/>
                                         <TextBlock Text="{Binding Title}" FontWeight="SemiBold" FontSize="20" Foreground="{Binding Colour}"/>
                                     </DockPanel>
-                                    <ItemsControl ItemsSource="{Binding Seats}"/>
-                                </StackPanel>
+                                    <ItemsControl ItemsSource="{Binding Seats}">
+                                        <ItemsControl.ItemsPanel>
+                                            <ItemsPanelTemplate><c:GrowStack GrowAll="True" Most="40"/></ItemsPanelTemplate>
+                                        </ItemsControl.ItemsPanel>
+                                    </ItemsControl>
+                                </DockPanel>
                             </Border>
                         </DataTemplate>
                     </ItemsControl.ItemTemplate>
                 </ItemsControl>
                 <Popup x:Name="CustomPopup" Placement="Center" StaysOpen="False" AllowsTransparency="True"
                        PlacementTarget="{Binding RelativeSource={RelativeSource AncestorType=Window}}"/>
-				<StackPanel x:Name="Offline" Margin="0,24,0,0" TextElement.FontFamily="{StaticResource Ui}" TextElement.Foreground="{StaticResource Text}">
-                    <StackPanel.Style>
-                        <Style TargetType="StackPanel">
+				<DockPanel x:Name="Offline" c:GrowStack.Grow="True" Margin="0,24,0,0" TextElement.FontFamily="{StaticResource Ui}" TextElement.Foreground="{StaticResource Text}">
+                    <DockPanel.Style>
+                        <Style TargetType="DockPanel">
                             <Style.Triggers>
                                 <DataTrigger Binding="{Binding SavedGames}" Value="{x:Null}">
                                     <Setter Property="Visibility" Value="Collapsed" />
                                 </DataTrigger>
                             </Style.Triggers>
                         </Style>
-                    </StackPanel.Style>
-                    <DockPanel Margin="8,0,8,18">
+                    </DockPanel.Style>
+                    <DockPanel DockPanel.Dock="Top" Margin="8,0,8,18">
                         <TextBlock DockPanel.Dock="Right" Style="{StaticResource Quiet}" FontSize="17" VerticalAlignment="Center" Text="{Binding SavedGames.Summary}" />
                         <TextBlock Style="{StaticResource Title}" FontSize="24" Text="Recent matches" />
                     </DockPanel>
+                    <TextBlock DockPanel.Dock="Bottom" Margin="8,18,0,0" Style="{StaticResource Quiet}" FontSize="16" Text="Select a match to see the scoreboard. Showing the last account synced on this PC."/>
                     <ItemsControl x:Name="SavedRows" ItemsSource="{Binding SavedGames.Games}">
                         <ItemsControl.ItemsPanel>
                             <ItemsPanelTemplate><UniformGrid Rows="1" Columns="5" /></ItemsPanelTemplate>
@@ -256,23 +266,8 @@
                                     </ControlTemplate>
                                 </Button.Template>
                                 <Border Background="Transparent">
-                                    <StackPanel>
-                                        <Grid Height="150">
-                                            <c:MapPanel Artwork="{Binding Artwork}" RenderOptions.BitmapScalingMode="HighQuality"/>
-                                            <Border>
-                                                <Border.Background>
-                                                    <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
-                                                        <GradientStop Color="#330B0618" Offset="0"/>
-                                                        <GradientStop Color="#FF1E1145" Offset="1"/>
-                                                    </LinearGradientBrush>
-                                                </Border.Background>
-                                            </Border>
-                                            <StackPanel VerticalAlignment="Bottom" Margin="18,0,18,4">
-                                                <TextBlock FontSize="16" Foreground="{StaticResource Text}" Text="{Binding Mode}"/>
-                                                <TextBlock FontSize="34" FontWeight="Bold" FontStretch="SemiCondensed" Text="{Binding Map}" TextTrimming="CharacterEllipsis"/>
-                                            </StackPanel>
-                                        </Grid>
-                                        <StackPanel Margin="18,8,18,18">
+                                    <DockPanel>
+                                        <StackPanel DockPanel.Dock="Bottom" Margin="18,8,18,18">
                                             <DockPanel TextElement.Foreground="{Binding Colour}" TextElement.FontWeight="Bold" TextElement.FontStretch="SemiCondensed" TextElement.FontSize="25">
                                                 <TextBlock DockPanel.Dock="Right" Text="{Binding RrLabel}"/>
                                                 <TextBlock><Run Text="{Binding Result, Mode=OneWay}"/> <Run Text="{Binding Score, Mode=OneWay}"/></TextBlock>
@@ -296,7 +291,8 @@
                                                     <Style TargetType="DockPanel">
                                                         <Style.Triggers>
                                                             <DataTrigger Binding="{Binding MyScore}" Value="{x:Null}">
-                                                                <Setter Property="Visibility" Value="Collapsed"/>
+                                                                <!-- Keeps its place, so the cards line up. -->
+                                                                <Setter Property="Visibility" Value="Hidden"/>
                                                             </DataTrigger>
                                                         </Style.Triggers>
                                                     </Style>
@@ -305,17 +301,31 @@
                                                 <c:ScoreBadge HorizontalAlignment="Right" DataContext="{Binding MyScore}"/>
                                             </DockPanel>
                                         </StackPanel>
-                                    </StackPanel>
+                                        <Grid MinHeight="150">
+                                            <c:MapPanel Artwork="{Binding Artwork}" RenderOptions.BitmapScalingMode="HighQuality"/>
+                                            <Border>
+                                                <Border.Background>
+                                                    <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                                                        <GradientStop Color="#330B0618" Offset="0"/>
+                                                        <GradientStop Color="#FF1E1145" Offset="1"/>
+                                                    </LinearGradientBrush>
+                                                </Border.Background>
+                                            </Border>
+                                            <StackPanel VerticalAlignment="Bottom" Margin="18,0,18,4">
+                                                <TextBlock FontSize="16" Foreground="{StaticResource Text}" Text="{Binding Mode}"/>
+                                                <TextBlock FontSize="34" FontWeight="Bold" FontStretch="SemiCondensed" Text="{Binding Map}" TextTrimming="CharacterEllipsis"/>
+                                            </StackPanel>
+                                        </Grid>
+                                    </DockPanel>
                                 </Border>
                                 </Button>
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
-                    <TextBlock Margin="8,18,0,0" Style="{StaticResource Quiet}" FontSize="16" Text="Select a match to see the scoreboard. Showing the last account synced on this PC."/>
-                </StackPanel>
+                </DockPanel>
 
                 <!-- Before there's a party to show: what WAWP is waiting for. -->
-				<Border x:Name="Waiting" Height="340" Margin="0,10,0,0">
+				<Border x:Name="Waiting" c:GrowStack.Grow="True" MinHeight="340" Margin="0,10,0,0">
 					<Border.Style>
 						<Style TargetType="Border" BasedOn="{StaticResource Glass}">
 							<Setter Property="Visibility" Value="Collapsed" />
@@ -338,7 +348,8 @@
                         </StackPanel>
                     </Grid>
 				</Border>
-			</StackPanel>
+			</c:GrowStack>
+			</Grid>
 		</Viewbox>
         <c:SavedScoreboard x:Name="Scoreboard">
             <c:SavedScoreboard.Style>

@@ -31,10 +31,10 @@
 		</Style>
 	</UserControl.Resources>
 
-	<Border x:Name="Strip" Margin="0,0,0,8" Padding="18,10" BorderThickness="2"
+	<Border x:Name="Strip" Padding="18,10" BorderThickness="2"
 	        Background="#2A1766" BorderBrush="{StaticResource Violet}"
 	        TextElement.FontFamily="{StaticResource Ui}" TextElement.Foreground="{StaticResource Text}">
-		<Grid>
+		<Grid VerticalAlignment="Center">
 			<Grid.ColumnDefinitions>
 				<ColumnDefinition Width="250" />
 				<ColumnDefinition Width="*" />

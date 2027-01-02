@@ -4,19 +4,23 @@ using System.Windows.Controls;
 
 namespace WAWP.Helpers;
 
-// Sizes a page laid out in a Viewbox so its text stays readable in a window. The page is laid
-// out as wide as the window, so in a window of an ordinary size everything shows at its real
-// size and the name column takes up what's spare. Only in a window narrower than Narrowest does
-// it shrink as one, and only in one wider than Widest does it grow, so the columns never spread
-// too far apart on a big screen. In a ScrollViewer the page scrolls rather than shrinking to fit
-// the window's height, and it's laid out to the width beside the scroll bar.
+// Sizes a page laid out in a Viewbox so it fills its window and its text stays readable. The
+// page's shape follows the window's: in a tall window it's laid out narrower, so everything on
+// it shows larger, and in a wide one it's laid out wider, so it isn't shrunk to fit the height.
+// The height still left over goes to the page, whose GrowStack shares it between the players.
 public static class BoardFit
 {
-    // The least the tables' columns and the players' names need side by side.
+    // The least the players' names and figures need side by side.
     public const double Narrowest = 1280;
 
-    // Wider than this, the page grows rather than spreading its columns further apart.
+    // Wider than this, the parts of a row are too far apart.
     public const double Widest = 1500;
+
+    // A page shorter than this is sized as if it were this tall, so pages keep one size.
+    private const double Shortest = 690;
+
+    // The most a page is stretched by: taller, its rows would look empty.
+    private const double MostExtra = 240;
 
     public static readonly DependencyProperty EnabledProperty = DependencyProperty.RegisterAttached(
         "Enabled",
@@ -29,34 +33,48 @@ public static class BoardFit
 
     public static void SetEnabled(DependencyObject element, bool value) => element.SetValue(EnabledProperty, value);
 
-    // How wide to lay the page out for a window this wide.
-    public static double LayoutWidth(double available) => Math.Clamp(available, Narrowest, Widest);
+    // How wide to lay a page out, and at least how tall, for the space it has. Natural is how
+    // tall its contents are by themselves.
+    public static Size Layout(Size space, double natural)
+    {
+        var content = Math.Max(natural, Shortest);
+        var width = Math.Clamp(content * space.Width / space.Height, Narrowest, Widest);
+        var tall = space.Height * width / space.Width - 1;
+        return new Size(width, Math.Clamp(tall, 0, content + MostExtra));
+    }
 
     private static void OnEnabledChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
     {
         if (d is not Viewbox box || e.NewValue is not true)
             return;
-        // The Viewbox is as wide as its parent gives it, less its margin.
-        box.Loaded += (_, _) => Fit(box);
+        // The contents' own height changes as a page loads or moves on to the match.
+        void Changed(object sender, EventArgs args) => Fit(box);
+        box.Loaded += (_, _) =>
+        {
+            Fit(box);
+            box.LayoutUpdated -= Changed;
+            box.LayoutUpdated += Changed;
+        };
+        box.Unloaded += (_, _) => box.LayoutUpdated -= Changed;
         box.SizeChanged += (_, _) => Fit(box);
         if (box.Parent is FrameworkElement parent)
             parent.SizeChanged += (_, _) => Fit(box);
-        if (box.Parent is ScrollViewer scroller)
-            scroller.ScrollChanged += (_, e) =>
-            {
-                if (e.ViewportWidthChange != 0)
-                    Fit(box);
-            };
     }
 
     private static void Fit(Viewbox box)
     {
-        if (box.Child is not FrameworkElement page || box.Parent is not FrameworkElement parent || parent.ActualWidth <= 0)
+        if (!box.IsVisible && box.IsLoaded
+            || box.Child is not Panel { Children: [FrameworkElement contents, ..] } page
+            || box.Parent is not FrameworkElement { ActualWidth: > 0, ActualHeight: > 0 } parent)
             return;
-        var outer = parent is ScrollViewer { ViewportWidth: > 0 } scroller ? scroller.ViewportWidth : parent.ActualWidth;
-        var available = outer - box.Margin.Left - box.Margin.Right;
-        var width = LayoutWidth(available);
-        if (Math.Abs(page.Width - width) > 0.5)
-            page.Width = width;
+        var across = Math.Min(parent.ActualWidth - box.Margin.Left - box.Margin.Right, box.MaxWidth);
+        var down = parent.ActualHeight - box.Margin.Top - box.Margin.Bottom;
+        if (across <= 0 || down <= 0)
+            return;
+        var layout = Layout(new Size(across, down), contents.DesiredSize.Height);
+        if (Math.Abs(page.Width - layout.Width) > 0.5)
+            page.Width = layout.Width;
+        if (Math.Abs(page.MinHeight - layout.Height) > 0.5)
+            page.MinHeight = layout.Height;
     }
 }

@@ -16,10 +16,10 @@ public partial class ScoreBadge : UserControl
         set
         {
             _large = value;
-            Crown.Width = Crown.Height = value ? 42 : 25;
-            Points.FontSize = value ? 34 : 17;
-            Points.Width = value ? 62 : 38;
-            Points.Margin = new Thickness(value ? 7 : 5, 0, 0, 0);
+            Crown.Width = Crown.Height = value ? 34 : 25;
+            Points.FontSize = value ? 27 : 17;
+            Points.Width = value ? 50 : 38;
+            Points.Margin = new Thickness(value ? 6 : 5, 0, 0, 0);
         }
     }
 }

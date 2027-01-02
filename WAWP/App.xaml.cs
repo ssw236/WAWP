@@ -1,6 +1,4 @@
 ﻿using System;
-using System.Globalization;
-using System.Threading;
 using System.Windows;
 using System.Windows.Threading;
 using Microsoft.Extensions.DependencyInjection;
@@ -31,19 +29,7 @@ public partial class App : Application
                 + "\\WAWP\\placement.config"
         );
 
-        if (string.IsNullOrEmpty(Settings.Default.Language))
-        {
-            Thread.CurrentThread.CurrentCulture = CultureInfo.InstalledUICulture;
-            Thread.CurrentThread.CurrentUICulture = CultureInfo.InstalledUICulture;
-            Settings.Default.Language = CultureInfo.InstalledUICulture.TwoLetterISOLanguageName;
-        }
-        else
-        {
-            Thread.CurrentThread.CurrentCulture = new CultureInfo(Settings.Default.Language);
-            Thread.CurrentThread.CurrentUICulture = new CultureInfo(Settings.Default.Language);
-        }
-
-        Settings.Default.Save();
+        AppLanguage.Start();
     }
 
     public WindowPlace WindowPlace { get; }
