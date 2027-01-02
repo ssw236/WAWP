@@ -776,13 +776,10 @@ public partial class MatchViewModel : ObservableObject
         }
 
         if (!Active()) return;
-        // Who queued together first: a few matches teammates share tell it in seconds, while
-        // everyone's last 5 can take most of agent select. Those matches are then loaded already.
-        await RecentMatches.LoadHistoriesAsync(players).ConfigureAwait(false);
-        if (await RecentMatches.FindPartiesAsync(players, Active).ConfigureAwait(false))
-            LiveMatch.AddPlayerParties(players);
-        if (!Active()) return;
-        await LoadRecentStatsAsync(players, Active).ConfigureAwait(false);
+        // The last 5 start right away. Who queued together is looked up beside them, ahead of them
+        // in the queue: a few matches teammates share tell it, and those fill their last 5 too.
+        await Task.WhenAll(LoadRecentStatsAsync(players, Active), FindPartiesEarlyAsync(players, Active))
+            .ConfigureAwait(false);
         if (!Active()) return;
         foreach (var player in players.Where(p => p.LatestMatch == null))
         {
@@ -811,6 +808,17 @@ public partial class MatchViewModel : ObservableObject
             RetryWhenLimitEnds();
     }
 
+    private static async Task FindPartiesEarlyAsync(List<Player> players, Func<bool> active)
+    {
+        await RecentMatches.LoadHistoriesAsync(players).ConfigureAwait(false);
+        if (!active() || !await RecentMatches.FindPartiesAsync(players, active, first: true).ConfigureAwait(false))
+            return;
+        LiveMatch.AddPlayerParties(players);
+        var yourParty = YourParty(players);
+        foreach (var player in players.Where(p => IsYouOrYourParty(p, yourParty)))
+            player.SmurfHint = null;
+    }
+
     // In a match Riot sends no level for players who hide theirs; their latest match has it.
     private static void SetLatestMatch(Player player, LatestMatchInfo latest)
     {
@@ -836,7 +844,6 @@ public partial class MatchViewModel : ObservableObject
             if (!active()) return;
             var queue = _queueId;
             var matchId = _statsMatchId;
-            var yourParty = YourParty(players);
             // Players can be in the list twice over: a refresh may have come in while an
             // earlier load was running, which loaded some of them meanwhile.
             var missing = new List<Player>();
@@ -847,7 +854,7 @@ public partial class MatchViewModel : ObservableObject
                     // RR history Riot made WAWP wait for shows once it's loaded.
                     RecentMatches.AddRr(shown, player.MatchHistoryData?.RrByMatch);
                     player.RecentStats = shown;
-                    player.SmurfHint = SmurfHintFor(player, shown, yourParty);
+                    player.SmurfHint = SmurfHintFor(player, shown, YourParty(players));
                     if (!shown.Complete) missing.Add(player);
                 }
                 else
@@ -874,7 +881,7 @@ public partial class MatchViewModel : ObservableObject
                         RecentMatches.AddRr(stats, player.MatchHistoryData?.RrByMatch);
                         if (!stats.Complete && stats.Matches.Count < player.RecentStats.Matches.Count) return;
                         player.RecentStats = Titled(stats);
-                        player.SmurfHint = SmurfHintFor(player, stats, yourParty);
+                        player.SmurfHint = SmurfHintFor(player, stats, YourParty(players));
                         if (stats.Complete || stats.Matches.Count > 0)
                             _shownStats[player.PlayerUiData.Puuid] = stats;
                         _ = UpdateScoreAsync(player, matchId);

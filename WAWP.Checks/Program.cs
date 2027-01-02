@@ -223,6 +223,17 @@ public static class Program
         }, () => false)).ToArray();
         System.Threading.Tasks.Task.WaitAll(calls);
         Check("detail reads are spaced even with concurrent callers", starts.Count == 3 && starts[2] - starts[0] >= 70);
+        var order = new List<string>();
+        System.Threading.Tasks.Task<string> Read(string name, bool first) => gate.RunAsync(() =>
+        {
+            lock (order) order.Add(name);
+            return System.Threading.Tasks.Task.FromResult(name);
+        }, () => false, first);
+        var line = Enumerable.Range(0, 6).Select(i => Read($"card {i}", false)).ToList();
+        line.Add(Read("party", true));
+        System.Threading.Tasks.Task.WaitAll(line.ToArray());
+        Check("the party search goes ahead of waiting last 5 cards, which all still load",
+            order.Count == 7 && order.IndexOf("party") <= 2, string.Join(", ", order));
         gate.BackOff();
         Check("a throttled endpoint slows subsequent reads", gate.Spacing == 80);
         Check("held calls skip network work", gate.RunAsync(() => System.Threading.Tasks.Task.FromResult("sent"),

@@ -32,11 +32,20 @@ public static partial class RecentMatches
     public sealed class RequestPacer(int spacingMs)
     {
         private readonly SemaphoreSlim _gate = new(1);
+        // Ordinary requests queue here first, so one marked first waits for one of them at most.
+        private readonly SemaphoreSlim _line = new(1);
         private long _next;
         private long _slowUntil;
         public int Spacing => Environment.TickCount64 < _slowUntil ? spacingMs * 2 : spacingMs;
         public void BackOff() => _slowUntil = Environment.TickCount64 + 15 * 60_000;
-        public async Task<T> RunAsync<T>(Func<Task<T>> send, Func<bool> blocked) where T : class
+        public async Task<T> RunAsync<T>(Func<Task<T>> send, Func<bool> blocked, bool first = false) where T : class
+        {
+            if (first) return await SendAsync(send, blocked).ConfigureAwait(false);
+            await _line.WaitAsync().ConfigureAwait(false);
+            try { return await SendAsync(send, blocked).ConfigureAwait(false); }
+            finally { _line.Release(); }
+        }
+        private async Task<T> SendAsync<T>(Func<Task<T>> send, Func<bool> blocked) where T : class
         {
             await _gate.WaitAsync().ConfigureAwait(false);
             try
@@ -313,9 +322,10 @@ public static partial class RecentMatches
     // loaded after.
     // One client for all of these requests, so they reuse its connections to Riot instead of
     // opening a new one each.
-    private static readonly RestClient Client = new();
+    // Requests go one at a time, so one Riot never answers mustn't hold up the rest for long.
+    private static readonly RestClient Client = new(new RestClientOptions { Timeout = TimeSpan.FromSeconds(15) });
 
-    private static async Task<RestResponse> RequestAsync(string url, Func<bool> active = null)
+    private static async Task<RestResponse> RequestAsync(string url, Func<bool> active = null, bool first = false)
     {
         if (RateLimit.Holds(url))
             return null;
@@ -331,7 +341,7 @@ public static partial class RecentMatches
                 Constants.Log.Warning("RecentMatches: request failed ({Status}): {Error}",
                     (int)response.StatusCode, response.ErrorMessage);
             return response;
-        }, () => account != Constants.Ppuuid || active?.Invoke() == false || RateLimit.Holds(url)).ConfigureAwait(false);
+        }, () => account != Constants.Ppuuid || active?.Invoke() == false || RateLimit.Holds(url), first).ConfigureAwait(false);
     }
 
     // Couldn't load: because Riot is limiting requests (it's loaded again once it stops), or not.
@@ -415,13 +425,13 @@ public static partial class RecentMatches
         }
     }
 
-    private static Task<MatchSummary> GetSummaryAsync(string matchId, Func<bool> active = null)
+    private static Task<MatchSummary> GetSummaryAsync(string matchId, Func<bool> active = null, bool first = false)
     {
         if (Summaries.Count > 500)
             foreach (var old in Summaries.Where(p => p.Value.IsValueCreated && p.Value.Value.IsCompletedSuccessfully)
                 .OrderBy(p => p.Value.Value.Result?.Start).Take(50))
                 Summaries.TryRemove(old.Key, out _);
-        return ShareAsync(Summaries, matchId, () => FetchSummaryAsync(matchId, active), active);
+        return ShareAsync(Summaries, matchId, () => FetchSummaryAsync(matchId, active, first), active);
     }
 
     // One load per key, shared by everyone who asks. A load is dropped when the page that
@@ -447,13 +457,13 @@ public static partial class RecentMatches
         }
     }
 
-    private static async Task<MatchSummary> FetchSummaryAsync(string matchId, Func<bool> active)
+    private static async Task<MatchSummary> FetchSummaryAsync(string matchId, Func<bool> active, bool first)
     {
         // Details are large; only the summary is kept.
         try
         {
             var response = await RequestAsync(
-                    $"https://pd.{Constants.Region}.a.pvp.net/match-details/v1/matches/{matchId}", active
+                    $"https://pd.{Constants.Region}.a.pvp.net/match-details/v1/matches/{matchId}", active, first
                 )
                 .ConfigureAwait(false);
             if (response is not null && response.IsSuccessful && !string.IsNullOrEmpty(response.Content))
@@ -798,7 +808,7 @@ public static partial class RecentMatches
 
     private const int MaxPlayedBeforeDetails = 1;
 
-    // Matches fetched to look for parties, before the last 5 load and again after. Most are
+    // Matches fetched to look for parties, while the last 5 load and again after. Most are
     // among those 5 anyway, so this mostly changes the order they load in, not how many.
     public const int PartyDetails = 4;
 
@@ -811,7 +821,7 @@ public static partial class RecentMatches
     // the same party in a match both of their recent histories list (their last HistoryPage)
     // very likely queued together again. Only matches two or more teammates share are looked
     // at, newest first. Returns whether any player was put in a party.
-    public static async Task<bool> FindPartiesAsync(IReadOnlyList<Player> players, Func<bool> active = null)
+    public static async Task<bool> FindPartiesAsync(IReadOnlyList<Player> players, Func<bool> active = null, bool first = false)
     {
         try
         {
@@ -842,7 +852,7 @@ public static partial class RecentMatches
                 if (!CouldLink(players, histories, parties, matchId))
                     continue;
                 fetchesLeft--;
-                Use(await GetSummaryAsync(matchId, active).ConfigureAwait(false));
+                Use(await GetSummaryAsync(matchId, active, first).ConfigureAwait(false));
             }
             return active?.Invoke() != false && LinkParties(players, histories, parties);
         }
