@@ -19,7 +19,7 @@ For everyone in your match, and for your party while you're in the lobby:
 - **Rank:** current rank and RR, peak rank, and the ranks from the last few acts
 - **This act:** wins and losses, and the win rate
 - **Recent form** shows K/D, headshot percentage, ACS and the last five results. In game, hover a result for the agent and match details, or click the player to see all five games.
-- **Parties:** who queued together, shown as a coloured edge on their rows
+- **Parties:** who queued together, shown as matching colours behind their portraits
 - **Badges:** players you've had on your team or against you before, and possible smurfs (a fresh account with a good K/D and few paid skins, or a new account with a high rank, aim or win rate)
 - **Skins:** each player's Vandal and Phantom
 - **Names** link to public Tracker profiles. Hidden names stay hidden.
