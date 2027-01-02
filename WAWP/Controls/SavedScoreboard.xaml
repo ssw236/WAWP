@@ -27,15 +27,17 @@
                     </Border.Style>
                     <Grid>
                         <Grid.ColumnDefinitions><ColumnDefinition Width="*"/>
-                <ColumnDefinition Width="165"/><ColumnDefinition Width="Auto"/>
-                <ColumnDefinition Width="96"/>
-                <ColumnDefinition Width="64"/>
-                <ColumnDefinition Width="64"/>
-                <ColumnDefinition Width="64"/>
-                <ColumnDefinition Width="85"/>
-                <ColumnDefinition Width="90"/>
-                <ColumnDefinition Width="90"/>
-                <ColumnDefinition Width="96"/></Grid.ColumnDefinitions>
+                <ColumnDefinition Width="140"/>
+                <ColumnDefinition Width="140"/>
+                <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="80"/>
+                <ColumnDefinition Width="52"/>
+                <ColumnDefinition Width="52"/>
+                <ColumnDefinition Width="52"/>
+                <ColumnDefinition Width="72"/>
+                <ColumnDefinition Width="76"/>
+                <ColumnDefinition Width="76"/>
+                <ColumnDefinition Width="84"/></Grid.ColumnDefinitions>
                         <DockPanel Margin="0,0,12,0">
                             <Image Width="39" Height="39" Source="{Binding Portrait}" Margin="0,0,12,0"/>
                             <TextBlock DockPanel.Dock="Right" VerticalAlignment="Center" FontWeight="Bold" Foreground="{StaticResource Accent}" Text="{Binding Badge}"
@@ -63,17 +65,28 @@
                             <Image Width="25" Height="25" Source="{Binding RankIcon}" Margin="0,0,6,0"/>
                             <TextBlock Style="{StaticResource Cell}" FontSize="14" Text="{Binding Rank}"/>
                         </StackPanel>
-                        <Grid Grid.Column="2" Width="96" Visibility="{Binding DataContext.SelectedGame.ShowScore, RelativeSource={RelativeSource AncestorType=ic:SavedScoreboard}, Converter={StaticResource BooleanToVisibilityConverter}, FallbackValue=Collapsed}">
+                        <StackPanel Grid.Column="2" Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
+                            <Image Width="25" Height="25" Source="{Binding PeakIcon}" Margin="0,0,6,0"/>
+                            <StackPanel VerticalAlignment="Center">
+                                <TextBlock FontSize="14" Text="{Binding Peak}"/>
+                                <TextBlock FontSize="12" Foreground="{StaticResource Text2}" Text="{Binding PeakAct}">
+                                    <TextBlock.Style><Style TargetType="TextBlock"><Style.Triggers>
+                                        <DataTrigger Binding="{Binding PeakAct}" Value="{x:Null}"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger>
+                                    </Style.Triggers></Style></TextBlock.Style>
+                                </TextBlock>
+                            </StackPanel>
+                        </StackPanel>
+                        <Grid Grid.Column="3" Width="96" Visibility="{Binding DataContext.SelectedGame.ShowScore, RelativeSource={RelativeSource AncestorType=ic:SavedScoreboard}, Converter={StaticResource BooleanToVisibilityConverter}, FallbackValue=Collapsed}">
                             <ic:ScoreBadge DataContext="{Binding MatchScore}"/>
                         </Grid>
-                        <TextBlock Grid.Column="3" Style="{StaticResource Cell}" Text="{Binding Acs}" FontWeight="Bold"/>
-                        <TextBlock Grid.Column="4" Style="{StaticResource Cell}" Text="{Binding Kills}" />
-                        <TextBlock Grid.Column="5" Style="{StaticResource Cell}" Text="{Binding Deaths}" />
-                        <TextBlock Grid.Column="6" Style="{StaticResource Cell}" Text="{Binding Assists}" />
-                        <TextBlock Grid.Column="7" Style="{StaticResource Cell}" Text="{Binding Kd}" />
-                        <TextBlock Grid.Column="8" Style="{StaticResource Cell}" Text="{Binding Adr}" />
-                        <TextBlock Grid.Column="9" Style="{StaticResource Cell}" Text="{Binding Hs}" />
-                        <TextBlock Grid.Column="10" Style="{StaticResource Cell}" Text="{Binding Score}" />
+                        <TextBlock Grid.Column="4" Style="{StaticResource Cell}" Text="{Binding Acs}" FontWeight="Bold"/>
+                        <TextBlock Grid.Column="5" Style="{StaticResource Cell}" Text="{Binding Kills}" />
+                        <TextBlock Grid.Column="6" Style="{StaticResource Cell}" Text="{Binding Deaths}" />
+                        <TextBlock Grid.Column="7" Style="{StaticResource Cell}" Text="{Binding Assists}" />
+                        <TextBlock Grid.Column="8" Style="{StaticResource Cell}" Text="{Binding Kd}" />
+                        <TextBlock Grid.Column="9" Style="{StaticResource Cell}" Text="{Binding Adr}" />
+                        <TextBlock Grid.Column="10" Style="{StaticResource Cell}" Text="{Binding Hs}" />
+                        <TextBlock Grid.Column="11" Style="{StaticResource Cell}" Text="{Binding Score}" />
                     </Grid>
                 </Border>
             </DataTemplate>
@@ -97,27 +110,30 @@
             </Grid>
             <Grid Height="42" Margin="16,0" TextElement.Foreground="{StaticResource Text2}">
                 <Grid.ColumnDefinitions><ColumnDefinition Width="*"/>
-                        <ColumnDefinition Width="165"/><ColumnDefinition Width="Auto"/>
-                        <ColumnDefinition Width="96"/>
-                        <ColumnDefinition Width="64"/>
-                        <ColumnDefinition Width="64"/>
-                        <ColumnDefinition Width="64"/>
-                        <ColumnDefinition Width="85"/>
-                        <ColumnDefinition Width="90"/>
-                        <ColumnDefinition Width="90"/>
-                        <ColumnDefinition Width="96"/></Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="140"/>
+                        <ColumnDefinition Width="140"/>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="80"/>
+                        <ColumnDefinition Width="52"/>
+                        <ColumnDefinition Width="52"/>
+                        <ColumnDefinition Width="52"/>
+                        <ColumnDefinition Width="72"/>
+                        <ColumnDefinition Width="76"/>
+                        <ColumnDefinition Width="76"/>
+                        <ColumnDefinition Width="84"/></Grid.ColumnDefinitions>
                 <TextBlock Grid.Column="0" Style="{StaticResource Cell}" HorizontalAlignment="Left" Text="Player"/>
-                <TextBlock Grid.Column="1" Style="{StaticResource Cell}" Text="Rank"/>
-                <TextBlock x:Name="WawpHeading" Grid.Column="2" Width="96" TextAlignment="Center" Style="{StaticResource Cell}" Text="WAWP"
+                <TextBlock Grid.Column="1" Style="{StaticResource Cell}" Text="Rank" ToolTip="Ranked: their rank in this match. Other modes: their ranked rank that act."/>
+                <TextBlock Grid.Column="2" Style="{StaticResource Cell}" Text="Peak" ToolTip="Their highest rank in any act"/>
+                <TextBlock x:Name="WawpHeading" Grid.Column="3" Width="96" TextAlignment="Center" Style="{StaticResource Cell}" Text="WAWP"
                            ToolTip="WAWP Score for this match" Visibility="{Binding SelectedGame.ShowScore, Converter={StaticResource BooleanToVisibilityConverter}, FallbackValue=Collapsed}"/>
-                <TextBlock Grid.Column="3" Style="{StaticResource Cell}" Text="ACS"/>
-                <TextBlock Grid.Column="4" Style="{StaticResource Cell}" Text="K"/>
-                <TextBlock Grid.Column="5" Style="{StaticResource Cell}" Text="D"/>
-                <TextBlock Grid.Column="6" Style="{StaticResource Cell}" Text="A"/>
-                <TextBlock Grid.Column="7" Style="{StaticResource Cell}" Text="K/D"/>
-                <TextBlock Grid.Column="8" Style="{StaticResource Cell}" Text="ADR"/>
-                <TextBlock Grid.Column="9" Style="{StaticResource Cell}" Text="HS %"/>
-                <TextBlock Grid.Column="10" Style="{StaticResource Cell}" Text="Score"/>
+                <TextBlock Grid.Column="4" Style="{StaticResource Cell}" Text="ACS"/>
+                <TextBlock Grid.Column="5" Style="{StaticResource Cell}" Text="K"/>
+                <TextBlock Grid.Column="6" Style="{StaticResource Cell}" Text="D"/>
+                <TextBlock Grid.Column="7" Style="{StaticResource Cell}" Text="A"/>
+                <TextBlock Grid.Column="8" Style="{StaticResource Cell}" Text="K/D"/>
+                <TextBlock Grid.Column="9" Style="{StaticResource Cell}" Text="ADR"/>
+                <TextBlock Grid.Column="10" Style="{StaticResource Cell}" Text="HS %"/>
+                <TextBlock Grid.Column="11" Style="{StaticResource Cell}" Text="Score"/>
             </Grid>
             <ItemsControl x:Name="Results" ItemsSource="{Binding SelectedGame.FirstTeam}" ItemTemplate="{StaticResource PlayerRow}"/>
             <Border x:Name="RoundDivider" Height="76" Margin="0,5" CornerRadius="7"

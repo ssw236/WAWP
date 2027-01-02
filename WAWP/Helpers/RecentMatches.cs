@@ -162,6 +162,7 @@ public static partial class RecentMatches
             if (history is not { Count: > 0 }) return;
             var fetched = DateTimeOffset.UtcNow;
             var games = new List<SavedGame>();
+            var summaries = new List<MatchSummary>();
             var previous = OfflineHistory.Read();
             foreach (var entry in history)
             {
@@ -179,6 +180,7 @@ public static partial class RecentMatches
                     null or "" => "Custom", var queue => CultureInfo.InvariantCulture.TextInfo.ToTitleCase(queue)
                 };
                 var existing = previous?.Games.FirstOrDefault(g => g.Played == game.Start && g.MapId == map && g.AgentId == me.Agent);
+                summaries.Add(game);
                 games.Add(new SavedGame(game.Start, mode, map, row.Map, me.Agent, row.AgentName,
                     row.Result, row.Score, row.Kda, row.Acs, row.Headshots, row.Rr ?? existing?.Rr)
                 {
@@ -186,8 +188,17 @@ public static partial class RecentMatches
                     Players = await ScoreboardAsync(game, id, existing).ConfigureAwait(false)
                 });
             }
-            if (games.Count == history.Count || OfflineHistory.Read() == null)
-                OfflineHistory.Save(id, games.OrderByDescending(g => g.Played).ToList(), fetched);
+            if (games.Count != history.Count && OfflineHistory.Read() != null) return;
+            void Save() => OfflineHistory.Save(id, games.OrderByDescending(g => g.Played).ToList(), fetched);
+            Save();
+            if (cachedOnly) return;
+            // Then the ranks that are still missing, saved after each match.
+            for (var i = 0; i < games.Count; i++)
+            {
+                if (!await LoadRanksAsync(summaries[i], games[i], SavedRanks, active).ConfigureAwait(false)) continue;
+                games[i] = games[i] with { Players = await ScoreboardAsync(summaries[i], id, games[i]).ConfigureAwait(false) };
+                Save();
+            }
         }
         catch (Exception ex)
         {
@@ -224,7 +235,7 @@ public static partial class RecentMatches
             foreach (var (key, name) in missing.Zip(found))
                 names[key] = name;
         }
-        return PlayerRows(game, you, names, true);
+        return PlayerRows(game, you, names, true, previous);
     }
 
     // The card keeps its original summary even when the global cache rolls over.
@@ -248,7 +259,7 @@ public static partial class RecentMatches
         };
     }
 
-    private static List<SavedPlayer> PlayerRows(MatchSummary game, Guid you, Dictionary<Guid, string> names, bool own)
+    private static List<SavedPlayer> PlayerRows(MatchSummary game, Guid you, Dictionary<Guid, string> names, bool own, SavedGame previous = null)
     {
         var team = game.Players[you].TeamId;
         var solo = game.Players.Values.Select(p => p.TeamId).Distinct().Count() != 2;
@@ -256,7 +267,7 @@ public static partial class RecentMatches
         {
             var p = entry.Value;
             var side = solo ? "All players" : p.TeamId != team ? "Opponents" : own ? "Your team" : "Their team";
-            return new SavedPlayer(p.Agent, _agents.GetValueOrDefault(p.Agent) ?? "Unknown agent",
+            return WithRank(new SavedPlayer(p.Agent, _agents.GetValueOrDefault(p.Agent) ?? "Unknown agent",
                 entry.Key == you, side, p.Tier, p.Kills, p.Deaths, p.Assists, p.Score,
                 p.Rounds, p.Damage, p.Headshots, p.Headshots + p.Bodyshots + p.Legshots)
             {
@@ -265,7 +276,7 @@ public static partial class RecentMatches
                 Performance = game.Performance != null && game.Performance.TryGetValue(entry.Key, out var totals)
                     ? totals : null,
                 MatchPlayerKey = SavedPlayer.KeyFor(game.MatchId, entry.Key)
-            };
+            }, game, entry.Key, previous);
         }).OrderByDescending(p => p.Team != "Opponents")
           .ThenByDescending(p => p.Score / (double)Math.Max(1, p.Rounds))
           .ThenByDescending(p => p.Kills).ToList();
@@ -698,6 +709,7 @@ public static partial class RecentMatches
                 {
                     MatchId = game.MatchId,
                     BoardFactory = row => Leaderboard(game, puuid, row),
+                    RankLoader = (active, loaded) => LoadRanksAsync(game, null, BoardRanks, active, loaded),
                     AgentImage = AgentIcon(me.Agent),
                     Kda = $"{me.Kills}/{me.Deaths}/{me.Assists}",
                     ResultColour = won ? "#2FD0A0" : lost ? "#F2545B" : "#5C606B",

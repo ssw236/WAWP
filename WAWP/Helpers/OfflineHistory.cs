@@ -57,8 +57,13 @@ public sealed record SavedPlayer(Guid AgentId, string Agent, bool You, string Te
     [JsonIgnore] public Uri Tracker => RiotId?.Contains('#') == true ? LiveMatch.TrackerProfile(RiotId) : null;
     [JsonIgnore] public string DisplayName => Tracker != null ? RiotId : Agent;
     [JsonIgnore] public ImageSource Portrait => RecentMatches.AgentIcon(AgentId);
+    // Their highest rank, 0 if they never had one; null until it has been looked up.
+    public int? PeakTier { get; init; }
+    public string PeakAct { get; init; }
     [JsonIgnore] public Uri RankIcon => Tier > 2 ? LiveMatch.RankImage(Tier) : null;
-    [JsonIgnore] public string Rank => Tier > 2 ? LiveMatch.RankName(Tier) : "—";
+    [JsonIgnore] public string Rank => Tier > 2 ? LiveMatch.RankName(Tier) : PeakTier != null ? "Unranked" : "—";
+    [JsonIgnore] public Uri PeakIcon => PeakTier > 2 ? LiveMatch.RankImage(PeakTier.Value) : null;
+    [JsonIgnore] public string Peak => PeakTier > 2 ? LiveMatch.RankName(PeakTier.Value) : "—";
     [JsonIgnore] public string Kd => (Kills / (double)Math.Max(1, Deaths)).ToString("0.00");
     [JsonIgnore] public string Acs => Rounds > 0 ? (Score / Rounds).ToString() : "—";
     [JsonIgnore] public string Adr => Rounds > 0 ? (Damage / Rounds).ToString() : "—";

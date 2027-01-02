@@ -25,7 +25,15 @@ public partial class SavedScoreboard : UserControl
             ShowInTaskbar = false, Background = (System.Windows.Media.Brush)owner.FindResource("Bg"),
             Content = new SavedScoreboard()
         };
-        window.DataContext = new { SelectedGame = game, CloseGameCommand = new RelayCommand(window.Close) };
+        var close = new RelayCommand(window.Close);
+        var open = true;
+        window.Closed += (_, _) => open = false;
+        window.DataContext = new { SelectedGame = game, CloseGameCommand = close };
+        // Ranks that aren't known yet fill in as Riot sends them.
+        _ = row.RankLoader?.Invoke(() => open, () => window.Dispatcher.BeginInvoke(() =>
+        {
+            if (open) window.DataContext = new { SelectedGame = row.Leaderboard(), CloseGameCommand = close };
+        }));
         window.PreviewKeyDown += (_, e) => { if (e.Key == Key.Escape) window.Close(); };
         window.ShowDialog();
     }

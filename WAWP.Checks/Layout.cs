@@ -405,6 +405,7 @@ public static class Layout
                     SampleFiles.AgentNames[i], i == 0, i < 5 ? "Your team" : "Opponents", 18 - i, 19 - i,
                     14, 7, 4972 - i * 150, 22, 3241, 24, 100)
                     { RiotId = i == 3 ? null : $"Player {i + 1}#NA1",
+                      PeakTier = i == 9 ? null : Math.Min(27, 20 - i + i % 3), PeakAct = i == 9 ? null : "S26 A3",
                       Performance = new RoundTotals(22, i < 5 ? 13 : 9, 18 - i / 2, 4972 - i * 150, 560 - i * 125) }).ToList()
             };
             OfflineHistory.Save(id, games, DateTimeOffset.UtcNow);
@@ -444,6 +445,12 @@ public static class Layout
             Program.Check("saved IDs link to Tracker and hidden names stay unlinked",
                 saved.Games[0].Players[0].Tracker.AbsoluteUri.EndsWith("Player%201%23NA1") && rows.Count(b => b.IsEnabled) == 9);
             Save(output, "offline-scoreboard", host, 1200, 650);
+            var opponents = Descendants(board).OfType<TextBlock>().First(t => t.Text == "OPPONENTS");
+            Program.Check("the round divider keeps your team, the rounds and theirs side by side",
+                On(view, strip).Right <= On(view, opponents).Left && On(view, strip).Left >= divider.Left);
+            Program.Check("a saved scoreboard shows each player's rank and peak",
+                saved.Games[0].Players.Count(p => p.PeakTier > 2 && Descendants(board).OfType<TextBlock>()
+                    .Any(t => t.DataContext == p && t.Text == p.Peak && t.ActualWidth > 0)) == 9);
             var vm = (HomeViewModel)view.DataContext;
             Program.Check("post-match scoreboard restores ten match scores from disk",
                 Descendants(board).OfType<ScoreBadge>().Count(b => b.ActualWidth > 0 &&

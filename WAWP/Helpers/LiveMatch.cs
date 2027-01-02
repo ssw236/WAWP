@@ -1240,7 +1240,7 @@ public class LiveMatch
         return history;
     }
 
-    private static async Task<RankData> GetPlayerHistoryAsync(
+    internal static async Task<RankData> GetPlayerHistoryAsync(
         Guid puuid,
         Guid[] seasonData,
         TimeSpan? maxAge = null
@@ -1414,6 +1414,7 @@ public class LiveMatch
             rankData.PeakName = RankName(rankData.PeakTier);
         }
 
+        RecentMatches.NoteRank(puuid, rankData, seasonData);
         return rankData;
     }
 
@@ -1487,7 +1488,7 @@ public class LiveMatch
 
     // Returns the current act followed by the three before it, newest first.
     // Entries stay Guid.Empty when they can't be found.
-    private static async Task<Guid[]> GetSeasonsAsync()
+    internal static async Task<Guid[]> GetSeasonsAsync()
     {
         var seasonData = new Guid[4];
         try

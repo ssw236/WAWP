@@ -490,6 +490,8 @@ public partial class RecentMatch
 {
     internal Func<RecentMatch, Helpers.SavedGame> BoardFactory { get; init; }
     public Helpers.SavedGame Leaderboard() => BoardFactory?.Invoke(this);
+    // Looks up the ranks its scoreboard lacks, while the first says to, and calls the second as each loads.
+    internal Func<Func<bool>, Action, System.Threading.Tasks.Task> RankLoader { get; init; }
     public string MatchId { get; init; }
     public System.Windows.Media.ImageSource AgentImage { get; init; } // shared and already decoded
 

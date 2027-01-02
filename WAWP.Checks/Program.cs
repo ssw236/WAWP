@@ -74,6 +74,7 @@ public static class Program
             during.FirstTeam.Single() is { RiotId: null, Tracker: null } && during.SecondTeam.Single().RiotId == "Visible#EU");
         LiveMatch.ForgetAgentSelect();
         Check("their name shows once the match is over", named.Leaderboard().FirstTeam.Single().RiotId == "Sample#NA");
+        PastRanks();
         SharedLoads();
         Check("act label", LiveMatch.ActLabel("EPISODE 8: ACT III", default) == "E8 A3"
             && LiveMatch.ActLabel("Season 26 // Act 4", default) == "S26 A4");
@@ -718,6 +719,35 @@ public static class Program
             LiveMatch.PartyLabel(1) is null && LiveMatch.PartyLabel(2) == "Duo" && LiveMatch.PartyLabel(3) == "Trio"
                 && LiveMatch.PartyLabel(5) == "5-stack"
         );
+    }
+
+    // Riot's details of a match that isn't ranked have no ranks, so WAWP's own lookup fills them.
+    private static void PastRanks()
+    {
+        Guid me = Guid.NewGuid(), them = Guid.NewGuid(), act = Guid.NewGuid(), before = Guid.NewGuid();
+        RecentMatch Game(string queue, Guid season, int tier) => RecentMatches.ParseCard(me, Guid.NewGuid().ToString(),
+            System.Text.Json.JsonSerializer.Serialize(new
+            {
+                matchInfo = new { queueID = queue, seasonId = season },
+                players = new[] {
+                    new { subject = me, teamId = "Red", competitiveTier = tier, stats = new { kills = 15 } },
+                    new { subject = them, teamId = "Blue", competitiveTier = tier, stats = new { kills = 9 } } },
+                teams = new[] { new { teamId = "Blue", won = false }, new { teamId = "Red", won = true } }
+            }));
+        var swift = Game("swiftplay", act, 0);
+        Check("a rank that isn't loaded yet isn't called unranked",
+            swift.Leaderboard().Players.All(p => p is { Rank: "—", Peak: "—" }));
+        RecentMatches.NoteRank(me, new RankData { Tiers = new[] { 14, 18, 0, 0 }, PeakTier = 20, PeakAct = "S25 A1" }, new[] { act, before, Guid.Empty, Guid.Empty });
+        RecentMatches.NoteRank(them, new RankData(), new[] { act, before, Guid.Empty, Guid.Empty });
+        foreach (var queue in new[] { "swiftplay", "unrated", "spikerush", "deathmatch", "hurm", "ggteam", "" })
+            Check($"past {(queue == "" ? "custom" : queue)} games show rank and peak",
+                Game(queue, act, 0).Leaderboard().Players.Single(p => p.You) is { Tier: 14, PeakTier: 20, PeakAct: "S25 A1" });
+        Check("a game from the act before shows that act's rank",
+            Game("swiftplay", before, 0).Leaderboard().Players.Single(p => p.You).Tier == 18);
+        Check("a ranked game keeps the rank they had in it",
+            Game("competitive", act, 16).Leaderboard().Players.Single(p => p.You) is { Tier: 16, PeakTier: 20 });
+        Check("a player who never ranked says so",
+            swift.Leaderboard().Players.Single(p => !p.You) is { Rank: "Unranked", Peak: "—" });
     }
 
     // The lobby starts loading a match, agent select wants it too, and the lobby goes away.
