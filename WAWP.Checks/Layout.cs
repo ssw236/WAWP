@@ -472,13 +472,14 @@ public static class Layout
             Program.Check("recent card stats align with or without a WAWP score",
                 Descendants(view).OfType<TextBlock>().Where(t => t.Text == "19/14/7" && t.ActualWidth > 0)
                     .Select(t => On(view, t).Top).Distinct().Count() == 1);
-            // Each picture is loaded no larger than it's shown, so five of them take little memory.
+            // Each picture is loaded no larger than it's shown, so five of them take little memory. (Off screen, as here,
+            // a tile is measured before the page is scaled.)
             var tiles = Descendants(view).OfType<MapPanel>()
                 .Where(p => p.Background is ImageBrush { ImageSource: BitmapSource })
-                .Select(p => (Shown: On(view, p), Dpi: VisualTreeHelper.GetDpi(p), Picture: (BitmapSource)((ImageBrush)p.Background).ImageSource)).ToList();
+                .Select(p => (Shown: On(view, p), Width: Math.Max(p.ActualWidth, On(view, p).Width), Height: Math.Max(p.ActualHeight, On(view, p).Height), Dpi: VisualTreeHelper.GetDpi(p), Picture: (BitmapSource)((ImageBrush)p.Background).ImageSource)).ToList();
             Program.Check("all five map cards load bounded bitmaps",
-                tiles.Count == 5 && tiles.All(t => t.Picture.PixelWidth <= t.Shown.Width * t.Dpi.DpiScaleX + 2
-                    && t.Picture.PixelHeight <= t.Shown.Height * t.Dpi.DpiScaleY + 2),
+                tiles.Count == 5 && tiles.All(t => t.Picture.PixelWidth <= t.Width * t.Dpi.DpiScaleX + 2
+                    && t.Picture.PixelHeight <= t.Height * t.Dpi.DpiScaleY + 2),
                 string.Join(", ", tiles.Select(t => $"{t.Picture.PixelWidth}x{t.Picture.PixelHeight} in {t.Shown.Width:0}x{t.Shown.Height:0}")));
             var board = (SavedScoreboard)view.FindName("Scoreboard");
             var tile = Descendants(view).OfType<Button>().First(b => b.CommandParameter is SavedGame);
