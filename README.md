@@ -34,14 +34,16 @@ In agent select and in game, hover the crown for a breakdown of the current comp
 
 WAWP saves your per-match round totals locally in `%LOCALAPPDATA%\WAWP\score-*.json` so it can resume after a restart. The cache is separate for each account and act. It contains no player names or raw match responses.
 
-WAWP uses its own 0–1,000 scale. Each metric contributes up to 250 points, increasing linearly across the ranges below. Scores outside each range stop at 0 or 250.
+The score follows the method of Tracker Score, from 0 to 1,000. Each stat is ranked against all players, then weighted:
 
-| Metric | 0 points | 250 points |
-| --- | ---: | ---: |
-| Rounds won | 40% | 60% |
-| KAST | 55% | 85% |
-| Average combat score | 110 | 310 |
-| Damage dealt minus damage received per round | −60 | +60 |
+| Metric | Most points |
+| --- | ---: |
+| Rounds won | 150 |
+| KAST (3-second trades) | 300 |
+| Average combat score | 300 |
+| Damage dealt minus damage received per round | 250 |
+
+Tracker doesn't publish its tables, so WAWP's were worked out from scores it shows. Expect a match to land within a few points of Tracker, and now and then up to about 20 away. WAWP isn't affiliated with Tracker Network.
 
 KAST counts a round once if the player got a kill or assist, survived, or a teammate killed their killer within five seconds. Grades start at 800 for S, 600 for A, 400 for B and 300 for C. Lower scores receive D.
 

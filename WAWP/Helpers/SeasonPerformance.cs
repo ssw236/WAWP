@@ -60,13 +60,14 @@ public static partial class RecentMatches
                             credit.Add(helper);
                 }
             }
+            // A death counts if a teammate kills the killer within 3 seconds, as on Tracker.
             foreach (var id in participants)
             {
                 var kast = credit.Contains(id) || !kills.Any(k => k.Victim == id)
                     || kills.Any(death => death.Victim == id && death.Time >= 0 &&
                         teams.TryGetValue(death.Killer, out var opponent) && opponent != teams[id] &&
                         kills.Any(trade => trade.Victim == death.Killer && trade.Killer != id &&
-                            trade.Time - death.Time is >= 0 and <= 5000 && teams.GetValueOrDefault(trade.Killer) == teams[id]));
+                            trade.Time - death.Time is >= 0 and <= 3000 && teams.GetValueOrDefault(trade.Killer) == teams[id]));
                 totals[id] = totals.GetValueOrDefault(id) +
                     new RoundTotals(1, teams[id] == winner ? 1 : 0, kast ? 1 : 0, 0, damage.GetValueOrDefault(id));
             }

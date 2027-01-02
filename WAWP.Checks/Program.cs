@@ -259,7 +259,7 @@ public static class Program
                 Stats(red, blue, 150, Kill(red, blue, 1000), Kill(red, assist, 1500)), Stats(assist, ally, 50)
             } } }
         }));
-        var totals = Round(6000);
+        var totals = Round(4000);
         foreach (var queue in new[] { "competitive", "swiftplay", "unrated", "spikerush", "custom", "deathmatch", "hurm" })
         {
             var match = RecentMatches.ParseCard(blue, "local", System.Text.Json.JsonSerializer.Serialize(new
@@ -274,13 +274,48 @@ public static class Program
                 : match.ShowScore && match.MyScore is { SingleMatch: true, DamageDelta: 120 }
                     && match.MyScore.Tooltip.Contains("This match"));
         }
-        Check("KAST counts a five-second trade, win, ACS and net enemy damage", totals[blue] == new RoundTotals(1, 1, 1, 210, -120));
-        Check("KAST excludes late trades and includes assists", Round(6501)[blue].Kast == 0 && Round(6501)[assist].Kast == 1);
+        Check("KAST counts a three-second trade, win, ACS and net enemy damage", totals[blue] == new RoundTotals(1, 1, 1, 210, -120));
+        Check("KAST excludes late trades and includes assists", Round(4501)[blue].Kast == 0 && Round(4501)[assist].Kast == 1);
         Check("KAST counts a round once and ignores friendly damage", totals[ally].Kast == 1 && totals[ally].Delta == 120 && totals[red].Wins == 0);
         var average = new WawpScore(new(100, 50, 70, 21000, 0), 5, 8);
-        Check("WAWP midpoint and incomplete coverage", average.Value == 500 && average.Grade == "B" && average.Partial);
-        Check("score bounded from zero to one thousand", new WawpScore(new(10, 10, 10, 4000, 800), 1, 1).Value == 1000
-            && new WawpScore(new(10, 0, 0, 0, -800), 1, 1).Value == 0);
+        Check("WAWP midpoint and incomplete coverage", average.Value is > 475 and < 525 && average.Grade == "B" && average.Partial);
+        Check("score bounded from zero to one thousand", new[] { true, false }.All(one =>
+                new WawpScore(new(10, 10, 10, 5000, 2000), 1, 1) { SingleMatch = one }.Value == 1000
+                && new WawpScore(new(10, 0, 0, 0, -2000), 1, 1) { SingleMatch = one }.Value == (one ? 100 : 10)));
+        // Tracker Scores read from tracker.gg: rounds, rounds won, KAST %, ACS, damage difference.
+        var matches = new (int Rounds, int Won, double Kast, int Acs, int Delta, int Tracker)[]
+        {
+            (22, 9, 77, 387, 73, 815), (22, 9, 64, 178, -35, 324), (22, 9, 73, 155, -30, 384), (22, 13, 95, 302, 47, 944),
+            (22, 13, 73, 140, -29, 449), (19, 13, 68, 298, 8, 700), (19, 13, 79, 127, -21, 511), (19, 6, 84, 272, -43, 607),
+            (19, 6, 53, 239, 17, 443), (22, 13, 86, 269, 16, 847), (21, 13, 81, 387, 102, 943), (18, 5, 83, 230, -19, 580),
+            (14, 13, 93, 428, 162, 1000), (14, 1, 43, 114, -93, 100), (26, 12, 73, 269, 35, 704), (28, 15, 64, 222, 14, 554),
+            (28, 13, 82, 296, 41, 845), (23, 10, 83, 286, 40, 810)
+        };
+        string Off(string what, int rounds, int won, double kast, double acs, double delta, int tracker, bool one, int slack)
+        {
+            // Scaled up so rounding to whole rounds doesn't blur the percentages.
+            var totals = new RoundTotals(rounds * 1000, won * 1000, (int)Math.Round(one
+                ? Math.Round(kast * rounds / 100) * 1000 : kast * rounds * 10), (int)(acs * rounds * 1000), (int)(delta * rounds * 1000));
+            var ours = new WawpScore(totals, 1, 1) { SingleMatch = one }.Value;
+            return Math.Abs(ours - tracker) <= slack ? null : $"{what} {tracker}: {ours}";
+        }
+        var far = matches.Select(m => Off("match", m.Rounds, m.Won, m.Kast, m.Acs, m.Delta, m.Tracker, true, 20)).Where(x => x != null).ToList();
+        Check("match scores are close to Tracker's", far.Count == 0, string.Join(", ", far));
+        var acts = new (int Won, double Kast, double Acs, double Delta, int Tracker)[]
+        {
+            (5164, 75.11, 264.97, 19.03, 876), (5901, 77.64, 337.89, 76.96, 987), (5192, 72.12, 287.24, 47.48, 862), (4576, 68.36, 193.72, -24.42, 174),
+            (4902, 69.72, 269.33, 20.46, 659), (4835, 74.73, 242.81, 16.86, 733), (5708, 73.52, 280.4, 37.36, 906), (4375, 64.06, 239.33, 7.86, 423),
+            (4716, 74.31, 290.13, 38.29, 803), (5048, 70.06, 242.59, 9.64, 655), (4829, 74.15, 261.86, 26.09, 759), (5494, 74.87, 311.17, 49.55, 934)
+        };
+        far = acts.Select(a =>
+        {
+            var ours = new WawpScore(new(10000, a.Won, (int)Math.Round(a.Kast * 100), (int)(a.Acs * 10000), (int)(a.Delta * 10000)), 1, 1).Value;
+            return Math.Abs(ours - a.Tracker) <= 15 ? null : $"act {a.Tracker}: {ours}";
+        }).Where(x => x != null).ToList();
+        Check("act scores are close to Tracker's", far.Count == 0, string.Join(", ", far));
+        string GradeAt(int value) => Enumerable.Range(0, 1001).Select(i => new WawpScore(new(1000, 500, 400 + i / 2, 70000 + i * 300, -100000 + i * 210), 1, 1) { SingleMatch = true })
+            .OrderBy(s => Math.Abs(s.Value - value)).First().Grade;
+        Check("crowns change colour where Tracker's do", string.Concat(new[] { 290, 310, 470, 480, 640, 660, 815, 845 }.Select(GradeAt)) == "DCCBBAAS");
     }
 
     private static void RanksAndHints()
