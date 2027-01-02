@@ -36,8 +36,7 @@
                 <ColumnDefinition Width="52"/>
                 <ColumnDefinition Width="72"/>
                 <ColumnDefinition Width="76"/>
-                <ColumnDefinition Width="76"/>
-                <ColumnDefinition Width="84"/></Grid.ColumnDefinitions>
+                <ColumnDefinition Width="76"/></Grid.ColumnDefinitions>
                         <DockPanel Margin="0,0,12,0">
                             <Image Width="39" Height="39" Source="{Binding Portrait}" Margin="0,0,12,0"/>
                             <TextBlock DockPanel.Dock="Right" VerticalAlignment="Center" FontWeight="Bold" Foreground="{StaticResource Accent}" Text="{Binding Badge}"
@@ -86,7 +85,6 @@
                         <TextBlock Grid.Column="8" Style="{StaticResource Cell}" Text="{Binding Kd}" />
                         <TextBlock Grid.Column="9" Style="{StaticResource Cell}" Text="{Binding Adr}" />
                         <TextBlock Grid.Column="10" Style="{StaticResource Cell}" Text="{Binding Hs}" />
-                        <TextBlock Grid.Column="11" Style="{StaticResource Cell}" Text="{Binding Score}" />
                     </Grid>
                 </Border>
             </DataTemplate>
@@ -119,8 +117,7 @@
                         <ColumnDefinition Width="52"/>
                         <ColumnDefinition Width="72"/>
                         <ColumnDefinition Width="76"/>
-                        <ColumnDefinition Width="76"/>
-                        <ColumnDefinition Width="84"/></Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="76"/></Grid.ColumnDefinitions>
                 <TextBlock Grid.Column="0" Style="{StaticResource Cell}" HorizontalAlignment="Left" Text="Player"/>
                 <TextBlock Grid.Column="1" Style="{StaticResource Cell}" Text="Rank" ToolTip="Ranked: their rank in this match. Other modes: their ranked rank that act."/>
                 <TextBlock Grid.Column="2" Style="{StaticResource Cell}" Text="Peak" ToolTip="Their highest rank in any act"/>
@@ -133,7 +130,6 @@
                 <TextBlock Grid.Column="8" Style="{StaticResource Cell}" Text="K/D"/>
                 <TextBlock Grid.Column="9" Style="{StaticResource Cell}" Text="ADR"/>
                 <TextBlock Grid.Column="10" Style="{StaticResource Cell}" Text="HS %"/>
-                <TextBlock Grid.Column="11" Style="{StaticResource Cell}" Text="Score"/>
             </Grid>
             <ItemsControl x:Name="Results" ItemsSource="{Binding SelectedGame.FirstTeam}" ItemTemplate="{StaticResource PlayerRow}"/>
             <Border x:Name="RoundDivider" Height="76" Margin="0,5" CornerRadius="7"

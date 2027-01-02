@@ -465,6 +465,9 @@ public static class Layout
             var opponents = Descendants(board).OfType<TextBlock>().First(t => t.Text == "OPPONENTS");
             Program.Check("the round divider keeps your team, the rounds and theirs side by side",
                 On(view, strip).Right <= On(view, opponents).Left && On(view, strip).Left >= divider.Left);
+            var labels = Descendants(board).OfType<TextBlock>().Select(t => t.Text).ToList();
+            Program.Check("the saved scoreboard ends at HS %, without the raw score",
+                labels.Contains("HS %") && !labels.Contains("Score"));
             Program.Check("a saved scoreboard shows each player's rank and peak",
                 saved.Games[0].Players.Count(p => p.PeakTier > 2 && Descendants(board).OfType<TextBlock>()
                     .Any(t => t.DataContext == p && t.Text == p.Peak && t.ActualWidth > 0)) == 9);
