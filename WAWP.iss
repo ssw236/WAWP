@@ -26,7 +26,9 @@ DefaultGroupName={#MyAppSetupName}
 ; Not NOWT's Start menu folder from before the rename.
 UsePreviousGroup=no
 DefaultDirName={autopf}\{#MyAppSetupName}
-UninstallDisplayIcon=..\WAWP\Assets\logo.ico
+UninstallDisplayIcon={app}\WAWP.exe
+; Has Windows show the new icon when an older version is replaced.
+ChangesAssociations=yes
 SetupIconFile=..\WAWP\Assets\logo.ico
 SourceDir=inno
 OutputDir=out
@@ -57,7 +59,7 @@ Type: files; Name: "{commondesktop}\NOWT.lnk"
 
 [Icons]
 Name: "{group}\{#MyAppSetupName}"; Filename: "{app}\WAWP.exe"
-Name: "{group}\{cm:UninstallProgram,{#MyAppSetupName}}"; Filename: "{uninstallexe}"
+Name: "{group}\{cm:UninstallProgram,{#MyAppSetupName}}"; Filename: "{uninstallexe}"; IconFilename: "{app}\WAWP.exe"
 Name: "{userdesktop}\{#MyAppSetupName}"; Filename: "{app}\WAWP.exe"; Tasks: desktopicon
 
 [Tasks]

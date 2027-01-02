@@ -75,6 +75,7 @@ public static class Program
         LiveMatch.ForgetAgentSelect();
         Check("their name shows once the match is over", named.Leaderboard().FirstTeam.Single().RiotId == "Sample#NA");
         PastRanks();
+        InstalledEntry();
         SharedLoads();
         Check("act label", LiveMatch.ActLabel("EPISODE 8: ACT III", default) == "E8 A3"
             && LiveMatch.ActLabel("Season 26 // Act 4", default) == "S26 A4");
@@ -730,6 +731,31 @@ public static class Program
             LiveMatch.PartyLabel(1) is null && LiveMatch.PartyLabel(2) == "Duo" && LiveMatch.PartyLabel(3) == "Trio"
                 && LiveMatch.PartyLabel(5) == "5-stack"
         );
+    }
+
+    // WAWP updates itself without the installer, so it keeps its own entry in Windows' apps right.
+    private static void InstalledEntry()
+    {
+        const string key = @"Software\WAWP.Checks";
+        var folder = Path.Combine(Path.GetTempPath(), "wawp-installed");
+        var exe = Path.Combine(folder, "WAWP.exe");
+        try
+        {
+            using (var entry = Microsoft.Win32.Registry.CurrentUser.CreateSubKey(key))
+            {
+                entry.SetValue("InstallLocation", folder + Path.DirectorySeparatorChar);
+                entry.SetValue("DisplayVersion", "1.11.0");
+                entry.SetValue("DisplayIcon", "missing.ico");
+            }
+            Check("a copy in another folder leaves the installed one's entry alone",
+                !InstallEntry.Update(key, Path.Combine(Path.GetTempPath(), "WAWP.exe"), "2.0.0"));
+            var updated = InstallEntry.Update(key, exe, "1.23.1");
+            using var now = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(key);
+            Check("after an update, Windows' apps list shows the new version and icon",
+                updated && (string)now.GetValue("DisplayIcon") == exe && (string)now.GetValue("DisplayName") == "WAWP 1.23.1"
+                && !InstallEntry.Update(key, exe, "1.23.1"));
+        }
+        finally { Microsoft.Win32.Registry.CurrentUser.DeleteSubKeyTree(key, false); }
     }
 
     // Riot's details of a match that isn't ranked have no ranks, so WAWP's own lookup fills them.

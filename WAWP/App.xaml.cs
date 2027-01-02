@@ -120,6 +120,7 @@ public partial class App : Application
         Updater.MayRestart = () =>
             Dispatcher.Invoke(() => Ioc.Default.GetRequiredService<MainViewModel>().SelectedViewModel is HomeViewModel);
         Updater.Start();
+        System.Threading.Tasks.Task.Run(InstallEntry.Refresh);
 
         // Opening WAWP again brings this copy up (or restarts into an update that's ready), and
         // checks for an update, since a copy kept in the tray may not be restarted for a long time.
