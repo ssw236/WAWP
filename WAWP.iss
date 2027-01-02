@@ -261,7 +261,7 @@ begin
 end;
 
 var
-  LanguagePage: TInputOptionWizardPage;
+  LanguageList: TNewComboBox;
   LanguageCodes: TStringList;
 
 { The language Windows is shown in, as WAWP names it: the low 10 bits are the language, and the
@@ -289,6 +289,7 @@ begin
     $29: Result := 'fa';
     $2A: Result := 'vi';
     $39: Result := 'hi';
+    $8C: Result := 'fa'; { Dari, the Persian of Afghanistan }
     $1A:
       case Shown shr 10 of
         2, 3, 6, 7, 9, 10, 11, 12: Result := 'sr';
@@ -303,7 +304,7 @@ end;
 procedure OfferLanguage(const Code, Name: String);
 begin
   LanguageCodes.Add(Code);
-  LanguagePage.Add(Name);
+  LanguageList.Items.Add(Name);
 end;
 
 { Asks which language WAWP should be in. The one picked before is already selected, or on a new
@@ -311,12 +312,25 @@ end;
 <event('InitializeWizard')>
 procedure AskLanguage;
 var
+  Page: TWizardPage;
+  Later: TNewStaticText;
   Current: String;
   Index: Integer;
 begin
   LanguageCodes := TStringList.Create;
-  LanguagePage := CreateInputOptionPage(wpWelcome, CustomMessage('LanguageTitle'),
-    CustomMessage('LanguageQuestion'), CustomMessage('LanguageLater'), True, True);
+  Page := CreateCustomPage(wpWelcome, CustomMessage('LanguageTitle'), CustomMessage('LanguageQuestion'));
+
+  LanguageList := TNewComboBox.Create(Page);
+  LanguageList.Parent := Page.Surface;
+  LanguageList.Style := csDropDownList;
+  LanguageList.Width := Page.SurfaceWidth;
+  LanguageList.DropDownCount := 19;
+
+  Later := TNewStaticText.Create(Page);
+  Later.Parent := Page.Surface;
+  Later.Top := LanguageList.Top + LanguageList.Height + ScaleY(10);
+  Later.Caption := CustomMessage('LanguageLater');
+
   OfferLanguage('da', 'Dansk');
   OfferLanguage('de', 'Deutsch');
   OfferLanguage('en', 'English');
@@ -342,12 +356,12 @@ begin
   Index := LanguageCodes.IndexOf(Current);
   if Index < 0 then
     Index := LanguageCodes.IndexOf('en');
-  LanguagePage.SelectedValueIndex := Index;
+  LanguageList.ItemIndex := Index;
 end;
 
 function PickedLanguage(Param: String): String;
 begin
-  Result := LanguageCodes[LanguagePage.SelectedValueIndex];
+  Result := LanguageCodes[LanguageList.ItemIndex];
 end;
 
 function AsksLanguage: Boolean;
