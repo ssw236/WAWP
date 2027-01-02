@@ -363,6 +363,7 @@ public partial class HomeViewModel : ObservableObject
         }
         if (_detached) return;
         MatchOk = false;
+        LiveMatch.ForgetHidden();
 
         if (!Tray.Hidden || forcePartyUpdate)
             _ = RefreshMembersAsync(null, forcePartyUpdate);

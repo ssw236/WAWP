@@ -201,7 +201,22 @@ public class LiveMatch
         DateTime.UtcNow - _agentSelectAt < AgentSelectKept ? _agentSelectTeam : new Dictionary<Guid, Player>();
 
     // The match ended: its agent select is no use to the next.
-    public static void ForgetAgentSelect() => _agentSelectTeam = new Dictionary<Guid, Player>();
+    public static void ForgetAgentSelect()
+    {
+        _agentSelectTeam = new Dictionary<Guid, Player>();
+        ForgetHidden();
+    }
+
+    // The players who hide their name in the match you're in now. Empty when you're in none.
+    public static IReadOnlySet<Guid> HiddenNow { get; private set; } = new HashSet<Guid>();
+
+    public static void ForgetHidden() => HiddenNow = new HashSet<Guid>();
+
+    public static void NoteHidden(IEnumerable<Player> players) =>
+        HiddenNow = players
+            .Where(p => p?.PlayerUiData is not null && p.IgnData?.Hidden == true)
+            .Select(p => p.PlayerUiData.Puuid)
+            .ToHashSet();
 
     // The game is signed in to another account: nothing loaded so far is theirs.
     public static void ForgetAccount()
@@ -209,7 +224,7 @@ public class LiveMatch
         Matchid = Guid.Empty;
         Partyid = Guid.Empty;
         Stage = null;
-        _agentSelectTeam = new Dictionary<Guid, Player>();
+        ForgetAgentSelect();
     }
 
     private static async Task<LiveMatchResponse> GetLiveMatchDetailsAsync()
@@ -728,6 +743,7 @@ public class LiveMatch
         {
             Constants.Log.Error("LiveMatchOutputAsync() naming your party failed: {e}", e);
         }
+        NoteHidden(playerList);
 
         // Kept for when the match starts: see _agentSelectTeam.
         if (Stage == "pre")

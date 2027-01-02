@@ -232,7 +232,10 @@ public static partial class RecentMatches
     {
         var player = game.Players[focus];
         var own = focus == Constants.Ppuuid;
-        var names = game.Players.Where(p => !p.Value.Hidden || p.Key == Constants.Ppuuid)
+        // Names show once a match is over, as in the game. But someone hiding theirs in the match
+        // you're in now stays hidden here too, or their old matches would say who they are.
+        var hiddenNow = LiveMatch.HiddenNow;
+        var names = game.Players.Where(p => p.Key == Constants.Ppuuid || (!p.Value.Hidden && !hiddenNow.Contains(p.Key)))
             .ToDictionary(p => p.Key, p => p.Value.RiotId ?? CachedName(p.Key));
         var map = game.MapId != null && _maps.TryGetValue(game.MapId, out var found) ? found.UUID : Guid.Empty;
         var mode = game.Queue == "competitive" ? "Ranked" : game.Queue;
@@ -407,11 +410,30 @@ public static partial class RecentMatches
             foreach (var old in Summaries.Where(p => p.Value.IsValueCreated && p.Value.Value.IsCompletedSuccessfully)
                 .OrderBy(p => p.Value.Value.Result?.Start).Take(50))
                 Summaries.TryRemove(old.Key, out _);
-        var lazy = Summaries.GetOrAdd(
-            matchId,
-            id => new Lazy<Task<MatchSummary>>(() => FetchSummaryAsync(id, active))
-        );
-        return lazy.Value;
+        return ShareAsync(Summaries, matchId, () => FetchSummaryAsync(matchId, active), active);
+    }
+
+    // One load per key, shared by everyone who asks. A load is dropped when the page that
+    // started it is gone (it throws OperationCanceledException): whoever still wants it, say
+    // agent select after the lobby, then starts it again instead of getting nothing.
+    public static async Task<T> ShareAsync<T>(
+        ConcurrentDictionary<string, Lazy<Task<T>>> loads, string key, Func<Task<T>> load, Func<bool> active)
+        where T : class
+    {
+        while (true)
+        {
+            var shared = loads.GetOrAdd(key, _ => new Lazy<Task<T>>(load));
+            try
+            {
+                return await shared.Value.ConfigureAwait(false);
+            }
+            catch (OperationCanceledException)
+            {
+                loads.TryRemove(KeyValuePair.Create(key, shared));
+                if (active?.Invoke() == false)
+                    return null;
+            }
+        }
     }
 
     private static async Task<MatchSummary> FetchSummaryAsync(string matchId, Func<bool> active)
@@ -430,6 +452,8 @@ public static partial class RecentMatches
         {
             Constants.Log.Error("RecentMatches: match details unreadable: {e}", e);
         }
+        if (active?.Invoke() == false)
+            throw new OperationCanceledException();
         Summaries.TryRemove(matchId, out _); // try again next time
         return null;
     }
@@ -529,6 +553,8 @@ public static partial class RecentMatches
         }
 
         var queue = Str(info, "queueID") ?? Str(info, "queueId") ?? "Custom";
+        // A remade match doesn't count in the act's games, so it isn't rated either.
+        var remade = Str(info, "completionState")?.Contains("Remade", StringComparison.OrdinalIgnoreCase) == true;
         return new MatchSummary(
             matchId,
             Str(info, "mapId"),
@@ -537,7 +563,7 @@ public static partial class RecentMatches
             players,
             teams,
             GuidOf(info, "seasonId"),
-            WawpScore.SupportsMatch(queue) ? RoundPerformance(root) : null,
+            WawpScore.SupportsMatch(queue) && !remade ? RoundPerformance(root) : null,
             Items(root, "roundResults").OrderBy(r => Int(r, "roundNum"))
                 .Select(r => Str(r, "winningTeam")).ToArray()
         );
@@ -760,15 +786,20 @@ public static partial class RecentMatches
 
     private const int MaxPlayedBeforeDetails = 1;
 
-    // Matches fetched per refresh to look for parties (most are loaded already for the last 5).
-    private const int MaxPartyDetails = 1;
+    // Matches fetched to look for parties, before the last 5 load and again after. Most are
+    // among those 5 anyway, so this mostly changes the order they load in, not how many.
+    public const int PartyDetails = 4;
+
+    // The match histories the cards and the party check both use.
+    public static Task LoadHistoriesAsync(IEnumerable<Player> players) =>
+        Task.WhenAll(players.Where(p => p?.PlayerUiData is not null).Select(p => GetHistoryAsync(p.PlayerUiData.Puuid)));
 
     // Riot shows nobody's party during a match except yours and your friends', so, as the
     // Tracker Network's overlay does, parties are found in match history: teammates who were in
     // the same party in a match both of their recent histories list (their last HistoryPage)
     // very likely queued together again. Only matches two or more teammates share are looked
     // at, newest first. Returns whether any player was put in a party.
-    public static async Task<bool> FindPartiesAsync(IReadOnlyList<Player> players)
+    public static async Task<bool> FindPartiesAsync(IReadOnlyList<Player> players, Func<bool> active = null)
     {
         try
         {
@@ -781,21 +812,27 @@ public static partial class RecentMatches
             }
 
             var parties = new Dictionary<string, Dictionary<Guid, Guid>>();
-            var fetchesLeft = MaxPartyDetails;
-            foreach (var matchId in SharedMatches(players, histories))
+            void Use(MatchSummary summary)
             {
-                var summary = CachedSummary(matchId);
-                if (summary is null)
-                {
-                    if (fetchesLeft <= 0 || RateLimit.Active)
-                        continue;
-                    fetchesLeft--;
-                    summary = await GetSummaryAsync(matchId).ConfigureAwait(false);
-                }
                 if (summary is not null)
-                    parties[matchId] = summary.Players.ToDictionary(p => p.Key, p => p.Value.PartyId);
+                    parties[summary.MatchId] = summary.Players.ToDictionary(p => p.Key, p => p.Value.PartyId);
             }
-            return LinkParties(players, histories, parties);
+
+            // What's loaded already costs nothing, and can make fetching the rest pointless.
+            var shared = SharedMatches(players, histories);
+            foreach (var matchId in shared)
+                Use(CachedSummary(matchId));
+            var fetchesLeft = PartyDetails;
+            foreach (var matchId in shared.Where(id => !parties.ContainsKey(id)).ToList())
+            {
+                if (fetchesLeft <= 0 || RateLimit.Active || active?.Invoke() == false)
+                    break;
+                if (!CouldLink(players, histories, parties, matchId))
+                    continue;
+                fetchesLeft--;
+                Use(await GetSummaryAsync(matchId, active).ConfigureAwait(false));
+            }
+            return active?.Invoke() != false && LinkParties(players, histories, parties);
         }
         catch (Exception e)
         {
@@ -831,6 +868,60 @@ public static partial class RecentMatches
         return newest.OrderBy(m => m.Value).Select(m => m.Key).ToList();
     }
 
+    // Whether a shared match could tell anything new: teammates in it aren't all in one party by
+    // the matches loaded so far, and at least one has no known party yet.
+    public static bool CouldLink(
+        IReadOnlyList<Player> players,
+        IReadOnlyDictionary<Guid, List<string>> histories,
+        IReadOnlyDictionary<string, Dictionary<Guid, Guid>> parties,
+        string matchId
+    ) =>
+        players.Where(p => p?.PlayerUiData is not null).GroupBy(p => p.TeamId).Any(team =>
+        {
+            var (groupOf, _) = PartyGroups(team.ToList(), histories, parties);
+            var shared = team
+                .Where(p => histories.TryGetValue(p.PlayerUiData.Puuid, out var h) && h.Contains(matchId))
+                .ToList();
+            return shared.Any(p => p.PlayerUiData.PartyUuid == Guid.Empty)
+                && shared.Select(p => groupOf[p.PlayerUiData.Puuid]).Distinct().Count() > 1;
+        });
+
+    // Which of a team's players were in one party in any of the given matches: each player's
+    // group, and a party ID they were seen in.
+    private static (Dictionary<Guid, Guid> GroupOf, Dictionary<Guid, Guid> Evidence) PartyGroups(
+        List<Player> members,
+        IReadOnlyDictionary<Guid, List<string>> histories,
+        IReadOnlyDictionary<string, Dictionary<Guid, Guid>> parties
+    )
+    {
+        var root = members.ToDictionary(p => p.PlayerUiData.Puuid, p => p.PlayerUiData.Puuid);
+        var evidence = new Dictionary<Guid, Guid>();
+        Guid Find(Guid id) => root[id] == id ? id : root[id] = Find(root[id]);
+
+        foreach (var (matchId, partyOf) in parties)
+        {
+            var together = members
+                .Where(
+                    p =>
+                        histories.TryGetValue(p.PlayerUiData.Puuid, out var h)
+                        && h.Contains(matchId)
+                        && partyOf.TryGetValue(p.PlayerUiData.Puuid, out var party)
+                        && party != Guid.Empty
+                )
+                .GroupBy(p => partyOf[p.PlayerUiData.Puuid])
+                .Where(g => g.Count() > 1);
+            foreach (var group in together)
+            {
+                var first = group.First().PlayerUiData.Puuid;
+                foreach (var other in group.Skip(1))
+                    root[Find(other.PlayerUiData.Puuid)] = Find(first);
+                foreach (var player in group)
+                    evidence.TryAdd(player.PlayerUiData.Puuid, group.Key);
+            }
+        }
+        return (root.Keys.ToList().ToDictionary(id => id, Find), evidence);
+    }
+
     // Puts teammates who were in the same party in any of the given matches (match id to each
     // player's party in it) in one party now. A player whose party is already known (from your
     // party or a friend's presence) keeps it, and the others join it. Returns whether any changed.
@@ -844,33 +935,8 @@ public static partial class RecentMatches
         foreach (var team in players.Where(p => p?.PlayerUiData is not null).GroupBy(p => p.TeamId))
         {
             var members = team.ToList();
-            var root = members.ToDictionary(p => p.PlayerUiData.Puuid, p => p.PlayerUiData.Puuid);
-            var evidence = new Dictionary<Guid, Guid>();
-            Guid Find(Guid id) => root[id] == id ? id : root[id] = Find(root[id]);
-
-            foreach (var (matchId, partyOf) in parties)
-            {
-                var together = members
-                    .Where(
-                        p =>
-                            histories.TryGetValue(p.PlayerUiData.Puuid, out var h)
-                            && h.Contains(matchId)
-                            && partyOf.TryGetValue(p.PlayerUiData.Puuid, out var party)
-                            && party != Guid.Empty
-                    )
-                    .GroupBy(p => partyOf[p.PlayerUiData.Puuid])
-                    .Where(g => g.Count() > 1);
-                foreach (var group in together)
-                {
-                    var first = group.First().PlayerUiData.Puuid;
-                    foreach (var other in group.Skip(1))
-                        root[Find(other.PlayerUiData.Puuid)] = Find(first);
-                    foreach (var player in group)
-                        evidence.TryAdd(player.PlayerUiData.Puuid, group.Key);
-                }
-            }
-
-            foreach (var party in members.GroupBy(p => Find(p.PlayerUiData.Puuid)).Where(g => g.Count() > 1))
+            var (groupOf, evidence) = PartyGroups(members, histories, parties);
+            foreach (var party in members.GroupBy(p => groupOf[p.PlayerUiData.Puuid]).Where(g => g.Count() > 1))
             {
                 var known = party.Select(p => p.PlayerUiData.PartyUuid).FirstOrDefault(id => id != Guid.Empty);
                 var partyId = known != Guid.Empty ? known : evidence.GetValueOrDefault(party.Key, party.Key);

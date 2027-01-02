@@ -44,7 +44,8 @@ public sealed class SeasonLedger
 
     public WawpScore Score(int expected)
     {
-        if (Games.Count == 0 || Games.Count > expected) return null;
+        // More games than Riot counts (its count lags, or leaves one out) still make a rating.
+        if (Games.Count == 0) return null;
         return new WawpScore(Games.Values.Aggregate((a, b) => a + b), Games.Count, expected)
             { Syncing = Owner != null && Games.Count < expected };
     }

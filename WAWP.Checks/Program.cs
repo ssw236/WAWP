@@ -54,6 +54,27 @@ public static class Program
         Check("a recent card opens its own scoreboard offline", board.Score == "13-8" && board.RoundResults == "WL"
             && board.Rr == "+14" && board.FirstTeam.Single().Kills == 15 && board.SecondTeam.Single().RiotId == "Visible#EU");
         Check("selected hidden player stays anonymous", board.FirstTeam.Single() is { Badge: "SELECTED", RiotId: null, Tracker: null });
+        // Riot's match details may carry names without saying who hides theirs. After a match that's
+        // as the game shows it; a player hiding theirs in the match that's on must stay unnamed.
+        var other = Guid.NewGuid();
+        var named = RecentMatches.ParseCard(focus, "named", System.Text.Json.JsonSerializer.Serialize(new
+        {
+            matchInfo = new { queueID = "competitive" },
+            players = new[] {
+                new { subject = focus, teamId = "Red", gameName = "Sample", tagLine = "NA", stats = new { kills = 15 } },
+                new { subject = other, teamId = "Blue", gameName = "Visible", tagLine = "EU", stats = new { kills = 9 } }
+            },
+            teams = new[] { new { teamId = "Blue", won = false }, new { teamId = "Red", won = true } }
+        }));
+        Player Row(Guid id, string name) => new()
+            { PlayerUiData = new PlayerUIData { Puuid = id }, IgnData = new IgnData { Username = name } };
+        LiveMatch.NoteHidden(new[] { Row(focus, "----"), Row(other, "Visible#EU") });
+        var during = named.Leaderboard();
+        Check("a player hiding their name in this match isn't named by an old scoreboard",
+            during.FirstTeam.Single() is { RiotId: null, Tracker: null } && during.SecondTeam.Single().RiotId == "Visible#EU");
+        LiveMatch.ForgetAgentSelect();
+        Check("their name shows once the match is over", named.Leaderboard().FirstTeam.Single().RiotId == "Sample#NA");
+        SharedLoads();
         Check("act label", LiveMatch.ActLabel("EPISODE 8: ACT III", default) == "E8 A3"
             && LiveMatch.ActLabel("Season 26 // Act 4", default) == "S26 A4");
         Check("agent select clock", MatchViewModel.FormatPickTime(60001) == "1:01"
@@ -179,6 +200,16 @@ public static class Program
         restored.Games.TryAdd(SavedPlayer.KeyFor("50", id), new(20, 0, 0, 0, -1200));
         Check("one bad game updates the entire act exactly once after restart",
             restored.Score(51) is { Games: 51, Syncing: false } score && score.Value < previous && score.Value > previous - 50);
+        Check("the rating stays when WAWP has a game more than Riot counts",
+            restored.Score(50) is { Syncing: false, Partial: false } over && over.Display != "…");
+        WawpScore Rated(string state) => RecentMatches.ParseCard(id, state, System.Text.Json.JsonSerializer.Serialize(new
+        {
+            matchInfo = new { queueID = "competitive", completionState = state },
+            players = new[] { new { subject = id, teamId = "Red", stats = new { kills = 1, score = 200, roundsPlayed = 1 } } },
+            teams = new[] { new { teamId = "Red", won = true } },
+            roundResults = new[] { new { winningTeam = "Red", playerStats = new[] { new { subject = id } } } }
+        })).Leaderboard().MyScore;
+        Check("a remade match isn't rated", Rated("Completed") is not null && Rated("VoteRemade") is null);
         Check("score caches isolate acts and accounts", SeasonLedger.Read(id, Guid.NewGuid()).Games.Count == 0
             && SeasonLedger.Read(Guid.NewGuid(), act).Games.Count == 0);
 
@@ -663,6 +694,12 @@ public static class Program
             RecentMatches.SharedMatches(lineup, histories).SequenceEqual(new[] { "old", "x" }),
             string.Join(", ", RecentMatches.SharedMatches(lineup, histories))
         );
+        var none = new Dictionary<string, Dictionary<Guid, Guid>>();
+        Check("a shared match is opened only if it can tell something new",
+            RecentMatches.CouldLink(lineup, histories, none, "old")
+                && !RecentMatches.CouldLink(lineup, histories, parties, "old")
+                && RecentMatches.CouldLink(lineup, histories, parties, "x")
+                && !RecentMatches.CouldLink(lineup, histories, none, "d1"));
         RecentMatches.LinkParties(lineup, histories, parties);
         LiveMatch.AddPlayerParties(lineup);
         Check(
@@ -681,6 +718,31 @@ public static class Program
             LiveMatch.PartyLabel(1) is null && LiveMatch.PartyLabel(2) == "Duo" && LiveMatch.PartyLabel(3) == "Trio"
                 && LiveMatch.PartyLabel(5) == "5-stack"
         );
+    }
+
+    // The lobby starts loading a match, agent select wants it too, and the lobby goes away.
+    private static void SharedLoads()
+    {
+        var loads = new System.Collections.Concurrent.ConcurrentDictionary<string, Lazy<System.Threading.Tasks.Task<string>>>();
+        var lobbyOpen = true;
+        var sent = 0;
+        var gate = new System.Threading.Tasks.TaskCompletionSource();
+        Func<System.Threading.Tasks.Task<string>> Load(Func<bool> active) => async () =>
+        {
+            await gate.Task.ConfigureAwait(false);
+            if (!active()) throw new OperationCanceledException();
+            sent++;
+            return "match";
+        };
+        bool Lobby() => lobbyOpen;
+        bool Picks() => true;
+        var lobby = RecentMatches.ShareAsync(loads, "m", Load(Lobby), Lobby);
+        var picks = RecentMatches.ShareAsync(loads, "m", Load(Picks), Picks);
+        lobbyOpen = false;
+        gate.SetResult();
+        var finished = System.Threading.Tasks.Task.WaitAll(new System.Threading.Tasks.Task[] { lobby, picks }, 5000);
+        Check("agent select still gets a match the lobby stopped loading",
+            finished && lobby.Result is null or "match" && picks.Result == "match" && sent == 1);
     }
 
     private static void PartyLoads()

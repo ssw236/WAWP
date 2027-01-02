@@ -776,6 +776,12 @@ public partial class MatchViewModel : ObservableObject
         }
 
         if (!Active()) return;
+        // Who queued together first: a few matches teammates share tell it in seconds, while
+        // everyone's last 5 can take most of agent select. Those matches are then loaded already.
+        await RecentMatches.LoadHistoriesAsync(players).ConfigureAwait(false);
+        if (await RecentMatches.FindPartiesAsync(players, Active).ConfigureAwait(false))
+            LiveMatch.AddPlayerParties(players);
+        if (!Active()) return;
         await LoadRecentStatsAsync(players, Active).ConfigureAwait(false);
         if (!Active()) return;
         foreach (var player in players.Where(p => p.LatestMatch == null))
@@ -787,8 +793,8 @@ public partial class MatchViewModel : ObservableObject
         }
         if (RecentMatches.InferParties(players)) LiveMatch.AddPlayerParties(players);
         foreach (var player in players.Where(p => p.SeasonScore == null)) _ = UpdateScoreAsync(player, matchId);
-        // Parties in their recent matches: after the last 5, whose matches it can reuse.
-        if (await RecentMatches.FindPartiesAsync(players).ConfigureAwait(false) && LiveMatch.Matchid == _statsMatchId)
+        // Parties again, now that everyone's last 5 are loaded too.
+        if (await RecentMatches.FindPartiesAsync(players, Active).ConfigureAwait(false))
             LiveMatch.AddPlayerParties(players);
         await UpdatePlayedBeforeAsync(players).ConfigureAwait(false);
         if (LiveMatch.Matchid == _statsMatchId)
