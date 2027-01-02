@@ -25,7 +25,7 @@ public partial class PlayerDetails : UserControl
         nameof(RrTotal), typeof(string), typeof(PlayerDetails), new PropertyMetadata(null));
 
     private static readonly DependencyPropertyKey RrColourKey = DependencyProperty.RegisterReadOnly(
-        nameof(RrColour), typeof(string), typeof(PlayerDetails), new PropertyMetadata("#E8EAF0"));
+        nameof(RrColour), typeof(string), typeof(PlayerDetails), new PropertyMetadata("#F4F0FF"));
 
     private static readonly DependencyPropertyKey MostPlayedKey = DependencyProperty.RegisterReadOnly(
         nameof(MostPlayed), typeof(List<AgentCount>), typeof(PlayerDetails), new PropertyMetadata(null));
@@ -68,7 +68,7 @@ public partial class PlayerDetails : UserControl
             .ToList();
         var total = gains.Sum();
         SetValue(RrTotalKey, gains.Count == 0 ? null : $"{(total > 0 ? "+" : "")}{total} RR");
-        SetValue(RrColourKey, total > 0 ? "#2FD0A0" : total < 0 ? "#F2545B" : "#E8EAF0");
+        SetValue(RrColourKey, total > 0 ? "#21E6E6" : total < 0 ? "#FF5470" : "#F4F0FF");
         SetValue(
             MostPlayedKey,
             matches

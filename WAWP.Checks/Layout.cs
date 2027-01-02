@@ -163,6 +163,8 @@ public static class Layout
         Render(output, "agent-select-attacking-1536x754", 1536, 754, Variant.AgentSelect, "Attacking");
         Render(output, "agent-select-tdm-1536x754", 1536, 754, Variant.AgentSelect, "", "hurm", "Team Deathmatch");
         Render(output, "agent-select-deathmatch-1536x754", 1536, 754, Variant.AgentSelect, "", "deathmatch", "Deathmatch");
+        RenderDeathmatch(output, "match-deathmatch-1280x720", 1280, 720);
+        RenderDeathmatch(output, "match-deathmatch-1920x1030", 1920, 1030);
         Render(output, "long-mode-name-1200x650", 1200, 650, Variant.LongModeName);
         foreach (var (width, height) in new[] { (1200, 650), (1280, 720), (1536, 754), (1920, 1030) })
             RenderLobby(output, $"lobby-{width}x{height}", width, height, 5);
@@ -180,6 +182,26 @@ public static class Layout
         RenderOpen(output, "match-details-open-1284x728", 1284, 728);
     }
 
+    // Every player for themselves: one list across the whole page, two to a line, no enemy side.
+    private static void RenderDeathmatch(string output, string name, int width, int height)
+    {
+        var model = SampleMatch(Variant.LongModeName, loaded: true);
+        model.LeftTitle = "Players";
+        model.LeftPlayerList = SamplePlayers("LAST 5 DEATHMATCH", false, true)
+            .Concat(SamplePlayers("LAST 5 DEATHMATCH", false, true).Skip(1)).Take(14).ToList();
+        model.RightPlayerList = new List<Player>();
+        model.Match.GameMode = "Deathmatch";
+        var view = new Views.Match { DataContext = model };
+        var host = LaidOut(view, width, height);
+        var rows = Descendants(view).OfType<PlayerControl>().Where(r => r.ActualHeight > 0).Select(r => On(view, r)).ToList();
+        Program.Check($"{name}: all 14 players show two to a line, inside the window",
+            rows.Count == 14 && rows.Select(r => Math.Round(r.Left)).Distinct().Count() == 2
+                && rows.All(r => r.Left >= 0 && r.Right <= width + Slack && r.Bottom <= height + Slack),
+            $"{rows.Count} rows, lowest at {rows.Max(r => r.Bottom):0} of {height}");
+        Program.Check($"{name}: no enemy side", view.FindName("RightBoard") is TeamBoard { ActualHeight: < 1 });
+        Save(output, name, host, width, height);
+    }
+
     // Clicking a player opens more about them under their row: a summary (the RR their last 5
     // gave in all, the agents they played, their past acts, why they have badges) beside their
     // last 5 as cards, side by side and inside the strip, with nothing cut off.
@@ -195,7 +217,7 @@ public static class Layout
         var row = Descendants(view).OfType<PlayerControl>().First(r => r.ActualHeight > 0);
         var initial = On(view, row);
         Program.Check($"{name}: peak rank includes a compact icon",
-            row.FindName("PeakIcon") is Image { ActualWidth: 20, ActualHeight: 20, Source: not null });
+            row.FindName("PeakIcon") is Image { ActualWidth: 22, ActualHeight: 22, Source: not null });
         row.Expanded = true;
         host.UpdateLayout();
         Dispatcher.CurrentDispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
@@ -210,6 +232,12 @@ public static class Layout
             $"{name}: a click opens their details right under their row",
             details is { ActualHeight: > 100 } && strip.Top >= rowBox.Bottom - Slack && strip.Top <= rowBox.Bottom + 4
         );
+        var board = On(view, (FrameworkElement)view.FindName("Banner"));
+        var inner = On(view, (FrameworkElement)details.FindName("Strip"));
+        Program.Check($"{name}: their details span both teams, and their row is marked as open",
+            Math.Abs(inner.Left - board.Left) <= Slack && Math.Abs(inner.Right - board.Right) <= Slack
+                && Descendants(view).OfType<PlayerControl>().Count(r => r.FindName("OpenEdge") is Plate { Visibility: Visibility.Visible }) == 1
+                && row.FindName("OpenEdge") is Plate { Visibility: Visibility.Visible });
         // A short band, so the rest of the table stays in view.
         Program.Check($"{name}: their details are compact", details.ActualHeight <= 150, $"{details.ActualHeight:0}px tall");
         var cards = Descendants((DependencyObject)details.FindName("MatchCards")).OfType<ContentPresenter>()
@@ -470,7 +498,7 @@ public static class Layout
                 labels.Contains("HS %") && !labels.Contains("Score"));
             Program.Check("a saved scoreboard shows each player's rank and peak",
                 saved.Games[0].Players.Count(p => p.PeakTier > 2 && Descendants(board).OfType<TextBlock>()
-                    .Any(t => t.DataContext == p && t.Text == p.Peak && t.ActualWidth > 0)) == 9);
+                    .Any(t => t.DataContext == p && t.Text == PlayerHints.TitleCase(p.Peak) && t.ActualWidth > 0)) == 9);
             var vm = (HomeViewModel)view.DataContext;
             Program.Check("post-match scoreboard restores ten match scores from disk",
                 Descendants(board).OfType<ScoreBadge>().Count(b => b.ActualWidth > 0 &&
@@ -571,7 +599,6 @@ public static class Layout
             player.PlayedBefore = null;
             player.SmurfHint = null;
             player.PlayerUiData.PartyColour = "Transparent";
-            player.PlayerUiData.BackgroundColour = "#0DFFFFFF";
         }
         var model = new HomeViewModel
         {
@@ -634,7 +661,7 @@ public static class Layout
             $"{seats.Count} seats"
         );
 
-        string[] parts = { "Level", "NameBlock", "Rank", "Peak", "Past", "Figures", "Last5" };
+        string[] parts = { "Level", "NameBlock", "Rank", "Peak", "Past", "WawpRating", "Figures", "Last5" };
         var problems = new List<string>();
         foreach (var card in cards)
         {
@@ -679,8 +706,8 @@ public static class Layout
                 .Select(t => t.Text);
             problems.AddRange(figures.Select(f => $"{who}: \"{f}\" is cut off"));
 
-            // Big enough on screen to read: the name, drawn at 17 units, shows at 12px or more.
-            var nameSize = On(view, card).Height / card.ActualHeight * 17;
+            // Big enough on screen to read: the name, drawn at 21 units, shows at 12px or more.
+            var nameSize = On(view, card).Height / card.ActualHeight * 21;
             if (nameSize < 12)
                 problems.Add($"{who}: names show at only {nameSize:0.#}px");
         }
@@ -756,7 +783,8 @@ public static class Layout
         var context = new ParserContext { BaseUri = new Uri("pack://application:,,,/WAWP;component/") };
         app.Resources = (ResourceDictionary)XamlReader.Parse(
             "<ResourceDictionary xmlns=\"http://schemas.microsoft.com/winfx/2006/xaml/presentation\" "
-                + "xmlns:x=\"http://schemas.microsoft.com/winfx/2006/xaml\">"
+                + "xmlns:x=\"http://schemas.microsoft.com/winfx/2006/xaml\" "
+                + "xmlns:c=\"clr-namespace:WAWP.Controls;assembly=WAWP\">"
                 + xaml[start..end]
                 + "</ResourceDictionary>",
             context
@@ -803,18 +831,25 @@ public static class Layout
             scores.Count == (variant == Variant.AgentSelect ? 5 : 10) &&
             scores.All(b => b.ActualWidth > 0 && On(view, b).Right <= view.ActualWidth + Slack),
             $"{scores.Count} badges");
-        var crowns = scores.Select(b => (FrameworkElement)b.FindName("Crown")).Where(c => c.Visibility == Visibility.Visible).Select(c => On(view, c)).ToList();
-        var points = scores.Select(b => On(view, (FrameworkElement)b.FindName("Points"))).ToList();
-        Program.Check($"{name}: crowns and numbers stay aligned across grades and partial scores",
-            crowns.Count > 0 && crowns.All(c => Math.Abs(c.Left - crowns[0].Left) < 1 && Math.Abs(c.Width - crowns[0].Width) < 1)
-            && points.All(p => Math.Abs(p.Left - points[0].Left) < 1 && p.Left > crowns[0].Right));
+        var aligned = scores.Count > 0;
+        foreach (var team in scores.GroupBy(b => On(view, b).Left > view.ActualWidth / 2))
+        {
+            var crowns = team.Select(b => (FrameworkElement)b.FindName("Crown")).Where(c => c.Visibility == Visibility.Visible).Select(c => On(view, c)).ToList();
+            var points = team.Select(b => On(view, (FrameworkElement)b.FindName("Points"))).ToList();
+            aligned &= crowns.Count > 0 && crowns.All(c => Math.Abs(c.Left - crowns[0].Left) < 1 && Math.Abs(c.Width - crowns[0].Width) < 1)
+                && points.All(p => Math.Abs(p.Left - points[0].Left) < 1 && p.Left > crowns[0].Right);
+        }
+        Program.Check($"{name}: crowns and numbers stay aligned across grades and partial scores", aligned);
+        var icons = Descendants(view).OfType<Crest>().Where(c => c.ActualWidth > 0 && Shown(c, view)).SelectMany(Descendants).OfType<Icon>().ToList();
+        Program.Check($"{name}: the badges' icons show whole", icons.Count >= 4 && icons.All(i => i.ActualWidth >= 14 && i.FitsItsSpace),
+            $"{icons.Count} icons");
         CheckTagFollowsLink(name, view);
         Save(output, name, host, width, height);
     }
 
     private static Grid LaidOut(FrameworkElement view, int width, int height)
     {
-        // As MainWindow shows a page: over the glowing backdrop.
+        // As MainWindow shows a page: over the backdrop.
         var host = new Grid { Background = Brush(Background), Width = width, Height = height };
         host.Children.Add(new Backdrop());
         host.Children.Add(view);
@@ -842,20 +877,25 @@ public static class Layout
         var wrong = new List<string>();
         foreach (var (player, row) in rows)
         {
-            if (row.FindName("Party") != null || row.FindName("PartyStripe") is not Border { ActualWidth: > 0, Background: SolidColorBrush stripe }
-                || stripe.Color != (Color)ColorConverter.ConvertFromString(player.PlayerUiData.PartyColour))
+            var colour = (Color)ColorConverter.ConvertFromString(player.PlayerUiData.PartyColour);
+            if (row.FindName("Party") != null
+                || row.FindName("PartyStripe") is not Border { ActualWidth: >= 8, Background: SolidColorBrush stripe } || stripe.Color != colour
+                || row.FindName("PartyFill") is not Plate { ActualWidth: >= 90, Background: SolidColorBrush fill } || fill.Color != colour)
                 wrong.Add(player.IgnData?.PlainName);
         }
-        Program.Check($"{name}: parties use colour stripes without labels", wrong.Count == 0, string.Join("; ", wrong.Take(3)));
+        Program.Check($"{name}: parties show as a block behind the portrait and a stripe in their colour, without labels",
+            wrong.Count == 0, string.Join("; ", wrong.Take(3)));
     }
+
+    private static double Middle(Rect r) => (r.Left + r.Right) / 2;
 
     // Where an element is on screen, in the view's pixels.
     private static Rect On(FrameworkElement view, FrameworkElement e) =>
         e.TransformToAncestor(view).TransformBounds(new Rect(0, 0, e.ActualWidth, e.ActualHeight));
 
-    // The table's rows: every player shows, each row's parts sit side by side inside it in
-    // order, nothing in it is cut off, rows are tall enough to read and line up with the
-    // column names, and the table fits the window.
+    // The face-off's rows: every player shows, each row's parts sit inside it without touching
+    // one another, nothing in it is cut off, rows are big enough to read, the other team's rows
+    // mirror yours with their text still reading left to right, and it all fits the window.
     private static void CheckRows(string name, FrameworkElement view, int expected)
     {
         var rows = Descendants(view).OfType<PlayerControl>().ToList();
@@ -867,7 +907,7 @@ public static class Layout
 
         CheckPartyMarks(name, rows.Where(r => r.ActualHeight > 0).Select(r => (r.PlayerCell, (FrameworkElement)r)));
 
-        string[] order = { "Portrait", "NameBlock", "Rank", "Peak", "Act", "Kd", "Last5" };
+        string[] order = { "Portrait", "NameBlock", "Last5", "Rank", "Peak", "WawpRating", "Figures" };
         var problems = new List<string>();
         foreach (var row in rows)
         {
@@ -891,8 +931,9 @@ public static class Layout
                     problems.Add($"{who}: {order[i]} doesn't show");
                 if (b.Left < -Slack || b.Right > row.ActualWidth + Slack || b.Top < -Slack || b.Bottom > row.ActualHeight + Slack)
                     problems.Add($"{who}: {order[i]} runs off the row");
-                if (i + 1 < parts.Count && b.Right > In(parts[i + 1]).Left + Slack && In(parts[i + 1]).Width > 0)
-                    problems.Add($"{who}: {order[i]} runs into {order[i + 1]}");
+                for (var j = i + 1; j < parts.Count; j++)
+                    if (Rect.Intersect(b, In(parts[j])) is { IsEmpty: false, Width: > Slack, Height: > Slack })
+                        problems.Add($"{who}: {order[i]} runs into {order[j]}");
             }
 
             // The name with its badges, and the last 5 matches, fit their columns.
@@ -900,8 +941,8 @@ public static class Layout
             var nameLine = (FrameworkElement)nameBlock.Children[0];
             if (nameLine.ActualWidth > nameBlock.ActualWidth + Slack)
                 problems.Add($"{who}: name and badges are cut off");
-            var matches = Descendants(parts[6]).OfType<ItemsControl>().First();
-            if (matches.ActualWidth > parts[6].ActualWidth + Slack)
+            var matches = Descendants(parts[2]).OfType<ItemsControl>().First();
+            if (matches.ActualWidth > parts[2].ActualWidth + Slack)
                 problems.Add($"{who}: last 5 matches are cut off");
             var shown = row.PlayerCell.RecentStats?.Matches.Count ?? 0;
             var tiles = Descendants(matches).OfType<TextBlock>().Count(t => t.ActualWidth > 0);
@@ -913,52 +954,40 @@ public static class Layout
             if (tiles != shown)
                 problems.Add($"{who}: {tiles} of {shown} matches show");
 
-            // Big enough on screen to read: the name, drawn at 14.5 units, shows at 11px or more.
+            // Big enough on screen to read: the name, drawn at 19 units, shows at 12px or more, and the
+            // smallest words, drawn at 12, at 9 or more.
             var onScreen = On(view, row);
-            var nameSize = onScreen.Height / row.ActualHeight * 14.5;
-            if (nameSize < 11)
+            var nameSize = onScreen.Height / row.ActualHeight * 19;
+            if (nameSize < 12)
                 problems.Add($"{who}: names show at only {nameSize:0.#}px");
+
+            // Every figure has its name right under it, and neither is cut off.
+            var figures = ((Panel)parts[6]).Children.OfType<StackPanel>().Select(s => s.Children.OfType<TextBlock>().ToList()).ToList();
+            if (!figures.Select(f => f[1].Text).SequenceEqual(new[] { "K/D", "HS", "ACS", "Act WR" })
+                || figures.Any(f => f.Any(t => t.ActualWidth < 1 || NaturalWidth(t) > t.ActualWidth + 1)
+                    || Math.Abs(Middle(In(f[0])) - Middle(In(f[1]))) > 1.5))
+                problems.Add($"{who}: figures or their names are cut off or out of line");
+            var backwards = Descendants(row).OfType<TextBlock>().FirstOrDefault(t => t.FlowDirection != FlowDirection.LeftToRight);
+            if (backwards != null)
+                problems.Add($"{who}: \"{backwards.Text}\" isn't laid out left to right");
         }
         Program.Check(
-            $"{name}: every row's parts fit side by side and stay readable",
+            $"{name}: every row's parts fit inside it, apart from each other, and stay readable",
             problems.Count == 0,
             string.Join("; ", problems.Take(4)) + (problems.Count > 4 ? $"; and {problems.Count - 4} more" : "")
         );
 
-        // Each table's column names sit over their columns, and each team's title shows.
+        // The two teams face each other: portraits at the page's outer edges, on both sides.
         var boards = Descendants(view).OfType<TeamBoard>().Where(b => b.ActualHeight > 0).ToList();
-        var misaligned = new List<string>();
-        foreach (var board in boards)
-        {
-            var header = (Panel)board.FindName("Header");
-            var first = Descendants(board).OfType<PlayerControl>().FirstOrDefault();
-            if (header is null || first is null)
-            {
-                misaligned.Add("a table has no header or no rows");
-                continue;
-            }
-            foreach (var (label, part) in new[] { ("Current", "Rank"), ("K/D", "Kd"), ("Act WR", "Act"), ("WAWP", "WawpRating") })
-            {
-                var text = header.Children.OfType<TextBlock>().FirstOrDefault(t => t.Text == label);
-                var column = On(view, (FrameworkElement)first.FindName(part));
-                var over = text is null ? Rect.Empty : On(view, text);
-                // Left-aligned labels start where the column does; centred ones share its middle.
-                var off = text is null
-                    ? double.MaxValue
-                    : text.HorizontalAlignment == HorizontalAlignment.Center
-                        ? Math.Abs((over.Left + over.Right) / 2 - (column.Left + column.Right) / 2)
-                        : Math.Abs(over.Left - column.Left);
-                if (off > 1.5)
-                    misaligned.Add($"{board.Title}: {label} is {off:0.#}px off its column");
-            }
-            var last5 = (TextBlock)board.FindName("Last5Title");
-            if (last5 is null || NaturalWidth(last5) > last5.ActualWidth + Slack)
-                misaligned.Add($"{board.Title}: \"{last5?.Text}\" is cut off");
-        }
         Program.Check(
-            $"{name}: the column names sit over their columns",
-            boards.Count > 0 && misaligned.Count == 0,
-            boards.Count == 0 ? "no table shows" : string.Join("; ", misaligned.Take(4))
+            $"{name}: the teams mirror each other, with portraits at the outer edges",
+            boards.Count == 2
+                && boards.All(b => Descendants(b).OfType<PlayerControl>().All(r =>
+                {
+                    var (row, face) = (On(view, r), On(view, (FrameworkElement)r.FindName("Portrait")));
+                    return b.Mirrored ? Math.Abs(row.Right - face.Right) < 1.5 : Math.Abs(row.Left - face.Left) < 1.5;
+                }))
+                && boards.Count(b => b.Mirrored) == 1
         );
 
         var boardBox = (FrameworkElement)view.FindName("Board");
@@ -966,7 +995,7 @@ public static class Layout
         Program.Check($"{name}: full scoreboard visible without scrolling", box.Bottom <= view.ActualHeight + Slack
             && rows.All(r => On(view, r).Bottom <= view.ActualHeight + Slack));
         Program.Check(
-            $"{name}: the table fits the window's width",
+            $"{name}: the teams fit the window's width",
             boardBox is not null && box.Left >= 0 && box.Top >= 0 && box.Right <= view.ActualWidth + Slack,
             boardBox is null ? "not found" : $"{box.Width:0}x{box.Height:0}px in {view.ActualWidth:0}x{view.ActualHeight:0}"
         );
@@ -1050,7 +1079,7 @@ public static class Layout
         {
             "Attacking" => ((SolidColorBrush)Application.Current.Resources["Danger"]).Color,
             "Defending" => ((SolidColorBrush)Application.Current.Resources["Accent"]).Color,
-            _ => (Color)ColorConverter.ConvertFromString("#C9CFDD")
+            _ => (Color)ColorConverter.ConvertFromString("#D9CFF5")
         };
         var headline = side switch
         {
@@ -1118,9 +1147,10 @@ public static class Layout
         var score = (FrameworkElement)view.FindName("MatchScore");
         if (variant == Variant.InMatch)
         {
-            Program.Check($"{name}: scores appear beside both teams and total in banner",
-                left.FindName("RoundsWon") is TextBlock { Text: "8", ActualWidth: > 0 }
-                && right.FindName("RoundsWon") is TextBlock { Text: "5", ActualWidth: > 0 }
+            Program.Check($"{name}: the score shows large in the middle of the banner, with its total",
+                view.FindName("OurRounds") is TextBlock { Text: "8", ActualWidth: > 0, FontSize: >= 40 }
+                && view.FindName("TheirRounds") is TextBlock { Text: "5", ActualWidth: > 0, FontSize: >= 40 }
+                && Math.Abs(Middle(On(view, score)) - view.ActualWidth / 2) < 2
                 && view.FindName("TotalRounds") is TextBlock { Text: "13 rounds", ActualWidth: > 0 }
                 && score.ActualWidth > 0);
         }
@@ -1140,8 +1170,9 @@ public static class Layout
             Program.Check($"{name}: your team shows first, with its average rank", Shows(left, "Your team"));
         if (variant != Variant.AgentSelect)
             Program.Check(
-                $"{name}: the enemy team shows below yours, with its average rank",
-                Shows(right, "Enemy team") && On(view, right).Top >= On(view, left).Bottom - Slack
+                $"{name}: the enemy team faces yours, with its average rank",
+                Shows(right, "Enemy team") && On(view, right).Left >= On(view, left).Right - Slack
+                    && Math.Abs(On(view, right).Top - On(view, left).Top) <= Slack
             );
 
         // The line explaining the badges sits under the tables and lists only this match's badges.
@@ -1170,8 +1201,8 @@ public static class Layout
             );
         }
 
-        // Banner, one line: the map's name, then the mode, server and side as chips, all on one
-        // line in the middle of the banner, shrinking to fit rather than running into the buttons.
+        // Banner: the map's name, and under it a badge each for the mode, server, ping and side, in
+        // a line, shrinking to fit rather than running into the score or the buttons.
         var info = (Viewbox)view.FindName("MatchInfo");
         var actions = (FrameworkElement)view.FindName("Actions");
         var described = info?.Child as FrameworkElement;
@@ -1184,19 +1215,26 @@ public static class Layout
             var banner = (FrameworkElement)view.FindName("Banner");
             var page = banner is { ActualHeight: > 0 } ? On(view, banner).Height / banner.ActualHeight : 1;
             var scale = described.ActualHeight > 0 ? d.Height / described.ActualHeight / page : 0;
-            var parts = new[] { "MapName", "ModeChip", "ServerChip", "Side" }
-                .Select(p => view.FindName(p) as FrameworkElement)
+            var badges = new[] { "ModeChip", "ServerChip", "PingChip", "Side" }
+                .Select(p => view.FindName(p) as Plate)
                 .Where(e => e is { ActualWidth: > 0 })
-                .Select(e => On(view, e))
                 .ToList();
-            var b = banner is null ? Rect.Empty : On(view, banner);
-            var oneLine = parts.Count >= 3
-                && parts.Zip(parts.Skip(1)).All(pair => pair.First.Right <= pair.Second.Left + Slack)
-                && parts.All(r => Math.Abs((r.Top + r.Bottom) / 2 - (b.Top + b.Bottom) / 2) <= 4 * page);
+            var at = badges.Select(e => On(view, e)).ToList();
+            var map = On(view, (FrameworkElement)view.FindName("MapName"));
+            var inLine = badges.Count >= 3
+                && at.Zip(at.Skip(1)).All(pair => pair.First.Right < pair.Second.Left && Math.Abs(pair.First.Top - pair.Second.Top) <= Slack)
+                && at.All(r => r.Top >= map.Bottom - 4 * page);
+            var limit = score.ActualWidth > 0 ? score : actions;
             Program.Check(
-                $"{name}: the map, mode and server sit on one line across the middle of the banner, clear of the buttons",
-                d.Width > 0 && d.Left >= 0 && d.Right <= On(view, actions).Left + Slack && scale >= 0.7 && oneLine,
-                $"shown at {scale:P0}, {parts.Count} parts"
+                $"{name}: the map, mode, server and ping sit in the banner, clear of the score and the buttons",
+                d.Width > 0 && d.Left >= 0 && d.Right <= On(view, limit).Left + Slack && scale >= 0.7 && inLine
+                    && (score.ActualWidth < 1 || On(view, score).Right <= On(view, actions).Left + Slack),
+                $"shown at {scale:P0}, {badges.Count} badges"
+            );
+            Program.Check(
+                $"{name}: the mode, server and ping each stand out as a badge in their own colour",
+                badges.Count >= 3 && badges.All(c => c.Background is SolidColorBrush { Color.A: 255 })
+                    && badges.Select(c => ((SolidColorBrush)c.Background).Color).Distinct().Count() == badges.Count
             );
             var expectedMode = variant switch
             {
@@ -1208,7 +1246,7 @@ public static class Layout
                 view.FindName(element) is TextBlock { ActualWidth: > 0 } block && block.Text == text;
             Program.Check(
                 $"{name}: the banner names the map, mode and server",
-                Says("MapName", ((MatchViewModel)view.DataContext).Match.Map) && Says("ModeName", expectedMode) && Says("ServerName", "Frankfurt (120ms)")
+                Says("MapName", ((MatchViewModel)view.DataContext).Match.Map) && Says("ModeName", expectedMode) && Says("ServerName", "Frankfurt") && Says("PingText", "24 ms")
             );
         }
 
@@ -1303,7 +1341,8 @@ public static class Layout
                             ? wide
                             : Path.Combine(Constants.LocalAppDataPath, "map.png")
                 ),
-                Server = "Frankfurt (120ms)",
+                Server = "Frankfurt",
+                Ping = 24,
                 ServerPod = "sample",
                 Side = variant == Variant.AgentSelect ? side : ""
             },
@@ -1325,8 +1364,8 @@ public static class Layout
         int[] levels = { 120, 25, 301, 87, 456, 33, 210, 18, 64, 512 };
         string[] parties =
         {
-            "#A78BFA", "#A78BFA", "Transparent", "Transparent", "Transparent",
-            "#F5A623", "#F5A623", "#F5A623", "Transparent", "Transparent"
+            "#C6F31C", "#C6F31C", "Transparent", "Transparent", "Transparent",
+            "#FF7AE0", "#FF7AE0", "#FF7AE0", "Transparent", "Transparent"
         };
 
         var players = new List<Player>();
@@ -1359,7 +1398,7 @@ public static class Layout
                         MatchId = $"sample-{i}-{m}",
                         AgentImage = AgentIcon(root, (i + m * 3) % SampleFiles.Agents),
                         Kda = $"{8 + (i * 7 + m * 5) % 19}/{6 + (i + m * 3) % 13}/{(i * 3 + m) % 11}",
-                        ResultColour = won ? "#2FD0A0" : "#F2545B",
+                        ResultColour = won ? "#21E6E6" : "#FF5470",
                         ResultLetter = won ? "W" : "L",
                         Tooltip = "Haven · Win 13-9",
                         AgentName = SampleFiles.AgentNames[(i + m * 3) % SampleFiles.Agents],
@@ -1413,7 +1452,6 @@ public static class Layout
                         30000 - i * 1800, 5400 - i * 1100), 5, i == 2 && !loaded ? 12 : 5),
                     PlayerUiData = new PlayerUIData
                     {
-                        BackgroundColour = i == 0 ? "#1C9DB2FF" : "#0DFFFFFF",
                         IsYou = i == 0,
                         PartyColour = parties[i],
                         PartyLabel = parties[i] == "Transparent" ? null : LiveMatch.PartyLabel(parties.Count(c => c == parties[i])),

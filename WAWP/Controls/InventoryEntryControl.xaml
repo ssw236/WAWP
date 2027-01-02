@@ -6,7 +6,7 @@
              x:Name="Self"
              mc:Ignorable="d"
              d:DesignHeight="450" d:DesignWidth="800">
-	<Border Background="{StaticResource Surface}" CornerRadius="10" Margin="5" Padding="12">
+	<Border Background="{StaticResource Surface}" Margin="5" Padding="12">
 		<Image Source="{Binding Image, ElementName=Self}"
 		       ToolTip="{Binding TooltipName, ElementName=Self}"
 		       ToolTipService.InitialShowDelay="0">

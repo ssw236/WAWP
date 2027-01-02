@@ -722,7 +722,7 @@ public static partial class RecentMatches
                     RankLoader = (active, loaded) => LoadRanksAsync(game, null, BoardRanks, active, loaded),
                     AgentImage = AgentIcon(me.Agent),
                     Kda = $"{me.Kills}/{me.Deaths}/{me.Assists}",
-                    ResultColour = won ? "#2FD0A0" : lost ? "#F2545B" : "#5C606B",
+                    ResultColour = won ? "#21E6E6" : lost ? "#FF5470" : "#5C606B",
                     ResultLetter = won ? "W" : lost ? "L" : "D",
                     AgentName = agent,
                     Map = map,

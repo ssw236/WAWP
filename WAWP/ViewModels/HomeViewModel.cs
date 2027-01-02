@@ -69,11 +69,11 @@ public partial class HomeViewModel : ObservableObject
             if (team) while (seats.Count < PartySeats) seats.Add(new OpenSeat());
             if (seats.Count > 0) groups.Add(new(title, colour, seats, count));
         }
-        Add("Team 1", "#53E2BC", membership.TeamOne, true);
-        Add("Team 2", "#FF7988", membership.TeamTwo, true);
-        Add("Team 1 coaches", "#53E2BC", membership.TeamOneCoaches);
-        Add("Team 2 coaches", "#FF7988", membership.TeamTwoCoaches);
-        Add("Observers", "#B7BDFF", membership.TeamSpectate);
+        Add("Team 1", "#21E6E6", membership.TeamOne, true);
+        Add("Team 2", "#FF5470", membership.TeamTwo, true);
+        Add("Team 1 coaches", "#21E6E6", membership.TeamOneCoaches);
+        Add("Team 2 coaches", "#FF5470", membership.TeamTwoCoaches);
+        Add("Observers", "#9F7BFF", membership.TeamSpectate);
         // Missing team information must not turn into guessed assignments or a single tall stack.
         if (remaining.Count == players.Count) groups.Clear();
         foreach (var batch in remaining.Chunk(PartySeats))
@@ -479,13 +479,18 @@ public partial class HomeViewModel : ObservableObject
                         })
                 )
                 .ConfigureAwait(false);
+            // Everyone's WAWP Score, from the matches loaded so far: nothing more is asked of Riot.
+            foreach (var player in players.Where(p => p.RankData is { ActGames: > 0 } && Puuid(p) != Constants.Ppuuid))
+                await RecentMatches.LoadSeasonAsync(Puuid(player), player.RankData.CompetitiveSeason, player.RankData.ActGames,
+                    Active, score => player.SeasonScore = score, backfill: false).ConfigureAwait(false);
+            // Yours covers the whole act, filled in over time.
             var me = players.FirstOrDefault(p => Puuid(p) == Constants.Ppuuid);
             if (me?.RankData is { ActGames: > 0 } rank)
             {
                 var id = Puuid(me);
                 await RecentMatches.LoadSeasonAsync(id, rank.CompetitiveSeason, rank.ActGames,
                     () => !_detached && !_wasHidden && MatchOk == false && ValorantOk == true && Constants.Ppuuid == id
-                        && ReferenceEquals(PlayerList, players), _ => { }).ConfigureAwait(false);
+                        && ReferenceEquals(PlayerList, players), score => me.SeasonScore = score).ConfigureAwait(false);
             }
         }
         catch (Exception e)

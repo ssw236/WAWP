@@ -2,48 +2,18 @@
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              IsHitTestVisible="False" Focusable="False">
-	<!-- Behind every page: the dark background with soft glows of WAWP's colours, your side's blue
-	     at the top left and the other side's red at the bottom right, which the glass cards let
-	     through. Drawn as one picture stretched to fill the window, so the glows keep their places
-	     at any size. Gradients rather than blur effects, so it costs nothing to redraw. -->
+	<!-- Behind every page: the near-black inside of the hood, with the edges of large dark facets
+	     showing at the corners. Flat shapes stretched to fill the window, so it costs nothing to
+	     redraw and the facets keep their places at any size. -->
 	<Grid Background="{StaticResource Bg}" ClipToBounds="True">
-		<Viewbox Stretch="UniformToFill">
+		<Viewbox Stretch="Fill">
 			<Canvas Width="1600" Height="900">
-				<Ellipse Canvas.Left="-380" Canvas.Top="-460" Width="1250" Height="1000">
-					<Ellipse.Fill>
-						<RadialGradientBrush>
-							<GradientStop Offset="0" Color="#706E8BFF" />
-							<GradientStop Offset="0.45" Color="#2B6E8BFF" />
-							<GradientStop Offset="1" Color="#006E8BFF" />
-						</RadialGradientBrush>
-					</Ellipse.Fill>
-				</Ellipse>
-				<Ellipse Canvas.Left="620" Canvas.Top="-300" Width="1000" Height="800">
-					<Ellipse.Fill>
-						<RadialGradientBrush>
-							<GradientStop Offset="0" Color="#42A78BFA" />
-							<GradientStop Offset="0.5" Color="#12A78BFA" />
-							<GradientStop Offset="1" Color="#00A78BFA" />
-						</RadialGradientBrush>
-					</Ellipse.Fill>
-				</Ellipse>
-				<Ellipse Canvas.Left="900" Canvas.Top="420" Width="1100" Height="900">
-					<Ellipse.Fill>
-						<RadialGradientBrush>
-							<GradientStop Offset="0" Color="#4AF2545B" />
-							<GradientStop Offset="0.45" Color="#1CF2545B" />
-							<GradientStop Offset="1" Color="#00F2545B" />
-						</RadialGradientBrush>
-					</Ellipse.Fill>
-				</Ellipse>
-				<Ellipse Canvas.Left="-200" Canvas.Top="560" Width="900" Height="700">
-					<Ellipse.Fill>
-						<RadialGradientBrush>
-							<GradientStop Offset="0" Color="#292FD0A0" />
-							<GradientStop Offset="1" Color="#002FD0A0" />
-						</RadialGradientBrush>
-					</Ellipse.Fill>
-				</Ellipse>
+				<Polygon Points="0,0 620,0 250,380 0,300" Fill="#140B2E" />
+				<Polygon Points="0,300 250,380 0,900" Fill="#100825" />
+				<Polygon Points="250,380 620,0 760,0 430,900 0,900" Fill="#0E0720" />
+				<Polygon Points="1600,0 1080,0 1330,420 1600,340" Fill="#150A2A" />
+				<Polygon Points="1600,340 1330,420 1600,900" Fill="#180A26" />
+				<Polygon Points="1330,420 1600,900 980,900" Fill="#12081F" />
 			</Canvas>
 		</Viewbox>
 	</Grid>

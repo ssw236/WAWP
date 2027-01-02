@@ -139,17 +139,17 @@ public sealed record StartInfo(
     bool EnemyTeam
 )
 {
-    private const string Red = "#F2545B";
-    private const string Blue = "#6E8BFF";
-    private const string Grey = "#C9CFDD";
+    private const string Red = "#FF5470";
+    private const string Cyan = "#21E6E6";
+    private const string Grey = "#D9CFF5";
 
     public static StartInfo For(string side, string queueId, string mode)
     {
         if (queueId == "deathmatch")
-            return new StartInfo("Solo", "THIS MODE", "FREE FOR ALL", "Crosshairs", Grey, "#14161D", "#33FFFFFF",
+            return new StartInfo("Solo", "THIS MODE", "FREE FOR ALL", "Crosshairs", Grey, "#1A0F38", "#33FFFFFF",
                 "Every other player is against you.", false);
         if (side is not ("Attacking" or "Defending"))
-            return new StartInfo("None", "THIS MODE", "NO SIDES", "Crosshairs", Grey, "#14161D", "#33FFFFFF",
+            return new StartInfo("None", "THIS MODE", "NO SIDES", "Crosshairs", Grey, "#1A0F38", "#33FFFFFF",
                 $"There's no attacking or defending in {(string.IsNullOrEmpty(mode) ? "this mode" : mode)}.", true);
 
         var attacking = side == "Attacking";
@@ -158,9 +158,9 @@ public sealed record StartInfo(
             "YOU START",
             attacking ? "ATTACKING" : "DEFENDING",
             attacking ? "Bomb" : "ShieldHalved",
-            attacking ? Red : Blue,
-            attacking ? "#2A1216" : "#121A33",
-            attacking ? "#99F2545B" : "#996E8BFF",
+            attacking ? Red : Cyan,
+            attacking ? "#3A1030" : "#22136B",
+            attacking ? "#FF5470" : "#21E6E6",
             null,
             true
         );

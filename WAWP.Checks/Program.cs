@@ -53,7 +53,7 @@ public static class Program
         var board = card.Leaderboard();
         Check("a recent card opens its own scoreboard offline", board.Score == "13-8" && board.RoundResults == "WL"
             && board.Rr == "+14" && board.FirstTeam.Single().Kills == 15 && board.SecondTeam.Single().RiotId == "Visible#EU");
-        Check("selected hidden player stays anonymous", board.FirstTeam.Single() is { Badge: "SELECTED", RiotId: null, Tracker: null });
+        Check("selected hidden player stays anonymous", board.FirstTeam.Single() is { Badge: "SELECTED", BadgeTooltip: not "You", RiotId: null, Tracker: null });
         // Riot's match details may carry names without saying who hides theirs. After a match that's
         // as the game shows it; a player hiding theirs in the match that's on must stay unnamed.
         var other = Guid.NewGuid();

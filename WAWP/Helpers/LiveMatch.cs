@@ -603,8 +603,7 @@ public class LiveMatch
         }
 
         var ping = await pingTask.ConfigureAwait(false);
-        if (ping is not null && !string.IsNullOrEmpty(MatchInfo.Server))
-            MatchInfo.Server += $" ({ping}ms)";
+        MatchInfo.Ping = ping;
     }
 
     // Loads your party (kept for MarkYourParty) and returns your ping to the match's server.
@@ -648,16 +647,18 @@ public class LiveMatch
         return sameLocation.Count > 0 ? sameLocation.Min() : null;
     }
 
-    // Each tints its players' rows. Neither green nor red: those mean wins and losses.
+    // Each fills the panel behind its players' portraits and the edge of their rows. Bright, far
+    // apart from each other, and none of the colours the page uses itself: cyan, purple, red and
+    // amber all mean something else there.
     private static readonly string[] PartyColours =
     {
-        "#A78BFA",
-        "#F5A623",
-        "#4CB3FF",
-        "#F472B6",
-        "#E8EBF4",
-        "#A3E635",
-        "#C08457"
+        "#C6F31C",
+        "#FF7AE0",
+        "#3D8BFF",
+        "#FFFFFF",
+        "#FF8A1F",
+        "#2FCB6E",
+        "#B98A5E"
     };
 
     // Gives each party of two or more players its own colour. Players whose details failed to
@@ -777,7 +778,6 @@ public class LiveMatch
         player.RankData = playerTask.Result;
         player.PlayerUiData = new PlayerUIData
         {
-            BackgroundColour = "#0DFFFFFF",
             PartyUuid = Partyid,
             PartyColour = "Transparent",
             Puuid = riotPlayer.Subject,
@@ -1226,8 +1226,8 @@ public class LiveMatch
                 history.PreviousGames[i] = Math.Abs(match);
                 history.PreviousGameColours[i] = match switch
                 {
-                    > 0 => "#2FD0A0",
-                    < 0 => "#F2545B",
+                    > 0 => "#21E6E6",
+                    < 0 => "#FF5470",
                     _ => "#7f7f7f"
                 };
             }
@@ -1669,7 +1669,7 @@ public class LiveMatch
 
     private async Task<PlayerUIData> GetPresenceInfoAsync(Guid puuid, PresencesResponse presences)
     {
-        PlayerUIData playerUiData = new() { BackgroundColour = "#0DFFFFFF", Puuid = puuid };
+        PlayerUIData playerUiData = new() { Puuid = puuid };
 
         try
         {
@@ -1699,7 +1699,6 @@ public class LiveMatch
             if (!await ShowMapAsync(MatchInfo, matchMap).ConfigureAwait(false) && !string.IsNullOrEmpty(matchMap))
                 Constants.Log.Warning("GetPresenceInfoAsync: unknown map {Map}", matchMap);
 
-            playerUiData.BackgroundColour = "#1C9DB2FF";
             playerUiData.IsYou = true;
             Constants.PPartyId = content.EffectivePartyId;
 

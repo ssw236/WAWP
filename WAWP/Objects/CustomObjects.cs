@@ -61,9 +61,6 @@ public partial class IdentityData
 public partial class PlayerUIData
 {
     [ObservableProperty]
-    private string _backgroundColour;
-
-    [ObservableProperty]
     private string _partyColour;
 
     // "Duo", "Trio", "4-stack" or "5-stack" when they queued with others in this match; else null.
@@ -385,9 +382,19 @@ public partial class MatchDetails
     [ObservableProperty]
     private Uri _mapTallImage;
 
-    // Where the match is hosted with your ping to it, e.g. "Chicago (69ms)", and its GamePodID.
+    // Where the match is hosted, e.g. "Chicago", and its GamePodID.
     [ObservableProperty]
     private string _server;
+
+    // Your ping to it in milliseconds, or null until it's known.
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(PingLabel), nameof(PingColour))]
+    private long? _ping;
+
+    public string PingLabel => Ping is { } ms ? $"{ms} ms" : null;
+
+    // Good, playable or poor.
+    public string PingColour => Ping switch { null or <= 60 => "#21E6E6", <= 110 => "#FFB020", _ => "#FF5470" };
 
     [ObservableProperty]
     private string _serverPod;
@@ -471,9 +478,18 @@ public sealed record PlayedBeforeInfo(string Text, PlayedBeforeSide Side)
     public string Colour =>
         Side switch
         {
-            PlayedBeforeSide.WithYou => "#2FD0A0",
-            PlayedBeforeSide.AgainstYou => "#F2545B",
-            _ => "#6E8BFF"
+            PlayedBeforeSide.WithYou => "#21E6E6",
+            PlayedBeforeSide.AgainstYou => "#FF5470",
+            _ => "#9F7BFF"
+        };
+
+    // Their badge's icon: see Controls/Icon.
+    public string Icon =>
+        Side switch
+        {
+            PlayedBeforeSide.WithYou => "Users",
+            PlayedBeforeSide.AgainstYou => "Swords",
+            _ => "Again"
         };
 }
 

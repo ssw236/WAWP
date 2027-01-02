@@ -15,9 +15,13 @@
              d:DesignWidth="1536">
 	<UserControl.Resources>
 		<BooleanToVisibilityConverter x:Key="BooleanToVisibilityConverter" />
-		<!-- The match tables, hidden while agent select shows its own layout. -->
+		<!-- The two teams, hidden while agent select shows its own layout. -->
 		<Style x:Key="MatchOnly" TargetType="controls:TeamBoard">
 			<Style.Triggers>
+				<!-- A team with nobody in it: still loading, or a mode without teams. -->
+				<DataTrigger Binding="{Binding Players.Count, RelativeSource={RelativeSource Self}, FallbackValue=0, TargetNullValue=0}" Value="0">
+					<Setter Property="Visibility" Value="Collapsed" />
+				</DataTrigger>
 				<DataTrigger Binding="{Binding IsAgentSelect}" Value="True">
 					<Setter Property="Visibility" Value="Collapsed" />
 				</DataTrigger>
@@ -36,162 +40,136 @@
 		</EventTrigger>
 	</UserControl.Triggers>
 	<Grid ClipToBounds="True">
-		<!-- A tiny interpolated colour wash avoids a window-sized blur surface. -->
-		<controls:MapPanel Margin="-120" PixelLimit="24" Opacity="0.28" IsHitTestVisible="False"
-		       RenderOptions.BitmapScalingMode="Linear" Artwork="{Binding Path=Match.MapImage}"/>
-
 		<!-- Keep both teams visible together, including on short displays. -->
 		<Viewbox x:Name="Board" Margin="14,12,14,12" MaxWidth="2300" VerticalAlignment="Top" h:BoardFit.Enabled="True">
             <Grid Width="1500">
 			<StackPanel>
-				<!-- Banner, one line: the map's name large, then coloured chips for the mode, the
-				     server and (in agent select) the side you start on, and WAWP's buttons on the
-				     right, over the map's picture. -->
-				<Grid x:Name="Banner" Height="62">
-					<Border Style="{StaticResource Glass}" />
-					<controls:MapPanel Width="1050" Margin="1" HorizontalAlignment="Right" CornerRadius="11" Opacity="0.75"
+				<!-- Banner: between two facets, the map's picture with the score over it. On the left the
+				     map's name, and under it the mode, the server and (in agent select) the side you
+				     start on. On the right, what WAWP is doing and its buttons. -->
+				<Grid x:Name="Banner" Height="84">
+					<Grid.ColumnDefinitions>
+						<ColumnDefinition Width="*" />
+						<ColumnDefinition Width="230" />
+						<ColumnDefinition Width="*" />
+					</Grid.ColumnDefinitions>
+					<controls:MapPanel Grid.ColumnSpan="3" Margin="200,0" Opacity="0.85"
 					                   RenderOptions.BitmapScalingMode="HighQuality" Artwork="{Binding Match.MapImage}"/>
-					<!-- Fades the picture into the glass on the left, where the words are. -->
-					<Border Margin="1" CornerRadius="11">
+					<Border Grid.ColumnSpan="3" Margin="200,0">
 						<Border.Background>
-							<LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
-								<GradientStop Offset="0" Color="#F2181C30" />
-								<GradientStop Offset="0.3" Color="#E614172A" />
-								<GradientStop Offset="0.62" Color="#8012141B" />
-								<GradientStop Offset="1" Color="#0D12141B" />
+							<LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+								<GradientStop Offset="0" Color="#A60B0618" />
+								<GradientStop Offset="1" Color="#D90B0618" />
 							</LinearGradientBrush>
 						</Border.Background>
 					</Border>
-					<!-- The glass's edge and sheen, over the picture. -->
-					<Border CornerRadius="12" BorderThickness="1" BorderBrush="{StaticResource GlassEdge}"
-					        Background="{StaticResource GlassSheen}" />
+					<controls:Plate LeanRight="48" Margin="0,0,-24,0" Background="#1E1145" />
+					<controls:Plate LeanRight="48" Width="190" HorizontalAlignment="Left" Background="#2A1766" />
+					<controls:Plate Grid.Column="2" LeanLeft="48" Margin="-24,0,0,0" Background="#1E1145" />
 
-					<DockPanel Margin="12,0,12,0" VerticalAlignment="Center">
-						<Button x:Name="GoHome" Style="{StaticResource IconButton}" Width="44" Height="44" FontSize="19" ToolTip="Back to the lobby"
+					<!-- The score so far: your team's rounds, then theirs. -->
+					<StackPanel x:Name="MatchScore" Grid.Column="1" HorizontalAlignment="Center" VerticalAlignment="Center"
+					            Background="Transparent" ToolTip="Your team – Enemy team">
+						<StackPanel.Style>
+							<Style TargetType="StackPanel">
+								<Style.Triggers>
+									<DataTrigger Binding="{Binding Match.Score, FallbackValue={x:Null}}" Value="{x:Null}"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger>
+								</Style.Triggers>
+							</Style>
+						</StackPanel.Style>
+						<Grid HorizontalAlignment="Center" TextElement.FontFamily="{StaticResource Ui}" TextElement.FontSize="48"
+						      TextElement.FontWeight="Bold" TextElement.FontStretch="SemiCondensed">
+							<Grid.ColumnDefinitions>
+								<ColumnDefinition Width="70" />
+								<ColumnDefinition Width="28" />
+								<ColumnDefinition Width="70" />
+							</Grid.ColumnDefinitions>
+							<TextBlock x:Name="OurRounds" HorizontalAlignment="Right" Text="{Binding Match.Score.Ours}" Foreground="{StaticResource Accent}"/>
+							<TextBlock Grid.Column="1" HorizontalAlignment="Center" Margin="0,-4,0,0" Text=":" Foreground="{StaticResource Text3}"/>
+							<TextBlock x:Name="TheirRounds" Grid.Column="2" HorizontalAlignment="Left" Text="{Binding Match.Score.Theirs}" Foreground="{StaticResource Danger}"/>
+						</Grid>
+						<TextBlock x:Name="TotalRounds" Margin="0,-5,0,0" HorizontalAlignment="Center" Style="{StaticResource Quiet}" Text="{Binding Match.Score.Total}" />
+					</StackPanel>
+
+					<DockPanel Margin="8,0,46,0">
+						<DockPanel.Style>
+							<Style TargetType="DockPanel">
+								<Style.Triggers>
+									<!-- With no score to keep clear of, there's more room for the words. -->
+									<DataTrigger Binding="{Binding Match.Score, FallbackValue={x:Null}}" Value="{x:Null}">
+										<Setter Property="Grid.ColumnSpan" Value="2" />
+									</DataTrigger>
+								</Style.Triggers>
+							</Style>
+						</DockPanel.Style>
+						<Button x:Name="GoHome" Style="{StaticResource IconButton}" Width="40" Height="44" FontSize="19" ToolTip="Back to the lobby"
 						        Command="{Binding DataContext.NavigateHomeCommand, RelativeSource={RelativeSource AncestorType=Window}}">
 							<ic:Icon Kind="ArrowLeft" />
 						</Button>
+						<Image Width="58" Height="58" Margin="4,0,0,0" VerticalAlignment="Center" RenderOptions.BitmapScalingMode="HighQuality"
+						       Source="pack://application:,,,/WAWP;component/Assets/logo.png" />
+						<!-- Shrinks as one to fit when the words are long. -->
+						<Viewbox x:Name="MatchInfo" Margin="44,0,0,0" HorizontalAlignment="Left" StretchDirection="DownOnly">
+							<StackPanel TextElement.FontFamily="{StaticResource Ui}">
+								<TextBlock x:Name="MapName" FontSize="40" FontWeight="Bold" FontStretch="SemiCondensed" LineHeight="42" LineStackingStrategy="BlockLineHeight"
+								           Foreground="{StaticResource Text}" Text="{Binding Path=Match.Map}" />
+								<StackPanel Orientation="Horizontal" TextElement.FontSize="15" TextElement.Foreground="{StaticResource Text2}">
+									<controls:Plate x:Name="ModeChip" Height="27" Padding="11,0,13,0" Margin="0,0,7,0" Cut="0,0,8,0" Background="#7B4DFF"
+									                Visibility="{Binding Path=Match.GameMode, Converter={StaticResource ShownIfSet}}">
+										<StackPanel Orientation="Horizontal">
+											<Image Width="17" Height="17" Margin="0,0,7,0" VerticalAlignment="Center"
+											       RenderOptions.BitmapScalingMode="HighQuality" Source="{Binding Path=Match.GameModeImage}">
+												<Image.Style>
+													<Style TargetType="Image">
+														<Style.Triggers>
+															<DataTrigger Binding="{Binding Path=Match.GameModeImage}" Value="{x:Null}">
+																<Setter Property="Visibility" Value="Collapsed" />
+															</DataTrigger>
+														</Style.Triggers>
+													</Style>
+												</Image.Style>
+											</Image>
+											<TextBlock x:Name="ModeName" VerticalAlignment="Center" FontWeight="Bold" Foreground="White"
+											           Text="{Binding Path=Match.GameMode}" />
+										</StackPanel>
+									</controls:Plate>
+									<!-- Where the match is hosted, and your ping to it, once known. -->
+									<controls:Plate x:Name="ServerChip" Height="27" Padding="10,0,13,0" Margin="0,0,7,0" Cut="0,0,8,0" Background="#F4F0FF"
+									                ToolTip="{Binding Path=Match.ServerPod}"
+									                Visibility="{Binding Path=Match.Server, Converter={StaticResource ShownIfSet}}">
+										<StackPanel Orientation="Horizontal" TextElement.Foreground="#1E1145">
+											<ic:Icon Margin="0,0,7,0" VerticalAlignment="Center" FontSize="15" Kind="Globe" />
+											<TextBlock x:Name="ServerName" VerticalAlignment="Center" FontWeight="Bold" Text="{Binding Path=Match.Server}" />
+										</StackPanel>
+									</controls:Plate>
+									<controls:Plate x:Name="PingChip" Height="27" Padding="10,0,13,0" Margin="0,0,7,0" Cut="0,0,8,0" Background="#0B0618"
+									                Edge="1.5" BorderBrush="{Binding Match.PingColour}" ToolTip="Your ping to the match's server"
+									                Visibility="{Binding Path=Match.PingLabel, Converter={StaticResource ShownIfSet}}">
+										<StackPanel Orientation="Horizontal" TextElement.Foreground="{Binding Match.PingColour}">
+											<ic:Icon Margin="0,0,7,0" VerticalAlignment="Center" FontSize="14" Kind="Signal" />
+											<TextBlock x:Name="PingText" VerticalAlignment="Center" FontWeight="Bold" Text="{Binding Path=Match.PingLabel}" />
+										</StackPanel>
+									</controls:Plate>
+									<!-- The side your team starts on, shown during agent select only. -->
+									<controls:Plate x:Name="Side" Height="27" Padding="10,0,13,0" Cut="0,0,8,0" ToolTip="The side your team starts on.">
+										<controls:Plate.Style>
+											<Style TargetType="controls:Plate">
+												<Setter Property="Visibility" Value="Collapsed" />
+												<Setter Property="Background" Value="{StaticResource Accent}" />
+												<Style.Triggers>
+													<DataTrigger Binding="{Binding Path=Match.Side}" Value="Attacking">
+														<Setter Property="Visibility" Value="Visible" />
+														<Setter Property="Background" Value="{StaticResource Danger}" />
+													</DataTrigger>
+													<DataTrigger Binding="{Binding Path=Match.Side}" Value="Defending">
+														<Setter Property="Visibility" Value="Visible" />
+													</DataTrigger>
+												</Style.Triggers>
+											</Style>
+										</controls:Plate.Style>
+										<StackPanel Orientation="Horizontal" TextElement.Foreground="{StaticResource OnColour}">
 
-						<!-- What WAWP is doing, and its buttons, on a dark strip so they read over any map. -->
-						<Border DockPanel.Dock="Right" Padding="4,0" VerticalAlignment="Center" CornerRadius="10"
-						        Background="#8C0A0B10" BorderBrush="{StaticResource Line}" BorderThickness="1">
-							<StackPanel x:Name="Actions" Height="50" Orientation="Horizontal">
-								<!-- While Riot is limiting requests: which kind waits, and for how long. -->
-								<Border x:Name="RateLimit" Background="#26F5A623"
-								        ToolTip="Riot is limiting how often WAWP can ask for this. What didn't load will load by itself once the wait ends.">
-									<Border.Style>
-										<Style TargetType="Border" BasedOn="{StaticResource Chip}">
-											<Style.Triggers>
-												<DataTrigger Binding="{Binding RateLimitNotice}" Value="{x:Null}">
-													<Setter Property="Visibility" Value="Collapsed" />
-												</DataTrigger>
-											</Style.Triggers>
-										</Style>
-									</Border.Style>
-									<StackPanel Orientation="Horizontal">
-										<ic:Icon Margin="0,0,7,0" VerticalAlignment="Center" FontSize="12"
-										                Foreground="{StaticResource Warn}" Kind="HourglassHalf" />
-										<TextBlock x:Name="RateLimitText" Style="{StaticResource Quiet}" FontWeight="SemiBold"
-										           Foreground="{StaticResource Warn}" Text="{Binding RateLimitNotice}" />
-									</StackPanel>
-								</Border>
-								<controls:UpdateChip />
-								<!-- Loads the match again now; the number counts down to the next automatic load. -->
-								<Button Width="Auto" Height="44" Padding="10,0" FontSize="19" Style="{StaticResource IconButton}"
-								        ToolTip="{x:Static p:Resources.RefreshMatch}"
-								        IsEnabled="{Binding Path=Overlay.IsBusy, Converter={StaticResource InverseBooleanConverter}}"
-								        Command="{Binding GetMatchInfoCommand}">
-									<StackPanel Margin="10,0" Orientation="Horizontal">
-										<ic:Icon VerticalAlignment="Center" Kind="Rotate" />
-										<TextBlock x:Name="Countdown" MinWidth="30" Margin="8,0,0,0" FontFamily="{StaticResource Ui}"
-										           FontSize="15.5" FontWeight="SemiBold" VerticalAlignment="Center" Text="{Binding RefreshTime}" />
-									</StackPanel>
-								</Button>
-								<ToggleButton Style="{StaticResource IconToggle}" Width="44" Height="44" FontSize="19" IsChecked="{Binding Paused}" ToolTip="Pause automatic refreshing">
-									<ic:Icon Kind="Pause" />
-								</ToggleButton>
-								<Button Style="{StaticResource IconButton}" Width="44" Height="44" FontSize="19" ToolTip="{x:Static p:Resources.SettingsTitle}"
-								        Command="{Binding DataContext.NavigateSettingsCommand, RelativeSource={RelativeSource AncestorType=Window}}">
-									<ic:Icon Kind="Gear" />
-								</Button>
-							</StackPanel>
-						</Border>
-
-						<!-- The map's name, then chips for the mode, the server and your ping, and during
-						     agent select the side you start on. Shrinks as one to fit when the words are
-						     long. -->
-						<Viewbox x:Name="MatchInfo" Margin="8,0,16,0" HorizontalAlignment="Left" StretchDirection="DownOnly">
-							<StackPanel Orientation="Horizontal">
-								<TextBlock x:Name="MapName" Margin="0,0,20,2" VerticalAlignment="Center" FontFamily="{StaticResource Ui}"
-								           FontSize="34" FontWeight="Bold" Foreground="{StaticResource Text}" Text="{Binding Path=Match.Map}" />
-								<!-- The mode, in the accent colour. -->
-								<Border x:Name="ModeChip" Height="32" Padding="12,0" Margin="0,0,8,0" CornerRadius="8" BorderThickness="1"
-								        Background="#336E8BFF" BorderBrush="#666E8BFF"
-								        Visibility="{Binding Path=Match.GameMode, Converter={StaticResource ShownIfSet}}">
-									<StackPanel Orientation="Horizontal">
-										<Image Width="17" Height="17" Margin="0,0,8,0" VerticalAlignment="Center"
-										       RenderOptions.BitmapScalingMode="HighQuality" Source="{Binding Path=Match.GameModeImage}">
-											<Image.Style>
-												<Style TargetType="Image">
-													<Style.Triggers>
-														<DataTrigger Binding="{Binding Path=Match.GameModeImage}" Value="{x:Null}">
-															<Setter Property="Visibility" Value="Collapsed" />
-														</DataTrigger>
-													</Style.Triggers>
-												</Style>
-											</Image.Style>
-										</Image>
-										<TextBlock x:Name="ModeName" VerticalAlignment="Center" FontFamily="{StaticResource Ui}" FontSize="14.5"
-										           FontWeight="SemiBold" Foreground="#D6DEFF" Text="{Binding Path=Match.GameMode}" />
-									</StackPanel>
-								</Border>
-								<!-- The match's server and your ping to it, once known. -->
-								<Border x:Name="ServerChip" Height="32" Padding="12,0" Margin="0,0,8,0" CornerRadius="8" BorderThickness="1"
-								        Background="#1A2FD0A0" BorderBrush="#4D2FD0A0" ToolTip="{Binding Path=Match.ServerPod}"
-								        Visibility="{Binding Path=Match.Server, Converter={StaticResource ShownIfSet}}">
-									<TextBlock x:Name="ServerName" VerticalAlignment="Center" FontFamily="{StaticResource Ui}" FontSize="14.5"
-									           FontWeight="SemiBold" Foreground="#BDF2E2" Text="{Binding Path=Match.Server}" />
-								</Border>
-								<Border x:Name="MatchScore" Background="#BB10131B" CornerRadius="8" Height="34" Padding="12,0" ToolTip="Your team – Enemy team">
-                                    <Border.Style>
-                                        <Style TargetType="Border">
-                                            <Style.Triggers>
-                                                <DataTrigger Binding="{Binding Match.Score, FallbackValue={x:Null}}" Value="{x:Null}"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger>
-                                            </Style.Triggers>
-                                        </Style>
-                                    </Border.Style>
-                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center" TextElement.FontFamily="{StaticResource Ui}" TextElement.FontSize="19" TextElement.FontWeight="Bold">
-                                        <TextBlock Text="{Binding Match.Score.Ours}" Foreground="{StaticResource Accent}"/>
-                                        <TextBlock Text="–" Margin="7,0" Foreground="{StaticResource Text2}"/>
-                                        <TextBlock Text="{Binding Match.Score.Theirs}" Foreground="{StaticResource Danger}"/>
-                                        <Border Margin="12,5" Width="1" Background="{StaticResource GlassEdge}"/>
-                                        <TextBlock x:Name="TotalRounds" Text="{Binding Match.Score.Total}" Foreground="{StaticResource Text2}" FontSize="14" VerticalAlignment="Center"/>
-                                    </StackPanel>
-                                </Border>
-                                <!-- The side your team starts on, shown during agent select only. -->
-								<Border x:Name="Side" Height="32" Padding="12,0" CornerRadius="8" BorderThickness="1"
-								        ToolTip="The side your team starts on.">
-									<Border.Style>
-										<Style TargetType="Border">
-											<Setter Property="Visibility" Value="Collapsed" />
-											<Setter Property="Background" Value="#336E8BFF" />
-											<Setter Property="BorderBrush" Value="#996E8BFF" />
-											<Setter Property="TextElement.Foreground" Value="{StaticResource Accent}" />
-											<Style.Triggers>
-												<DataTrigger Binding="{Binding Path=Match.Side}" Value="Attacking">
-													<Setter Property="Visibility" Value="Visible" />
-													<Setter Property="Background" Value="#33F2545B" />
-													<Setter Property="BorderBrush" Value="#99F2545B" />
-													<Setter Property="TextElement.Foreground" Value="{StaticResource Danger}" />
-												</DataTrigger>
-												<DataTrigger Binding="{Binding Path=Match.Side}" Value="Defending">
-													<Setter Property="Visibility" Value="Visible" />
-												</DataTrigger>
-											</Style.Triggers>
-										</Style>
-									</Border.Style>
-									<StackPanel Orientation="Horizontal">
-										<ic:Icon Margin="0,0,8,0" VerticalAlignment="Center" FontSize="14">
+										<ic:Icon Margin="0,0,6,0" VerticalAlignment="Center" FontSize="14">
 											<ic:Icon.Style>
 												<Style TargetType="ic:Icon">
 													<Setter Property="Kind" Value="ShieldHalved" />
@@ -203,18 +181,60 @@
 												</Style>
 											</ic:Icon.Style>
 										</ic:Icon>
-										<TextBlock x:Name="SideName" FontFamily="{StaticResource Ui}" FontSize="14.5" FontWeight="Bold"
-										           VerticalAlignment="Center" Text="{Binding Path=Match.Side}" />
+										<TextBlock x:Name="SideName" FontWeight="Bold" VerticalAlignment="Center" Text="{Binding Path=Match.Side}" />
 									</StackPanel>
-								</Border>
+									</controls:Plate>
+								</StackPanel>
 							</StackPanel>
 						</Viewbox>
 					</DockPanel>
+
+					<!-- What WAWP is doing, and its buttons. -->
+					<StackPanel x:Name="Actions" Grid.Column="2" Margin="0,0,10,0" Height="44" HorizontalAlignment="Right" VerticalAlignment="Center" Orientation="Horizontal">
+						<!-- While Riot is limiting requests: which kind waits, and for how long. -->
+						<Border x:Name="RateLimit" Background="#26FFB020"
+						        ToolTip="Riot is limiting how often WAWP can ask for this. What didn't load will load by itself once the wait ends.">
+							<Border.Style>
+								<Style TargetType="Border" BasedOn="{StaticResource Chip}">
+									<Style.Triggers>
+										<DataTrigger Binding="{Binding RateLimitNotice}" Value="{x:Null}">
+											<Setter Property="Visibility" Value="Collapsed" />
+										</DataTrigger>
+									</Style.Triggers>
+								</Style>
+							</Border.Style>
+							<StackPanel Orientation="Horizontal">
+								<ic:Icon Margin="0,0,7,0" VerticalAlignment="Center" FontSize="12"
+								                Foreground="{StaticResource Warn}" Kind="HourglassHalf" />
+								<TextBlock x:Name="RateLimitText" Style="{StaticResource Quiet}" FontWeight="SemiBold"
+								           Foreground="{StaticResource Warn}" Text="{Binding RateLimitNotice}" />
+							</StackPanel>
+						</Border>
+						<controls:UpdateChip />
+						<!-- Loads the match again now; the number counts down to the next automatic load. -->
+						<Button Width="Auto" Height="44" Padding="10,0" FontSize="18" Style="{StaticResource IconButton}"
+						        ToolTip="{x:Static p:Resources.RefreshMatch}"
+						        IsEnabled="{Binding Path=Overlay.IsBusy, Converter={StaticResource InverseBooleanConverter}}"
+						        Command="{Binding GetMatchInfoCommand}">
+							<StackPanel Margin="10,0" Orientation="Horizontal">
+								<ic:Icon VerticalAlignment="Center" Kind="Rotate" />
+								<TextBlock x:Name="Countdown" MinWidth="30" Margin="8,0,0,0" FontFamily="{StaticResource Ui}"
+								           FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center" Text="{Binding RefreshTime}" />
+							</StackPanel>
+						</Button>
+						<ToggleButton Style="{StaticResource IconToggle}" Width="42" Height="44" FontSize="18" IsChecked="{Binding Paused}" ToolTip="Pause automatic refreshing">
+							<ic:Icon Kind="Pause" />
+						</ToggleButton>
+						<Button Style="{StaticResource IconButton}" Width="42" Height="44" FontSize="18" ToolTip="{x:Static p:Resources.SettingsTitle}"
+						        Command="{Binding DataContext.NavigateSettingsCommand, RelativeSource={RelativeSource AncestorType=Window}}">
+							<ic:Icon Kind="Gear" />
+						</Button>
+					</StackPanel>
 				</Grid>
 
 				<!-- Agent select, laid out the way the game lays it out: your team down the left, each
 				     with the agent they've picked, and the side you start on large on the right. -->
-				<Grid x:Name="PickBoard" Margin="0,6,0,0"
+				<Grid x:Name="PickBoard" Margin="0,4,0,0"
 				      Visibility="{Binding IsAgentSelect, Converter={StaticResource BooleanToVisibilityConverter}}">
 					<Grid.ColumnDefinitions>
 						<ColumnDefinition Width="990" />
@@ -222,8 +242,8 @@
 					</Grid.ColumnDefinitions>
 
 					<StackPanel>
-						<DockPanel Margin="4,0,4,8" LastChildFill="False">
-							<TextBlock x:Name="PickTitle" Style="{StaticResource Title}" FontSize="16" Foreground="{StaticResource Accent}" Text="{Binding LeftTitle}" />
+						<DockPanel Height="30" Margin="2,0,4,0" LastChildFill="False">
+							<TextBlock x:Name="PickTitle" Style="{StaticResource Title}" FontSize="18" FontWeight="Bold" Foreground="{StaticResource Accent}" Text="{Binding LeftTitle}" />
 							<StackPanel x:Name="PickAverage" DockPanel.Dock="Right" Orientation="Horizontal" Background="Transparent"
 							            ToolTip="{Binding LeftAverage.Tooltip}"
 							            Visibility="{Binding LeftAverage.Name, Converter={StaticResource ShownIfSet}, FallbackValue=Collapsed}">
@@ -245,34 +265,34 @@
 
 					<!-- Beside your team: one tall card with the map's art, fading at the bottom into the
 					     colour of the side you start on, with that side and where the enemy team will be. -->
-					<Border x:Name="SidePanel" Grid.Column="1" Margin="16,32,0,8" CornerRadius="14" BorderThickness="1"
+					<Border x:Name="SidePanel" Grid.Column="1" Margin="14,30,0,8" BorderThickness="0,0,0,4"
 					        BorderBrush="{Binding Start.Edge, FallbackValue=Transparent}" Background="{StaticResource SurfaceSolid}"
 					        TextElement.FontFamily="{StaticResource Ui}" TextElement.Foreground="{StaticResource Text}">
 						<Grid>
 							<!-- The map. -->
-							<controls:MapPanel CornerRadius="13" Artwork="{Binding Match.MapTallImage}" RenderOptions.BitmapScalingMode="HighQuality"/>
+							<controls:MapPanel Artwork="{Binding Match.MapTallImage}" RenderOptions.BitmapScalingMode="HighQuality"/>
 							<!-- Fading into the side's dark tint. -->
-							<Border CornerRadius="13">
+							<Border>
 								<Border.Background>
 									<LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
 										<GradientStop Offset="0" Color="#33000000" />
 										<GradientStop Offset="0.3" Color="#66000000" />
-										<GradientStop Offset="0.58" Color="{Binding Start.Shade, FallbackValue=#14161D}" />
-										<GradientStop Offset="1" Color="{Binding Start.Shade, FallbackValue=#14161D}" />
+										<GradientStop Offset="0.58" Color="{Binding Start.Shade, FallbackValue=#1A0F38}" />
+										<GradientStop Offset="1" Color="{Binding Start.Shade, FallbackValue=#1A0F38}" />
 									</LinearGradientBrush>
 								</Border.Background>
 							</Border>
 
-							<Border HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,20,0,0"
-							        Background="#D011131B" CornerRadius="12" Padding="24,8">
+							<Border HorizontalAlignment="Center" VerticalAlignment="Top"
+							        Background="#E60B0618" Padding="26,8">
 								<StackPanel>
-									<TextBlock Text="AGENT SELECT" HorizontalAlignment="Center" Foreground="#CCFFFFFF" FontWeight="SemiBold" FontSize="11" />
-									<TextBlock x:Name="PickClock" Text="{Binding PickTime}" HorizontalAlignment="Center" Foreground="White" FontSize="32" FontWeight="Bold" Typography.NumeralAlignment="Tabular" />
+									<TextBlock Text="Agent select" HorizontalAlignment="Center" Foreground="{StaticResource Text2}" FontSize="14" />
+									<TextBlock x:Name="PickClock" Text="{Binding PickTime}" HorizontalAlignment="Center" Foreground="White" FontSize="40" FontWeight="Bold" FontStretch="SemiCondensed" />
 								</StackPanel>
 							</Border>
 							<StackPanel Margin="28,0,28,24" VerticalAlignment="Bottom">
 								<!-- The side, large. -->
-								<TextBlock x:Name="SideCaption" FontSize="12.5" FontWeight="SemiBold" Foreground="#B3FFFFFF"
+								<TextBlock x:Name="SideCaption" FontSize="16" Foreground="{StaticResource Text2}"
 								           Text="{Binding Start.Caption}" />
 								<!-- The word shrinks to fit a narrow card rather than being cut off. -->
 								<Grid Margin="0,4,0,0">
@@ -284,7 +304,7 @@
 									         Kind="{Binding Start.Icon}" Foreground="{Binding Start.Colour}" />
 									<Viewbox Grid.Column="1" Margin="14,0,0,0" HorizontalAlignment="Left" VerticalAlignment="Center"
 									         StretchDirection="DownOnly">
-										<TextBlock x:Name="SideBig" FontSize="54" FontWeight="Bold" Foreground="{Binding Start.Colour}"
+										<TextBlock x:Name="SideBig" FontSize="64" FontWeight="Bold" FontStretch="SemiCondensed" Foreground="{Binding Start.Colour}"
 										           Text="{Binding Start.Headline}" />
 									</Viewbox>
 								</Grid>
@@ -301,7 +321,7 @@
 									<DockPanel>
 										<ic:Icon VerticalAlignment="Top" Margin="0,1,0,0" FontSize="15" Foreground="{StaticResource Text3}"
 										         Kind="HourglassHalf" />
-										<TextBlock Margin="8,0,0,0" TextWrapping="Wrap" FontSize="12.5" Foreground="{StaticResource Text3}"
+										<TextBlock Margin="8,0,0,0" TextWrapping="Wrap" FontSize="14" Foreground="{StaticResource Text2}"
 										           Text="Enemy team shows when the match loads" />
 									</DockPanel>
 								</StackPanel>
@@ -310,17 +330,36 @@
 					</Border>
 				</Grid>
 
-				<!-- In the match: your team's table, then the other team's. -->
-				<controls:TeamBoard x:Name="LeftBoard" Margin="0,6,0,0" Title="{Binding LeftTitle}" Rounds="{Binding Match.Score.Ours, FallbackValue={x:Null}}"
-				                    Accent="{StaticResource Accent}" Average="{Binding LeftAverage}"
-				                    Players="{Binding LeftPlayerList}" Style="{StaticResource MatchOnly}" />
-				<controls:TeamBoard x:Name="RightBoard" Margin="0,6,0,0" Title="{Binding RightTitle}" Rounds="{Binding Match.Score.Theirs, FallbackValue={x:Null}}"
-				                    Accent="{StaticResource Danger}" Average="{Binding RightAverage}"
-				                    Players="{Binding RightPlayerList}" Style="{StaticResource MatchOnly}" />
+				<!-- In the match: the two teams face to face, yours on the left. When everyone is in one
+				     list (Deathmatch) it takes the whole page, two to a line. -->
+				<Grid x:Name="FaceOff" Margin="0,4,0,0">
+					<Grid.ColumnDefinitions>
+						<ColumnDefinition Width="*" />
+						<ColumnDefinition Width="10" />
+						<ColumnDefinition Width="*" />
+					</Grid.ColumnDefinitions>
+					<controls:TeamBoard x:Name="LeftBoard" VerticalAlignment="Top" Title="{Binding LeftTitle}"
+					                    Accent="{StaticResource Accent}" Average="{Binding LeftAverage}"
+					                    Players="{Binding LeftPlayerList}">
+						<controls:TeamBoard.Style>
+							<Style TargetType="controls:TeamBoard" BasedOn="{StaticResource MatchOnly}">
+								<Style.Triggers>
+									<DataTrigger Binding="{Binding RightPlayerList.Count, FallbackValue=0}" Value="0">
+										<Setter Property="Grid.ColumnSpan" Value="3" />
+										<Setter Property="Columns" Value="2" />
+									</DataTrigger>
+								</Style.Triggers>
+							</Style>
+						</controls:TeamBoard.Style>
+					</controls:TeamBoard>
+					<controls:TeamBoard x:Name="RightBoard" Grid.Column="2" VerticalAlignment="Top" Mirrored="True" Title="{Binding RightTitle}"
+					                    Accent="{StaticResource Danger}" Average="{Binding RightAverage}"
+					                    Players="{Binding RightPlayerList}" Style="{StaticResource MatchOnly}" />
+				</Grid>
 
 				<!-- What the badges after players' names mean. Only the badges in this match are
 				     listed, and the line is hidden when nobody has one. -->
-				<StackPanel x:Name="BadgeLegend" Margin="18,10,0,0" Orientation="Horizontal">
+				<StackPanel x:Name="BadgeLegend" Margin="4,2,0,0" Orientation="Horizontal">
 					<StackPanel.Style>
 						<Style TargetType="StackPanel">
 							<Style.Triggers>
@@ -331,11 +370,8 @@
 						</Style>
 					</StackPanel.Style>
 					<StackPanel.Resources>
-						<Style x:Key="Mark" TargetType="Border">
-							<Setter Property="Width" Value="16" />
-							<Setter Property="Height" Value="16" />
-							<Setter Property="CornerRadius" Value="8" />
-							<Setter Property="Margin" Value="0,0,7,0" />
+						<Style x:Key="Mark" TargetType="ic:Crest">
+							<Setter Property="Margin" Value="0,0,8,0" />
 						</Style>
 						<Style x:Key="Meaning" TargetType="TextBlock" BasedOn="{StaticResource Quiet}">
 							<Setter Property="Margin" Value="0,0,22,0" />
@@ -343,30 +379,22 @@
 					</StackPanel.Resources>
 					<StackPanel Orientation="Horizontal"
 					            Visibility="{Binding BadgeLegend.WithYou, Converter={StaticResource BooleanToVisibilityConverter}}">
-						<Border Style="{StaticResource Mark}" Background="{StaticResource Win}">
-							<ic:Icon Stretch="True" Margin="3.5" Kind="ClockRotateLeft" Foreground="#0B0C10" />
-						</Border>
+						<ic:Crest Style="{StaticResource Mark}" Kind="Users" Fill="{StaticResource Win}" />
 						<TextBlock Style="{StaticResource Meaning}" Text="On your team before" />
 					</StackPanel>
 					<StackPanel Orientation="Horizontal"
 					            Visibility="{Binding BadgeLegend.AgainstYou, Converter={StaticResource BooleanToVisibilityConverter}}">
-						<Border Style="{StaticResource Mark}" Background="{StaticResource Danger}">
-							<ic:Icon Stretch="True" Margin="3.5" Kind="ClockRotateLeft" Foreground="#0B0C10" />
-						</Border>
+						<ic:Crest Style="{StaticResource Mark}" Kind="Swords" Fill="{StaticResource Danger}" />
 						<TextBlock Style="{StaticResource Meaning}" Text="Against you before" />
 					</StackPanel>
 					<StackPanel Orientation="Horizontal"
 					            Visibility="{Binding BadgeLegend.SideUnknown, Converter={StaticResource BooleanToVisibilityConverter}}">
-						<Border Style="{StaticResource Mark}" Background="{StaticResource Accent}">
-							<ic:Icon Stretch="True" Margin="3.5" Kind="ClockRotateLeft" Foreground="#0B0C10" />
-						</Border>
+						<ic:Crest Style="{StaticResource Mark}" Kind="Again" Fill="{StaticResource Violet}" />
 						<TextBlock Style="{StaticResource Meaning}" Text="In a recent match of yours" />
 					</StackPanel>
 					<StackPanel Orientation="Horizontal"
 					            Visibility="{Binding BadgeLegend.Smurf, Converter={StaticResource BooleanToVisibilityConverter}}">
-						<Border Style="{StaticResource Mark}" Background="{StaticResource Warn}">
-							<ic:Icon Stretch="True" Margin="3" Kind="UserSecret" Foreground="#0B0C10" />
-						</Border>
+						<ic:Crest Style="{StaticResource Mark}" Kind="Mask" Fill="{StaticResource Warn}" />
 						<TextBlock Style="{StaticResource Meaning}" Text="Possible smurf" />
 					</StackPanel>
 					<TextBlock Style="{StaticResource Meaning}" Foreground="{StaticResource Text3}" Text="Hover a badge for details" />

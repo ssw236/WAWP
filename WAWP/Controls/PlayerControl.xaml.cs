@@ -17,6 +17,20 @@ public partial class PlayerControl : UserControl
         new PropertyMetadata(new Player())
     );
 
+    public static readonly DependencyProperty MirroredProperty = DependencyProperty.Register(
+        nameof(Mirrored),
+        typeof(bool),
+        typeof(PlayerControl),
+        new PropertyMetadata(false)
+    );
+
+    // On the other team's side, facing yours.
+    public bool Mirrored
+    {
+        get => (bool)GetValue(MirroredProperty);
+        set => SetValue(MirroredProperty, value);
+    }
+
     public PlayerControl()
     {
         InitializeComponent();
@@ -68,6 +82,7 @@ public partial class PlayerControl : UserControl
     {
         if (DetailsPanel != null) DetailsPanel.SkinsClicked -= ButtonUpHandler;
         DetailsPanel = null;
+        OpenEdge.Visibility = Visibility.Collapsed;
     }
 
     public bool Expanded
@@ -85,6 +100,7 @@ public partial class PlayerControl : UserControl
                 DetailsPanel = new PlayerDetails { Player = PlayerCell };
                 DetailsPanel.SkinsClicked += ButtonUpHandler;
                 match.ShowDetails(this, DetailsPanel);
+                OpenEdge.Visibility = Visibility.Visible;
                 DetailsPanel.Focusable = true;
                 DetailsPanel.Focus();
             }

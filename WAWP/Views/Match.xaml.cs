@@ -54,13 +54,15 @@ public partial class Match : UserControl
     {
         if (_owner == null || !IsAncestorOf(_owner)) return;
         var panel = (PlayerDetails)DetailLayer.Children[0];
-        var origin = _owner.TranslatePoint(default, DetailLayer);
-        panel.Width = _owner.ActualWidth;
+        var row = _owner.TransformToAncestor(this).TransformBounds(new Rect(_owner.RenderSize));
+        var top = TransformToDescendant(DetailLayer).Transform(row.TopLeft).Y;
+        // As wide as the page, over both teams.
+        panel.Width = DetailLayer.ActualWidth;
         panel.Measure(new Size(panel.Width, double.PositiveInfinity));
-        Canvas.SetLeft(panel, origin.X);
-        var below = origin.Y + _owner.ActualHeight;
+        Canvas.SetLeft(panel, 0);
+        var below = top + _owner.ActualHeight;
         Canvas.SetTop(panel, below + panel.DesiredSize.Height <= DetailLayer.ActualHeight
-            ? below : System.Math.Max(0, origin.Y - panel.DesiredSize.Height));
+            ? below : System.Math.Max(0, top - panel.DesiredSize.Height));
     }
 
 }

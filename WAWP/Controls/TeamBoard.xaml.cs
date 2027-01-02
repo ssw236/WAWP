@@ -10,7 +10,7 @@ using WAWP.Objects;
 
 namespace WAWP.Controls;
 
-// A team's players as a table: see TeamBoard.xaml.
+// One side of the face-off: see TeamBoard.xaml.
 public partial class TeamBoard : UserControl
 {
     public static readonly DependencyProperty TitleProperty = DependencyProperty.Register(
@@ -20,14 +20,33 @@ public partial class TeamBoard : UserControl
         new PropertyMetadata("")
     );
 
-    public static readonly DependencyProperty RoundsProperty = DependencyProperty.Register(
-        nameof(Rounds), typeof(int?), typeof(TeamBoard), new PropertyMetadata(null));
+    public static readonly DependencyProperty MirroredProperty = DependencyProperty.Register(
+        nameof(Mirrored), typeof(bool), typeof(TeamBoard), new PropertyMetadata(false));
 
-    public int? Rounds
+    public static readonly DependencyProperty ColumnsProperty = DependencyProperty.Register(
+        nameof(Columns), typeof(int), typeof(TeamBoard),
+        new PropertyMetadata(1, (d, _) => d.CoerceValue(RowMarginProperty)));
+
+    public static readonly DependencyProperty RowMarginProperty = DependencyProperty.Register(
+        nameof(RowMargin), typeof(Thickness), typeof(TeamBoard),
+        new PropertyMetadata(new Thickness(0, 0, 0, 6), null,
+            (d, _) => new Thickness(0, 0, ((TeamBoard)d).Columns > 1 ? 10 : 0, 6)));
+
+    // The other team's side, facing yours.
+    public bool Mirrored
     {
-        get => (int?)GetValue(RoundsProperty);
-        set => SetValue(RoundsProperty, value);
+        get => (bool)GetValue(MirroredProperty);
+        set => SetValue(MirroredProperty, value);
     }
+
+    // How many players sit side by side: two when everyone is in one list, as in Deathmatch.
+    public int Columns
+    {
+        get => (int)GetValue(ColumnsProperty);
+        set => SetValue(ColumnsProperty, value);
+    }
+
+    public Thickness RowMargin => (Thickness)GetValue(RowMarginProperty);
 
     public static readonly DependencyProperty AccentProperty = DependencyProperty.Register(
         nameof(Accent),
@@ -76,7 +95,7 @@ public partial class TeamBoard : UserControl
         set => SetValue(TitleProperty, value);
     }
 
-    // The colour of the mark before the title: teal for your side, red for the other.
+    // The colour of the title: cyan for your side, red for the other.
     public Brush Accent
     {
         get => (Brush)GetValue(AccentProperty);

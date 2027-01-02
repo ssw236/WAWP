@@ -4,6 +4,7 @@ using System.Globalization;
 using System.Linq;
 using System.Text;
 using System.Windows;
+using System.Windows.Controls.Primitives;
 using System.Windows.Documents;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
@@ -98,7 +99,6 @@ public sealed class Icon : FrameworkElement
         ["CircleArrowUp"] = Make(
             "M20.5,12 A8.5,8.5 0 1 1 3.5,12 A8.5,8.5 0 1 1 20.5,12 Z M12,16.5 V8 M8.5,11.3 L12,7.8 L15.5,11.3"
         ),
-        ["ClockRotateLeft"] = Make("M4,12 A8,8 0 1 0 6.4,6.3 L4,8.6 M4,3.8 V8.6 H8.8 M12,7.8 V12 L15,14"),
         ["HourglassHalf"] = Make(
             "M6.5,3.5 H17.5 M6.5,20.5 H17.5 M8,3.5 C8,8.5 12,9.5 12,12 C12,14.5 8,15.5 8,20.5 M16,3.5 C16,8.5 12,9.5 12,12 C12,14.5 16,15.5 16,20.5",
             "M9,20.5 C9.5,17.8 12,16.5 12,16.5 C12,16.5 14.5,17.8 15,20.5 Z"
@@ -111,16 +111,38 @@ public sealed class Icon : FrameworkElement
             "M14.8,9.2 L17.6,6.4 M19.8,2.6 V4.2 M21.4,4.2 H19.8 M21,3 L19.9,4.1",
             "M17,14.5 A6.5,6.5 0 1 1 4,14.5 A6.5,6.5 0 1 1 17,14.5 Z"
         ),
+        // Solid shapes, for the small badges (see Crest): you, a teammate, an enemy, someone from a
+        // recent match, and a possible smurf.
+        ["User"] = Make(null,
+            "F1 M16.6,7 A4.6,4.6 0 1 1 7.4,7 A4.6,4.6 0 1 1 16.6,7 Z M3,21.5 C3,15.8 6.6,13.4 12,13.4 C17.4,13.4 21,15.8 21,21.5 Z"
+        ),
+        ["Users"] = Make(null,
+            "F1 M12.6,7.4 A4.1,4.1 0 1 1 4.4,7.4 A4.1,4.1 0 1 1 12.6,7.4 Z M0.8,20.5 C0.8,15.4 3.6,13.1 8.5,13.1 C13.4,13.1 16.2,15.4 16.2,20.5 Z "
+                + "M20.7,8.2 A3.3,3.3 0 1 1 14.1,8.2 A3.3,3.3 0 1 1 20.7,8.2 Z M18.2,20.5 C18.2,16.8 17.2,14.6 15.6,13.3 C20.4,12.7 23.2,15.3 23.2,20.5 Z"
+        ),
+        ["Swords"] = Make(null,
+            "F1 M2.5,2.5 L6.6,3.2 L17,13.6 L13.6,17 L3.2,6.6 Z M18.6,11.2 L20.2,12.8 L12.8,20.2 L11.2,18.6 Z M17.6,15.8 L21.8,20 L20,21.8 L15.8,17.6 Z "
+                + "M21.5,2.5 L20.8,6.6 L10.4,17 L7,13.6 L17.4,3.2 Z M5.4,11.2 L12.8,18.6 L11.2,20.2 L3.8,12.8 Z M6.4,15.8 L8.2,17.6 L4,21.8 L2.2,20 Z"
+        ),
+        ["Again"] = Make("M19.5,12 A7.5,7.5 0 1 1 16.9,6.3 L19.5,8.6 M19.5,3.8 V8.6 H14.7"),
+        ["Mask"] = Make(null,
+            "F1 M6.4,9 L8.2,2.4 L12,4 L15.8,2.4 L17.6,9 Z M1,9.4 H23 V12 H1 Z M11.2,17.2 A3.9,3.9 0 1 1 3.4,17.2 A3.9,3.9 0 1 1 11.2,17.2 Z "
+                + "M20.6,17.2 A3.9,3.9 0 1 1 12.8,17.2 A3.9,3.9 0 1 1 20.6,17.2 Z M9.6,15.6 H14.4 V17.6 H9.6 Z"
+        ),
+        ["Globe"] = Make(
+            "M21,12 A9,9 0 1 1 3,12 A9,9 0 1 1 21,12 Z M3,12 H21 M16,12 C16,17 14,21 12,21 C10,21 8,17 8,12 C8,7 10,3 12,3 C14,3 16,7 16,12 Z"
+        ),
+        // Three bars, taller to the right.
+        ["Signal"] = Make(null, "M2.5,14.5 H7.5 V20.5 H2.5 Z M9.5,9 H14.5 V20.5 H9.5 Z M16.5,3.5 H21.5 V20.5 H16.5 Z"),
         // A sight: a ring with four ticks and a dot, for modes without sides.
         ["Crosshairs"] = Make(
             "M18.5,12 A6.5,6.5 0 1 1 5.5,12 A6.5,6.5 0 1 1 18.5,12 Z M12,2 V7.5 M12,16.5 V22 M2,12 H7.5 M16.5,12 H22",
             "M13.4,12 A1.4,1.4 0 1 1 10.6,12 A1.4,1.4 0 1 1 13.4,12 Z"
-        ),
-        ["UserSecret"] = Make(
-            "M3,9.5 H21 M10.8,14 H13.2 M10.6,14 A2.1,2.1 0 1 1 6.4,14 A2.1,2.1 0 1 1 10.6,14 Z M17.6,14 A2.1,2.1 0 1 1 13.4,14 A2.1,2.1 0 1 1 17.6,14 Z M5,21 C5,19 6.3,17.8 8,17.6 M19,21 C19,19 17.7,17.8 16,17.6",
-            "M6.3,8.6 L8.2,3.6 L12,4.6 L15.8,3.6 L17.7,8.6 Z"
         )
     };
+
+    // Whether all of it shows, rather than being cut off by what it sits in: for the checks.
+    public bool FitsItsSpace => LayoutInformation.GetLayoutClip(this) is null;
 
     public static IEnumerable<string> Kinds => Drawings.Keys;
 

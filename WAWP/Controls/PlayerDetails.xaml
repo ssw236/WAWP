@@ -13,9 +13,9 @@
 		<converters:TitleCaseConverter x:Key="TitleCase" />
 		<converters:IsStringEmptyToVisibilityConverter x:Key="ShownIfSet" />
 		<Style x:Key="Caption" TargetType="TextBlock">
-			<Setter Property="FontSize" Value="11" />
+			<Setter Property="FontSize" Value="12" />
 			<Setter Property="FontWeight" Value="SemiBold" />
-			<Setter Property="Foreground" Value="{StaticResource Text3}" />
+			<Setter Property="Foreground" Value="{StaticResource Text2}" />
 			<Setter Property="VerticalAlignment" Value="Center" />
 		</Style>
 		<Style x:Key="PastAct" TargetType="StackPanel">
@@ -31,8 +31,8 @@
 		</Style>
 	</UserControl.Resources>
 
-	<Border Margin="10,0,10,8" Padding="14,10" CornerRadius="0,0,8,8" BorderThickness="1,0,1,1"
-	        Background="#202330" BorderBrush="{StaticResource GlassEdge}"
+	<Border x:Name="Strip" Margin="0,0,0,8" Padding="18,10" BorderThickness="2"
+	        Background="#2A1766" BorderBrush="{StaticResource Violet}"
 	        TextElement.FontFamily="{StaticResource Ui}" TextElement.Foreground="{StaticResource Text}">
 		<Grid>
 			<Grid.ColumnDefinitions>
@@ -64,11 +64,11 @@
 					<ItemsControl.ItemTemplate>
 						<DataTemplate>
 							<StackPanel Margin="0,0,8,0" Orientation="Horizontal" Background="Transparent" ToolTip="{Binding Name}">
-								<Border Width="26" Height="26" CornerRadius="5" Background="#1FFFFFFF">
+								<Border Width="26" Height="26" Background="#1FFFFFFF">
 									<Image Source="{Binding Image}" RenderOptions.BitmapScalingMode="HighQuality" />
 								</Border>
-								<TextBlock Margin="3,0,0,0" VerticalAlignment="Center" FontSize="11.5" FontWeight="SemiBold"
-								           Foreground="{StaticResource Text3}" Text="{Binding Times}" />
+								<TextBlock Margin="3,0,0,0" VerticalAlignment="Center" FontSize="12" FontWeight="SemiBold"
+								           Foreground="{StaticResource Text2}" Text="{Binding Times}" />
 							</StackPanel>
 						</DataTemplate>
 					</ItemsControl.ItemTemplate>
@@ -106,29 +106,29 @@
 					<ItemsControl.ItemTemplate>
 						<DataTemplate>
                             <Grid Margin="0,0,8,0" VerticalAlignment="Top">
-							<Border Padding="8,7" VerticalAlignment="Top" CornerRadius="7" BorderThickness="2,0,0,0"
+							<Border Padding="8,7" VerticalAlignment="Top" BorderThickness="2,0,0,0"
 							        Background="#0DFFFFFF" BorderBrush="{Binding ResultColour}" ToolTip="{Binding Tooltip}">
 								<StackPanel>
 									<DockPanel>
 										<TextBlock DockPanel.Dock="Right" VerticalAlignment="Center" FontSize="14" FontWeight="Bold"
 										           Foreground="{Binding ResultColour}" Text="{Binding Label}" />
-										<Border Width="30" Height="30" CornerRadius="5" Background="#1FFFFFFF">
+										<Border Width="30" Height="30" Background="#1FFFFFFF">
 											<Image Source="{Binding AgentImage}" RenderOptions.BitmapScalingMode="HighQuality" />
 										</Border>
 										<StackPanel Margin="7,0,6,0" VerticalAlignment="Center">
 											<TextBlock FontSize="13" FontWeight="Bold" TextTrimming="CharacterEllipsis" Text="{Binding AgentName}" />
-											<TextBlock FontSize="11.5" Foreground="{StaticResource Text3}" TextTrimming="CharacterEllipsis" Text="{Binding Map}" />
+											<TextBlock FontSize="12" Foreground="{StaticResource Text2}" TextTrimming="CharacterEllipsis" Text="{Binding Map}" />
 										</StackPanel>
 									</DockPanel>
 									<DockPanel Margin="0,6,0,0">
-										<TextBlock DockPanel.Dock="Right" VerticalAlignment="Center" FontSize="11.5"
-										           Foreground="{StaticResource Text3}" Text="{Binding When}" />
+										<TextBlock DockPanel.Dock="Right" VerticalAlignment="Center" FontSize="12"
+										           Foreground="{StaticResource Text2}" Text="{Binding When}" />
 										<TextBlock FontSize="13" FontWeight="Bold" TextTrimming="CharacterEllipsis" Foreground="{Binding ResultColour}">
 											<Run Text="{Binding Result, Mode=OneWay}" />
 											<Run Text="{Binding Score, Mode=OneWay}" Foreground="{StaticResource Text}" />
 										</TextBlock>
 									</DockPanel>
-                                    <Grid Margin="0,3,0,0" TextElement.FontSize="11.5">
+                                    <Grid Margin="0,3,0,0" TextElement.FontSize="12">
                                         <Grid.ColumnDefinitions>
                                             <ColumnDefinition Width="*"/>
                                             <ColumnDefinition Width="Auto"/>
@@ -174,7 +174,7 @@
 						</Style.Triggers>
 					</Style>
 				</StackPanel.Style>
-				<Border x:Name="SkinsBox" Padding="10,6" CornerRadius="7" Cursor="Hand"
+				<Border x:Name="SkinsBox" Padding="10,6" Cursor="Hand"
 				        ToolTip="Click to see all their skins" MouseLeftButtonUp="SkinsUp">
 					<Border.Style>
 						<Style TargetType="Border">

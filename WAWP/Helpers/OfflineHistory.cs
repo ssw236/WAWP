@@ -32,14 +32,14 @@ public sealed record SavedGame(DateTimeOffset Played, string Mode, Guid MapId, s
 
     [JsonIgnore] public string RrLabel => Rr == null ? "" : Rr + " RR";
     [JsonIgnore] public string Date => Played.ToLocalTime().ToString("MMM d · h:mm tt");
-    [JsonIgnore] public string Colour => Result switch { "Win" => "#2FD0A0", "Loss" => "#FF727B", _ => "#B6BDCF" };
+    [JsonIgnore] public string Colour => Result switch { "Win" => "#21E6E6", "Loss" => "#FF5470", _ => "#B6BDCF" };
     [JsonIgnore] public ImageSource Portrait => RecentMatches.AgentIcon(AgentId);
     [JsonIgnore] public Uri Artwork => ValApi.MapArtwork(MapId);
 }
 
 public sealed record RoundMark(int Number, char Result)
 {
-    public string Colour => Result switch { 'W' => "#44E2B5", 'L' => "#FF7883", _ => "#A4AEC6" };
+    public string Colour => Result switch { 'W' => "#21E6E6", 'L' => "#FF5470", _ => "#A4AEC6" };
     public string Hint => $"Round {Number} · " + (Result switch { 'W' => "Won", 'L' => "Lost", _ => "No result" });
 }
 
@@ -50,7 +50,10 @@ public sealed record SavedPlayer(Guid AgentId, string Agent, bool You, string Te
     public RoundTotals? Performance { get; init; }
     [JsonIgnore] public WawpScore MatchScore => Performance is { Rounds: > 0 } totals
         ? new WawpScore(totals, 1, 1) { SingleMatch = true } : null;
+    // "YOU", or "SELECTED" for another player whose match this was opened from.
     [JsonIgnore] public string Badge { get; init; } = "YOU";
+    [JsonIgnore] public string BadgeColour => Badge == "YOU" ? "#21E6E6" : "#9F7BFF";
+    [JsonIgnore] public string BadgeTooltip => Badge == "YOU" ? "You" : "The player whose match you opened";
     public string MatchPlayerKey { get; init; }
     public static string KeyFor(string matchId, Guid player) =>
         Convert.ToHexString(SHA256.HashData(System.Text.Encoding.UTF8.GetBytes($"{matchId}/{player}")));

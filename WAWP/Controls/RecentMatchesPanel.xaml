@@ -13,9 +13,9 @@
 		<converters:TitleCaseConverter x:Key="TitleCase" />
 		<converters:SentenceCaseConverter x:Key="SentenceCase" />
 		<Style x:Key="Caption" TargetType="TextBlock">
-			<Setter Property="FontSize" Value="10.5" />
+			<Setter Property="FontSize" Value="12" />
 			<Setter Property="FontWeight" Value="SemiBold" />
-			<Setter Property="Foreground" Value="{StaticResource Text3}" />
+			<Setter Property="Foreground" Value="{StaticResource Text2}" />
 		</Style>
 		<Style x:Key="Cell" TargetType="TextBlock">
 			<Setter Property="FontSize" Value="13.5" />
@@ -25,7 +25,7 @@
 		</Style>
 	</UserControl.Resources>
 
-	<Border Margin="10" Padding="20,16,20,18" CornerRadius="14" BorderThickness="1"
+	<Border Margin="10" Padding="20,16,20,18" BorderThickness="1"
 	        Background="{StaticResource SurfaceSolid}" BorderBrush="{StaticResource GlassEdge}"
 	        TextElement.FontFamily="{StaticResource Ui}" TextElement.Foreground="{StaticResource Text}">
 		<Border.Effect>
@@ -38,8 +38,8 @@
 				        Style="{StaticResource IconButton}" ToolTip="Close">
 					<ic:Icon Kind="Xmark" />
 				</Button>
-				<Border Width="46" Height="46" CornerRadius="8" Background="#33000000">
-					<Border CornerRadius="8">
+				<Border Width="46" Height="46" Background="#33000000">
+					<Border>
 						<Border.Background>
 							<ImageBrush Stretch="UniformToFill" RenderOptions.BitmapScalingMode="HighQuality"
 							            ImageSource="{Binding Player.IdentityData.Portrait, ElementName=Self, TargetNullValue={x:Null}}" />
@@ -63,24 +63,24 @@
 				<StackPanel x:Name="Totals" DockPanel.Dock="Right" Orientation="Horizontal" TextElement.FontSize="12.5">
 					<TextBlock Foreground="{StaticResource Text2}" Text="{Binding Player.RecentStats.Record, ElementName=Self}" />
 					<TextBlock Margin="14,0,0,0" Foreground="{StaticResource Text2}">
-						<Run Text="K/D" Foreground="{StaticResource Text3}" />
+						<Run Text="K/D" Foreground="{StaticResource Text2}" />
 						<Run Text="{Binding Player.RecentStats.Kd, ElementName=Self, Mode=OneWay}" />
 					</TextBlock>
 					<TextBlock Margin="14,0,0,0" Foreground="{StaticResource Text2}">
-						<Run Text="HS" Foreground="{StaticResource Text3}" />
+						<Run Text="HS" Foreground="{StaticResource Text2}" />
 						<Run Text="{Binding Player.RecentStats.Headshots, ElementName=Self, Mode=OneWay}" />
 					</TextBlock>
 					<TextBlock Margin="14,0,0,0" Foreground="{StaticResource Text2}">
-						<Run Text="ACS" Foreground="{StaticResource Text3}" />
+						<Run Text="ACS" Foreground="{StaticResource Text2}" />
 						<Run Text="{Binding Player.RecentStats.Acs, ElementName=Self, Mode=OneWay}" />
 					</TextBlock>
 				</StackPanel>
-				<TextBlock Style="{StaticResource Caption}" FontSize="11.5"
+				<TextBlock Style="{StaticResource Caption}" FontSize="12"
 				           Text="{Binding Player.RecentStats.Title, ElementName=Self, TargetNullValue='LAST 5 MATCHES'}" />
 			</DockPanel>
 
 			<!-- Column names. -->
-			<Grid Margin="0,0,0,4" TextElement.FontSize="10.5">
+			<Grid Margin="0,0,0,4" TextElement.FontSize="12">
 				<Grid.ColumnDefinitions>
 					<ColumnDefinition Width="190" />
 					<ColumnDefinition Width="*" />
@@ -103,7 +103,7 @@
 				<ItemsControl x:Name="Matches" ItemsSource="{Binding Player.RecentStats.Matches, ElementName=Self}">
 					<ItemsControl.ItemTemplate>
 						<DataTemplate>
-							<Border Height="52" Margin="0,0,0,4" CornerRadius="8" Background="#0DFFFFFF">
+							<Border Height="52" Margin="0,0,0,4" Background="#0DFFFFFF">
 								<Grid>
 									<Grid.ColumnDefinitions>
 										<ColumnDefinition Width="190" />
@@ -115,9 +115,9 @@
 										<ColumnDefinition Width="56" />
 									</Grid.ColumnDefinitions>
 									<!-- The result's colour down the left edge. -->
-									<Border Width="3" HorizontalAlignment="Left" CornerRadius="8,0,0,8" Background="{Binding ResultColour}" />
+									<Border Width="3" HorizontalAlignment="Left" Background="{Binding ResultColour}" />
 									<StackPanel Margin="12,0,0,0" Orientation="Horizontal" VerticalAlignment="Center">
-										<Border Width="38" Height="38" CornerRadius="7" Background="#26FFFFFF">
+										<Border Width="38" Height="38" Background="#26FFFFFF">
 											<Image Source="{Binding AgentImage}" RenderOptions.BitmapScalingMode="HighQuality" />
 										</Border>
 										<StackPanel Margin="10,0,0,0" VerticalAlignment="Center">
@@ -135,7 +135,7 @@
 									<TextBlock Grid.Column="5" Style="{StaticResource Cell}" FontWeight="Normal" FontSize="12.5"
 									           Foreground="{StaticResource Text2}" Text="{Binding When}" />
 									<!-- The RR it gave, on its colour; just W or L when it isn't known. -->
-									<Border Grid.Column="6" Width="44" Height="26" CornerRadius="6" Background="{Binding ResultColour}">
+									<Border Grid.Column="6" Width="44" Height="26" Background="{Binding ResultColour}">
 										<TextBlock HorizontalAlignment="Center" VerticalAlignment="Center" FontSize="12.5" FontWeight="Bold"
 										           Foreground="{StaticResource OnColour}" Text="{Binding Label}" />
 									</Border>

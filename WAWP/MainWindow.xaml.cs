@@ -60,8 +60,8 @@ public partial class MainWindow : Window
         {
             var on = 1;
             DwmSetWindowAttribute(window, UseImmersiveDarkMode, ref on, sizeof(int));
-            // COLORREF is 0x00BBGGRR: #0A0B10.
-            var colour = 0x00100B0A;
+            // COLORREF is 0x00BBGGRR: #0B0618.
+            var colour = 0x0018060B;
             DwmSetWindowAttribute(window, CaptionColor, ref colour, sizeof(int));
         }
         catch (Exception e)

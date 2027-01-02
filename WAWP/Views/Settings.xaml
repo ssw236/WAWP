@@ -17,7 +17,10 @@
 	     words on the left and its switch or button on the right. -->
 	<UserControl.Resources>
 		<Style x:Key="Group" TargetType="TextBlock" BasedOn="{StaticResource Label}">
-			<Setter Property="Margin" Value="4,22,0,8" />
+			<Setter Property="Margin" Value="2,22,0,6" />
+			<Setter Property="FontSize" Value="17" />
+			<Setter Property="FontWeight" Value="Bold" />
+			<Setter Property="Foreground" Value="{StaticResource Accent}" />
 		</Style>
 		<Style x:Key="Card" TargetType="Border" BasedOn="{StaticResource Glass}" />
 		<Style x:Key="Row" TargetType="DockPanel">
@@ -44,7 +47,7 @@
 			<Setter Property="Template">
 				<Setter.Value>
 					<ControlTemplate TargetType="{x:Type ComboBoxItem}">
-						<Border x:Name="Back" Padding="10,6" CornerRadius="6" Background="Transparent">
+						<Border x:Name="Back" Padding="10,6" CornerRadius="0" Background="Transparent">
 							<ContentPresenter />
 						</Border>
 						<ControlTemplate.Triggers>
@@ -72,7 +75,7 @@
 							              IsChecked="{Binding IsDropDownOpen, Mode=TwoWay, RelativeSource={RelativeSource TemplatedParent}}">
 								<ToggleButton.Template>
 									<ControlTemplate TargetType="ToggleButton">
-										<Border CornerRadius="8" Background="{StaticResource Raised}" />
+										<Border CornerRadius="0" Background="{StaticResource Raised}" />
 									</ControlTemplate>
 								</ToggleButton.Template>
 							</ToggleButton>
@@ -86,8 +89,8 @@
 							<Popup AllowsTransparency="True" Focusable="False" Placement="Bottom" PopupAnimation="Fade"
 							       IsOpen="{TemplateBinding IsDropDownOpen}">
 								<Border MinWidth="{TemplateBinding ActualWidth}" MaxHeight="320" Margin="0,4,0,0" Padding="4"
-								        Background="#07080B" BorderBrush="{StaticResource Line}" BorderThickness="1"
-								        CornerRadius="8">
+								        Background="#0B0618" BorderBrush="{StaticResource Line}" BorderThickness="1"
+								        CornerRadius="0">
 									<ScrollViewer>
 										<StackPanel IsItemsHost="True" KeyboardNavigation.DirectionalNavigation="Contained" />
 									</ScrollViewer>
@@ -116,25 +119,30 @@
 
 	<Grid>
 		<Grid.RowDefinitions>
-			<RowDefinition Height="52" />
+			<RowDefinition Height="84" />
 			<RowDefinition />
 		</Grid.RowDefinitions>
 
-		<Border BorderBrush="{StaticResource Line}" BorderThickness="0,0,0,1">
+		<Grid Margin="14,12,14,0">
+			<c:Plate Background="#150B2E" />
+			<c:Plate LeanRight="100" Width="560" HorizontalAlignment="Left" Background="#1E1145" />
 			<DockPanel Margin="10,0">
-				<Button Style="{StaticResource IconButton}" ToolTip="{x:Static p:Resources.Home}"
+				<Button Style="{StaticResource IconButton}" Width="40" Height="44" FontSize="19" ToolTip="{x:Static p:Resources.Home}"
 				        Command="{Binding DataContext.NavigateHomeCommand, RelativeSource={RelativeSource AncestorType=Window}}">
 					<ic:Icon Kind="ArrowLeft" />
 				</Button>
 				<c:UpdateChip DockPanel.Dock="Right" />
-				<TextBlock Margin="8,0,0,0" Style="{StaticResource Title}" Text="{x:Static p:Resources.SettingsTitle}" />
+				<Image Width="50" Height="50" Margin="6,0,14,0" VerticalAlignment="Center" Source="pack://application:,,,/WAWP;component/Assets/logo.png"
+				       RenderOptions.BitmapScalingMode="HighQuality" />
+				<TextBlock Style="{StaticResource Hero}" FontSize="34" Text="{x:Static p:Resources.SettingsTitle}" />
 			</DockPanel>
-		</Border>
+		</Grid>
+
 
 		<ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" Focusable="False">
 			<StackPanel x:Name="Page" Width="680" Margin="20,0,20,28" HorizontalAlignment="Center">
 
-				<TextBlock Style="{StaticResource Group}" Text="GENERAL" />
+				<TextBlock Style="{StaticResource Group}" Text="General" />
 				<Border Style="{StaticResource Card}">
 					<StackPanel>
 						<DockPanel Style="{StaticResource Row}">
@@ -190,7 +198,7 @@
 					</StackPanel>
 				</Border>
 
-				<TextBlock Style="{StaticResource Group}" Text="UPDATES" />
+				<TextBlock Style="{StaticResource Group}" Text="Updates" />
 				<Border Style="{StaticResource Card}">
 					<StackPanel DataContext="{x:Static helpers:Updater.State}">
 						<DockPanel Style="{StaticResource Row}">
@@ -215,7 +223,7 @@
 					</StackPanel>
 				</Border>
 
-				<TextBlock Style="{StaticResource Group}" Text="ACCOUNT" />
+				<TextBlock Style="{StaticResource Group}" Text="Account" />
 				<Border Style="{StaticResource Card}">
 					<StackPanel>
 						<DockPanel Style="{StaticResource Row}">
@@ -239,7 +247,7 @@
 					</StackPanel>
 				</Border>
 
-				<TextBlock Style="{StaticResource Group}" Text="GAME DATA" />
+				<TextBlock Style="{StaticResource Group}" Text="Game data" />
 				<Border Style="{StaticResource Card}">
 					<StackPanel>
 						<DockPanel Style="{StaticResource Row}">
@@ -258,7 +266,7 @@
 					</StackPanel>
 				</Border>
 
-				<TextBlock Style="{StaticResource Group}" Text="ABOUT" />
+				<TextBlock Style="{StaticResource Group}" Text="About" />
 				<Border Style="{StaticResource Card}">
 					<DockPanel Style="{StaticResource Row}">
 						<Image Width="44" Height="44" Margin="0,0,16,0" VerticalAlignment="Top" Source="pack://application:,,,/WAWP;component/Assets/logo.png"
