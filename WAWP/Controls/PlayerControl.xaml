@@ -312,7 +312,7 @@
 										<Setter Property="Visibility" Value="Visible" />
 										<DataTrigger.EnterActions>
 											<BeginStoryboard x:Name="Pulse">
-												<Storyboard>
+												<Storyboard Timeline.DesiredFrameRate="6">
 													<DoubleAnimation Storyboard.TargetProperty="Opacity" From="1" To="0.45"
 													                 Duration="0:0:0.8" AutoReverse="True" RepeatBehavior="Forever" />
 												</Storyboard>
